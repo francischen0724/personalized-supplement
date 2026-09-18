@@ -160,4 +160,6 @@ Mock mode only supports predefined demo utterances and is not intended to emulat
 
 阶段 1–5 工程实施及 Stage 6 测试前修正已完成。当前 0.5.1 的 157 项后端测试、20 项前端测试、12 案例/19 检查点、11 类故障检查及生产构建通过，用户产品验证待逐项进行。Stage 5 的真实模型完整浏览器流程通过，12 条真实提取样例严格匹配 10/12、未确认画像隔离 12/12；本轮未重新调用真实模型。这些检查不是临床有效性或一般提取准确率验证。
 
-当前发布源码包和逐文件哈希清单位于 `backend/artifacts/releases/v0.5.1/v0.5.1-demo-source.zip` 与同目录 `release-manifest.json`；旧 `backend/artifacts/stage5/` 源码包和验收证据保留。此仓库未配置 Git 作者且无提交，本轮使用文件快照冻结版本，没有 Git tag。生成的 QA 报告留在本地 artifacts，不加入源码包。
+私有源码仓库为 [francischen0724/personalized-supplement](https://github.com/francischen0724/personalized-supplement)，主分支 `main`，演示基线标签 `v0.5.1`。日常版本操作见 [Git 使用说明](docs/GIT_WORKFLOW.md)。仓库用于源码管理，尚未部署在线网站。
+
+Git 建立前的源码包和逐文件哈希清单位于 `backend/artifacts/releases/v0.5.1/v0.5.1-demo-source.zip` 与同目录 `release-manifest.json`；旧 `backend/artifacts/stage5/` 源码包和验收证据继续保留。Git 基线增加了后续产品反馈、规划及版本管理文档，应用代码与该 0.5.1 源码快照一致。生成的 QA 报告留在本地 artifacts，不提交 Git。

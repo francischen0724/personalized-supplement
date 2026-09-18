@@ -33,7 +33,7 @@ Set-Location backend
 .\.venv\Scripts\python.exe -m qa.package_release --baseline artifacts/stage5/release-manifest.json
 ```
 
-Git 作者由用户明确提供，不能从 Windows 用户名猜测。未提供时继续保留源码快照，不虚构提交或标签。生成的数据库、模型报告、日志和密钥文件继续被 Git 忽略。
+本轮工程验收时先保留源码快照；后续已按用户确认的 GitHub 账号及邮箱建立 Git 基线，详见 `GIT_WORKFLOW.md`，没有从 Windows 用户名猜测作者。早期快照不覆盖，生成的数据库、模型报告、日志和密钥文件继续被 Git 忽略。
 
 ## 工程验收项目
 
