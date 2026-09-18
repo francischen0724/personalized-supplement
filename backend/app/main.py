@@ -1,0 +1,173 @@
+import json
+import os
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from pydantic import Field
+
+from app import __version__
+from app.contracts import load_bundle
+from app.domain.expressions import Contract
+from app.domain.runtime import (
+    AnswerRequest,
+    Command,
+    ConfirmRequest,
+    DiscardInputRequest,
+    ExtractionResponse,
+    ExtractProfileRequest,
+    GenerationResponse,
+    OptimizeRequest,
+    ProfilePatch,
+    RejectProposalRequest,
+    RunView,
+    SessionView,
+)
+from app.language.prompt import ExtractionPrompt
+from app.language.providers import LanguageSettings, build_provider
+from app.language.service import LanguageService
+from app.repository import ServiceError, SQLiteRepository
+from app.service import AssessmentService
+
+
+class CreateSessionRequest(Contract):
+    request_id: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+def response_contract(model, payload):
+    # Service/cache payloads are JSON values; strict contracts parse timestamps in JSON mode.
+    return model.model_validate_json(json.dumps(payload, ensure_ascii=False))
+
+
+def create_app(db_path: Path | None = None, *, settings=None, provider=None) -> FastAPI:
+    """uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000"""
+    default_db = Path(__file__).resolve().parents[1] / "artifacts" / "demo.sqlite"
+    database = db_path or Path(os.environ.get("SUPPLEMENT_DB_PATH", str(default_db)))
+
+    @asynccontextmanager
+    async def lifespan(application):
+        application.state.service = AssessmentService(SQLiteRepository(database), load_bundle())
+        service = application.state.service
+        prompt = ExtractionPrompt(service.bundle)
+        adapter = provider or build_provider(
+            settings or LanguageSettings.from_env(), service.bundle, prompt
+        )
+        application.state.language = LanguageService(service, adapter, prompt)
+        try:
+            yield
+        finally:
+            adapter.close()
+
+    application = FastAPI(
+        title="Personalized Supplement V0 — Demo Backend", version=__version__, lifespan=lifespan
+    )
+
+    @application.exception_handler(ServiceError)
+    async def service_error(_request: Request, error: ServiceError):
+        return JSONResponse(
+            status_code=error.status,
+            content={"detail": {"code": error.code, "message": error.message}},
+        )
+
+    @application.get("/health")
+    def health(request: Request):
+        adapter = request.app.state.language.provider
+        return {
+            "status": "ok",
+            "stage": 5,
+            "release": "V0",
+            "version": __version__,
+            "demo_only": True,
+            "llm_enabled": adapter.name != "mock",
+            "language_provider": adapter.name,
+            "model": adapter.model,
+        }
+
+    @application.get("/api/config")
+    def configuration(request: Request):
+        service = request.app.state.service
+        return {
+            "fields": service.bundle.registry.model_dump(mode="json"),
+            "questions": service.bundle.questions.model_dump(mode="json"),
+            "catalog": service.bundle.catalog.model_dump(mode="json"),
+            "config_fingerprint": service.fingerprint,
+        }
+
+    @application.post("/api/sessions", response_model=SessionView, status_code=201)
+    def create_session(request: Request, body: CreateSessionRequest | None = None):
+        return response_contract(
+            SessionView, request.app.state.service.create(body.request_id if body else None)
+        )
+
+    @application.get("/api/sessions/{session_id}", response_model=SessionView)
+    def get_session(session_id: str, request: Request):
+        return response_contract(SessionView, request.app.state.service.get(session_id))
+
+    @application.patch("/api/sessions/{session_id}/profile", response_model=SessionView)
+    def patch_profile(session_id: str, body: ProfilePatch, request: Request):
+        return response_contract(SessionView, request.app.state.service.patch(session_id, body))
+
+    @application.post("/api/sessions/{session_id}/profile/confirm", response_model=SessionView)
+    def confirm_profile(session_id: str, body: ConfirmRequest, request: Request):
+        return response_contract(SessionView, request.app.state.service.confirm(session_id, body))
+
+    @application.post(
+        "/api/sessions/{session_id}/extract-profile", response_model=ExtractionResponse
+    )
+    def extract_profile(session_id: str, body: ExtractProfileRequest, request: Request):
+        return response_contract(
+            ExtractionResponse, request.app.state.language.extract(session_id, body)
+        )
+
+    @application.post("/api/sessions/{session_id}/profile/reject", response_model=SessionView)
+    def reject_profile(session_id: str, body: RejectProposalRequest, request: Request):
+        return response_contract(
+            SessionView, request.app.state.service.reject_proposal(session_id, body)
+        )
+
+    @application.post(
+        "/api/sessions/{session_id}/extract-profile/discard", response_model=SessionView
+    )
+    def discard_input(session_id: str, body: DiscardInputRequest, request: Request):
+        return response_contract(
+            SessionView, request.app.state.service.discard_input(session_id, body)
+        )
+
+    @application.post("/api/sessions/{session_id}/answers", response_model=SessionView)
+    def answer(session_id: str, body: AnswerRequest, request: Request):
+        return response_contract(SessionView, request.app.state.service.answer(session_id, body))
+
+    @application.post("/api/sessions/{session_id}/stop", response_model=SessionView)
+    def stop(session_id: str, body: Command, request: Request):
+        return response_contract(SessionView, request.app.state.service.stop(session_id, body))
+
+    @application.post("/api/sessions/{session_id}/resume", response_model=SessionView)
+    def resume(session_id: str, body: Command, request: Request):
+        return response_contract(SessionView, request.app.state.service.resume(session_id, body))
+
+    @application.post(
+        "/api/sessions/{session_id}/recommendations", response_model=GenerationResponse
+    )
+    def recommend(session_id: str, body: Command, request: Request):
+        return response_contract(
+            GenerationResponse, request.app.state.service.generate(session_id, body)
+        )
+
+    @application.post("/api/sessions/{session_id}/optimize", response_model=GenerationResponse)
+    def optimize(session_id: str, body: OptimizeRequest, request: Request):
+        return response_contract(
+            GenerationResponse, request.app.state.service.optimize(session_id, body)
+        )
+
+    @application.get("/api/sessions/{session_id}/runs", response_model=list[RunView])
+    def runs(session_id: str, request: Request):
+        return [
+            response_contract(RunView, run) for run in request.app.state.service.runs(session_id)
+        ]
+
+    @application.get("/api/sessions/{session_id}/audit")
+    def audit(session_id: str, request: Request):
+        return request.app.state.service.audit(session_id)
+
+    return application

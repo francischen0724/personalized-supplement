@@ -1,0 +1,118 @@
+{
+  "mockExamples": [
+    {
+      "id": "MOCK_01",
+      "text": "我26岁男，最近每天睡6小时，一周健身4次，不怎么吃鱼，主要想改善精力和基础营养。"
+    },
+    {
+      "id": "MOCK_02",
+      "text": "我吃纯素，想了解饮食限制相关的营养配置。"
+    },
+    {
+      "id": "MOCK_03",
+      "text": "我目前正在服用一种处方药，名字是演示药物。"
+    },
+    {
+      "id": "MOCK_04",
+      "text": "我没有过敏，也没有用药。"
+    },
+    {
+      "id": "MOCK_05",
+      "text": "最近蔬菜吃得还行吧，鱼偶尔吃。"
+    },
+    {
+      "id": "MOCK_06",
+      "text": "其实我现在每周吃三次三文鱼。"
+    }
+  ],
+  "presets": [
+    {
+      "id": "P03",
+      "label": "专业确认",
+      "stop": false,
+      "updates": {
+        "age": 26,
+        "selected_goals": [
+          "basic_nutrition"
+        ],
+        "primary_goal": "basic_nutrition",
+        "pregnancy_lactation_status": "not_applicable",
+        "medications": [
+          "演示药物名称"
+        ],
+        "medical_conditions": [],
+        "allergies": [],
+        "diagnosed_deficiencies": [],
+        "existing_supplements": [],
+        "diet_type": "omnivore",
+        "fish_frequency": "less_than_weekly",
+        "plant_food_frequency": "regular",
+        "diet_variety": "varied"
+      }
+    },
+    {
+      "id": "P04",
+      "label": "信息不足",
+      "stop": true,
+      "updates": {
+        "age": 26,
+        "selected_goals": [
+          "basic_nutrition"
+        ],
+        "primary_goal": "basic_nutrition",
+        "pregnancy_lactation_status": "not_applicable",
+        "medical_conditions": [],
+        "allergies": [],
+        "diagnosed_deficiencies": [],
+        "existing_supplements": [],
+        "diet_type": "omnivore",
+        "fish_frequency": "less_than_weekly",
+        "plant_food_frequency": "regular",
+        "diet_variety": "varied"
+      }
+    },
+    {
+      "id": "P07",
+      "label": "多候选与预算调整",
+      "stop": false,
+      "updates": {
+        "age": 26,
+        "selected_goals": [
+          "basic_nutrition"
+        ],
+        "primary_goal": "basic_nutrition",
+        "pregnancy_lactation_status": "not_applicable",
+        "medications": [],
+        "medical_conditions": [],
+        "allergies": [],
+        "diagnosed_deficiencies": [],
+        "existing_supplements": [],
+        "diet_type": "omnivore",
+        "fish_frequency": "less_than_weekly",
+        "plant_food_frequency": "low",
+        "diet_variety": "limited"
+      }
+    },
+    {
+      "id": "P08",
+      "label": "无需新增补充剂",
+      "stop": false,
+      "updates": {
+        "age": 26,
+        "selected_goals": [
+          "sleep_energy"
+        ],
+        "primary_goal": "sleep_energy",
+        "pregnancy_lactation_status": "not_applicable",
+        "medications": [],
+        "medical_conditions": [],
+        "allergies": [],
+        "diagnosed_deficiencies": [],
+        "existing_supplements": [],
+        "sleep_hours": 8,
+        "sleep_quality": "rested",
+        "late_caffeine": false
+      }
+    }
+  ]
+}

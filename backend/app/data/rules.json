@@ -1,0 +1,250 @@
+{
+  "version": "1.0.1",
+  "demo_only": true,
+  "outputs": [
+    {
+      "id": "omega3",
+      "kind": "candidate",
+      "label": "Omega-3 示例候选",
+      "explanation_template": "你确认最近吃鱼频率较低，因此触发了本 Demo 的 Omega-3 配置规则；这不是营养缺乏判断。"
+    },
+    {
+      "id": "b12",
+      "kind": "candidate",
+      "label": "B12 示例候选",
+      "explanation_template": "你确认目前采用纯素饮食，因此触发了本 Demo 的 B12 配置规则；实际是否需要补充需另行评估。"
+    },
+    {
+      "id": "fiber",
+      "kind": "candidate",
+      "label": "膳食纤维示例候选",
+      "explanation_template": "你报告植物性食物出现较少，因此触发了本 Demo 的膳食纤维配置规则；未估算实际摄入克数。"
+    },
+    {
+      "id": "basic_nutrition",
+      "kind": "candidate",
+      "label": "基础营养示例候选",
+      "explanation_template": "你报告近期食物种类较单一，因此触发了本 Demo 的基础配置规则；该演示规则不证明营养缺乏。"
+    },
+    {
+      "id": "sleep_duration_note",
+      "kind": "insight",
+      "label": "睡眠时长记录",
+      "explanation_template": "你报告平均每晚睡眠不足 7 小时。可以先留意自己的睡眠安排；系统不会据此推断营养缺乏。"
+    },
+    {
+      "id": "sleep_quality_note",
+      "kind": "insight",
+      "label": "睡醒感受记录",
+      "explanation_template": "你报告睡醒后仍感疲惫。本次记录不判断原因，也不会由此自动添加补剂。"
+    },
+    {
+      "id": "caffeine_note",
+      "kind": "insight",
+      "label": "咖啡因与作息记录",
+      "explanation_template": "你报告临近睡觉时有时仍喝含咖啡因的饮料，可以留意饮用时间与睡眠感受。"
+    },
+    {
+      "id": "activity_note",
+      "kind": "insight",
+      "label": "运动习惯记录",
+      "explanation_template": "已记录你近期有主动运动。这项信息不触发补剂配置规则。"
+    }
+  ],
+  "rules": [
+    {
+      "id": "RULE_LOW_FISH",
+      "output_id": "omega3",
+      "applies_if": {
+        "kind": "all",
+        "clauses": [
+          {
+            "kind": "predicate",
+            "field": "selected_goals",
+            "operator": "contains_any",
+            "value": [
+              "basic_nutrition",
+              "dietary_preferences"
+            ]
+          },
+          {
+            "kind": "predicate",
+            "field": "diet_type",
+            "operator": "in",
+            "value": [
+              "omnivore",
+              "other"
+            ]
+          }
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "fish_frequency",
+        "operator": "eq",
+        "value": "less_than_weekly"
+      },
+      "priority": 30,
+      "score": 7,
+      "required_for_ready": true,
+      "reason_code": "LOW_FISH"
+    },
+    {
+      "id": "RULE_VEGAN_B12",
+      "output_id": "b12",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "basic_nutrition",
+          "dietary_preferences"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "diet_type",
+        "operator": "eq",
+        "value": "vegan"
+      },
+      "priority": 35,
+      "score": 8,
+      "required_for_ready": true,
+      "reason_code": "VEGAN_B12"
+    },
+    {
+      "id": "RULE_LOW_PLANT_FOODS",
+      "output_id": "fiber",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "basic_nutrition",
+          "dietary_preferences"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "plant_food_frequency",
+        "operator": "eq",
+        "value": "low"
+      },
+      "priority": 25,
+      "score": 6,
+      "required_for_ready": true,
+      "reason_code": "LOW_PLANT_FOODS"
+    },
+    {
+      "id": "RULE_LIMITED_VARIETY",
+      "output_id": "basic_nutrition",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "basic_nutrition",
+          "dietary_preferences"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "diet_variety",
+        "operator": "eq",
+        "value": "limited"
+      },
+      "priority": 15,
+      "score": 4,
+      "required_for_ready": true,
+      "reason_code": "LIMITED_VARIETY"
+    },
+    {
+      "id": "RULE_SLEEP_DURATION",
+      "output_id": "sleep_duration_note",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "sleep_energy"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "sleep_hours",
+        "operator": "lt",
+        "value": 7
+      },
+      "priority": 25,
+      "score": null,
+      "required_for_ready": true,
+      "reason_code": "SLEEP_DURATION"
+    },
+    {
+      "id": "RULE_SLEEP_QUALITY",
+      "output_id": "sleep_quality_note",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "sleep_energy"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "sleep_quality",
+        "operator": "eq",
+        "value": "unrested"
+      },
+      "priority": 20,
+      "score": null,
+      "required_for_ready": true,
+      "reason_code": "SLEEP_QUALITY"
+    },
+    {
+      "id": "RULE_LATE_CAFFEINE",
+      "output_id": "caffeine_note",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "sleep_energy"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "late_caffeine",
+        "operator": "eq",
+        "value": true
+      },
+      "priority": 20,
+      "score": null,
+      "required_for_ready": true,
+      "reason_code": "LATE_CAFFEINE"
+    },
+    {
+      "id": "RULE_ACTIVITY_RECORDED",
+      "output_id": "activity_note",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "sleep_energy"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "exercise_sessions_per_week",
+        "operator": "gte",
+        "value": 1
+      },
+      "priority": 5,
+      "score": null,
+      "required_for_ready": false,
+      "reason_code": "ACTIVITY_RECORDED"
+    }
+  ]
+}

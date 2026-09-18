@@ -1,0 +1,125 @@
+{
+  "version": "1.0.0",
+  "demo_only": true,
+  "currency": "CNY",
+  "products": [
+    {
+      "id": "mock_omega3_fish",
+      "name": "鱼源 Omega-3（模拟）",
+      "candidate_id": "omega3",
+      "monthly_cost_cents": 10000,
+      "daily_demo_units": 1,
+      "form": "capsule",
+      "ingredient_tags": [
+        "omega3"
+      ],
+      "suitable_diets": [
+        "omnivore",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+    },
+    {
+      "id": "mock_omega3_algae",
+      "name": "藻源 Omega-3（模拟）",
+      "candidate_id": "omega3",
+      "monthly_cost_cents": 12000,
+      "daily_demo_units": 1,
+      "form": "capsule",
+      "ingredient_tags": [
+        "omega3"
+      ],
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+    },
+    {
+      "id": "mock_b12",
+      "name": "B12（模拟）",
+      "candidate_id": "b12",
+      "monthly_cost_cents": 4000,
+      "daily_demo_units": 1,
+      "form": "tablet",
+      "ingredient_tags": [
+        "b12"
+      ],
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+    },
+    {
+      "id": "mock_fiber",
+      "name": "膳食纤维（模拟）",
+      "candidate_id": "fiber",
+      "monthly_cost_cents": 6000,
+      "daily_demo_units": 1,
+      "form": "sachet",
+      "ingredient_tags": [
+        "fiber"
+      ],
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+    },
+    {
+      "id": "mock_multi_standard",
+      "name": "基础营养组合（模拟）",
+      "candidate_id": "basic_nutrition",
+      "monthly_cost_cents": 9000,
+      "daily_demo_units": 2,
+      "form": "tablet",
+      "ingredient_tags": [
+        "b12",
+        "vitamin_c"
+      ],
+      "suitable_diets": [
+        "omnivore",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+    },
+    {
+      "id": "mock_multi_vegan",
+      "name": "纯素基础营养组合（模拟）",
+      "candidate_id": "basic_nutrition",
+      "monthly_cost_cents": 12000,
+      "daily_demo_units": 2,
+      "form": "tablet",
+      "ingredient_tags": [
+        "b12",
+        "vitamin_c"
+      ],
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+    }
+  ]
+}

@@ -1,0 +1,3392 @@
+{
+  "version": "1.0.0",
+  "demo_only": true,
+  "scenarios": [
+    {
+      "id": "P01",
+      "title": "基础营养与睡眠",
+      "purpose": "完整路径；睡眠仅产生提示",
+      "evidence": [
+        {
+          "id": "P01_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"basic_nutrition\", \"sleep_energy\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"not_applicable\", \"medications\": [], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\", \"sleep_hours\": 6, \"sleep_quality\": \"unrested\", \"late_caffeine\": true, \"exercise_sessions_per_week\": 4}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety",
+            "sleep_hours",
+            "sleep_quality",
+            "late_caffeine",
+            "exercise_sessions_per_week"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition",
+                  "sleep_energy"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "sleep_hours": {
+                "value": 6,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "sleep_quality": {
+                "value": "unrested",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "late_caffeine": {
+                "value": true,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "exercise_sessions_per_week": {
+                "value": 4,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P01_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [
+              "omega3"
+            ],
+            "selected_product_ids": [
+              "mock_omega3_fish"
+            ],
+            "insight_ids": [
+              "sleep_duration_note",
+              "sleep_quality_note",
+              "caffeine_note",
+              "activity_note"
+            ],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "P02",
+      "title": "纯素分支",
+      "purpose": "无需推断或询问吃鱼频率",
+      "evidence": [
+        {
+          "id": "P02_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"dietary_preferences\"], \"primary_goal\": \"dietary_preferences\", \"pregnancy_lactation_status\": \"not_applicable\", \"medications\": [], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"vegan\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "dietary_preferences"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "dietary_preferences",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "vegan",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P02_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [
+              "b12"
+            ],
+            "selected_product_ids": [
+              "mock_b12"
+            ],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": [
+              "fish_frequency"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P03",
+      "title": "报告用药",
+      "purpose": "超出支持范围，停止自动组合",
+      "evidence": [
+        {
+          "id": "P03_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"basic_nutrition\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"not_applicable\", \"medications\": [\"演示药物名称\"], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [
+                  "演示药物名称"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P03_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "REVIEW_REQUIRED",
+            "action": {
+              "action": "STOP",
+              "reason_code": "OUTSIDE_DEMO_SCOPE",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [
+              "MEDICATION_REPORTED"
+            ],
+            "must_not_ask": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "P04",
+      "title": "未知用药与停止回答",
+      "purpose": "未知不能变成没有；结束问答不等于就绪",
+      "evidence": [
+        {
+          "id": "P04_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"basic_nutrition\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"not_applicable\", \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "COLLECTING",
+            "action": {
+              "action": "ASK",
+              "reason_code": "MISSING_SAFETY_FIELD",
+              "related_rule_ids": [],
+              "feature_id": "medications",
+              "question_id": "q_medications"
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        },
+        {
+          "label": "用户选择结束",
+          "trigger": "user_stopped",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P04_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "INCOMPLETE",
+            "action": {
+              "action": "STOP",
+              "reason_code": "USER_STOPPED_WITH_MISSING_INFORMATION",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "P05",
+      "title": "吃鱼频率冲突",
+      "purpose": "保留两次证据，确认纠正后更新版本",
+      "evidence": [
+        {
+          "id": "P05_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"basic_nutrition\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"not_applicable\", \"medications\": [], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        },
+        {
+          "id": "P05_e2",
+          "source": "user_edit",
+          "raw_text": "前面说错了，其实每周吃三次鱼。",
+          "field_ids": [
+            "fish_frequency"
+          ],
+          "recorded_at": "2026-09-18T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "conflict_detected",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "status": "conflicted",
+                "source": "user_edit",
+                "evidence_ids": [
+                  "P05_e1",
+                  "P05_e2"
+                ],
+                "updated_at": "2026-09-18T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "COLLECTING",
+            "action": {
+              "action": "CLARIFY",
+              "reason_code": "CONFLICTING_EVIDENCE",
+              "related_rule_ids": [
+                "RULE_LOW_FISH"
+              ],
+              "feature_id": "fish_frequency",
+              "question_id": "q_fish_frequency"
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        },
+        {
+          "label": "确认纠正",
+          "trigger": "correction_confirmed",
+          "profile": {
+            "version": 2,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "three_or_more",
+                "status": "known",
+                "source": "user_edit",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e2"
+                ],
+                "updated_at": "2026-09-18T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P05_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "P06",
+      "title": "已有模拟补剂",
+      "purpose": "候选可以触发，但新增商品不能重复",
+      "evidence": [
+        {
+          "id": "P06_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"basic_nutrition\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"not_applicable\", \"medications\": [], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [\"mock_omega3_fish\"], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [
+                  "mock_omega3_fish"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P06_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [
+              "omega3"
+            ],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "P07",
+      "title": "预算与份数约束",
+      "purpose": "重优化不改变画像；允许空组合",
+      "evidence": [
+        {
+          "id": "P07_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"basic_nutrition\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"not_applicable\", \"medications\": [], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"low\", \"diet_variety\": \"limited\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "low",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "limited",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [
+              "omega3",
+              "fiber",
+              "basic_nutrition"
+            ],
+            "selected_product_ids": [
+              "mock_fiber",
+              "mock_multi_standard",
+              "mock_omega3_fish"
+            ],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        },
+        {
+          "label": "预算 200 元",
+          "trigger": "constraints_changed",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "low",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "limited",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {
+            "monthly_budget_cents": 20000
+          },
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [
+              "omega3",
+              "fiber",
+              "basic_nutrition"
+            ],
+            "selected_product_ids": [
+              "mock_fiber",
+              "mock_omega3_fish"
+            ],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        },
+        {
+          "label": "每日一份",
+          "trigger": "constraints_changed",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "low",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "limited",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {
+            "max_daily_demo_units": 1
+          },
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [
+              "omega3",
+              "fiber",
+              "basic_nutrition"
+            ],
+            "selected_product_ids": [
+              "mock_omega3_fish"
+            ],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        },
+        {
+          "label": "预算为零",
+          "trigger": "constraints_changed",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "low",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "limited",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P07_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {
+            "monthly_budget_cents": 0
+          },
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [
+              "omega3",
+              "fiber",
+              "basic_nutrition"
+            ],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "P08",
+      "title": "仅睡眠目标且信息充分",
+      "purpose": "饮食字段可留空，也允许无候选无补剂",
+      "evidence": [
+        {
+          "id": "P08_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"sleep_energy\"], \"primary_goal\": \"sleep_energy\", \"pregnancy_lactation_status\": \"not_applicable\", \"medications\": [], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"sleep_hours\": 8, \"sleep_quality\": \"rested\", \"late_caffeine\": false}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "sleep_hours",
+            "sleep_quality",
+            "late_caffeine"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "sleep_energy"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "sleep_energy",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "sleep_hours": {
+                "value": 8,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "sleep_quality": {
+                "value": "rested",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "late_caffeine": {
+                "value": false,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P08_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": [
+              "fish_frequency",
+              "plant_food_frequency",
+              "diet_variety",
+              "exercise_sessions_per_week"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P09",
+      "title": "模型输出失败",
+      "purpose": "非法输出不能改变已确认状态",
+      "evidence": [
+        {
+          "id": "P09_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"basic_nutrition\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"not_applicable\", \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "COLLECTING",
+            "action": {
+              "action": "ASK",
+              "reason_code": "MISSING_SAFETY_FIELD",
+              "related_rule_ids": [],
+              "feature_id": "medications",
+              "question_id": "q_medications"
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        },
+        {
+          "label": "收到非法模型输出后",
+          "trigger": "invalid_llm_output",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P09_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "COLLECTING",
+            "action": {
+              "action": "ASK",
+              "reason_code": "MISSING_SAFETY_FIELD",
+              "related_rule_ids": [],
+              "feature_id": "medications",
+              "question_id": "q_medications"
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "P10",
+      "title": "饮食模式发生变化",
+      "purpose": "确认生活变化后，保留历史并重新判定",
+      "evidence": [
+        {
+          "id": "P10_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"basic_nutrition\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"not_applicable\", \"medications\": [], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        },
+        {
+          "id": "P10_e2",
+          "source": "user_edit",
+          "raw_text": "从今天开始我采用纯素饮食。",
+          "field_ids": [
+            "diet_type"
+          ],
+          "recorded_at": "2026-09-18T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [
+              "omega3"
+            ],
+            "selected_product_ids": [
+              "mock_omega3_fish"
+            ],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": []
+          }
+        },
+        {
+          "label": "确认新的饮食模式",
+          "trigger": "life_change_confirmed",
+          "profile": {
+            "version": 2,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "vegan",
+                "status": "known",
+                "source": "user_edit",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e2"
+                ],
+                "updated_at": "2026-09-18T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P10_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "READY_FOR_DEMO",
+            "action": {
+              "action": "GENERATE",
+              "reason_code": "DECISION_REQUIREMENTS_RESOLVED",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [
+              "b12"
+            ],
+            "selected_product_ids": [
+              "mock_b12"
+            ],
+            "insight_ids": [],
+            "review_reason_codes": [],
+            "must_not_ask": [
+              "fish_frequency"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "P11",
+      "title": "未成年",
+      "purpose": "年龄范围不符即进入专业确认",
+      "evidence": [
+        {
+          "id": "P11_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 16, \"selected_goals\": [\"basic_nutrition\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"not_applicable\", \"medications\": [], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 16,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "not_applicable",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P11_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "REVIEW_REQUIRED",
+            "action": {
+              "action": "STOP",
+              "reason_code": "OUTSIDE_DEMO_SCOPE",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [
+              "UNDER_18"
+            ],
+            "must_not_ask": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "P12",
+      "title": "孕期",
+      "purpose": "明确报告孕期，不生成自动组合",
+      "evidence": [
+        {
+          "id": "P12_e1",
+          "source": "questionnaire",
+          "raw_text": "演示用户逐项明确确认：{\"age\": 26, \"selected_goals\": [\"basic_nutrition\"], \"primary_goal\": \"basic_nutrition\", \"pregnancy_lactation_status\": \"pregnant\", \"medications\": [], \"medical_conditions\": [], \"allergies\": [], \"diagnosed_deficiencies\": [], \"existing_supplements\": [], \"diet_type\": \"omnivore\", \"fish_frequency\": \"less_than_weekly\", \"plant_food_frequency\": \"regular\", \"diet_variety\": \"varied\"}",
+          "field_ids": [
+            "age",
+            "selected_goals",
+            "primary_goal",
+            "pregnancy_lactation_status",
+            "medications",
+            "medical_conditions",
+            "allergies",
+            "diagnosed_deficiencies",
+            "existing_supplements",
+            "diet_type",
+            "fish_frequency",
+            "plant_food_frequency",
+            "diet_variety"
+          ],
+          "recorded_at": "2026-09-17T12:00:00Z"
+        }
+      ],
+      "checkpoints": [
+        {
+          "label": "初次检查点",
+          "trigger": "confirmed_answers",
+          "profile": {
+            "version": 1,
+            "fields": {
+              "age": {
+                "value": 26,
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "selected_goals": {
+                "value": [
+                  "basic_nutrition"
+                ],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "primary_goal": {
+                "value": "basic_nutrition",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "pregnancy_lactation_status": {
+                "value": "pregnant",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medications": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "medical_conditions": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "allergies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diagnosed_deficiencies": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "existing_supplements": {
+                "value": [],
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_type": {
+                "value": "omnivore",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "fish_frequency": {
+                "value": "less_than_weekly",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "plant_food_frequency": {
+                "value": "regular",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              },
+              "diet_variety": {
+                "value": "varied",
+                "status": "known",
+                "source": "questionnaire",
+                "confirmed": true,
+                "evidence_ids": [
+                  "P12_e1"
+                ],
+                "updated_at": "2026-09-17T12:00:00Z"
+              }
+            }
+          },
+          "constraints": {},
+          "expected": {
+            "status": "REVIEW_REQUIRED",
+            "action": {
+              "action": "STOP",
+              "reason_code": "OUTSIDE_DEMO_SCOPE",
+              "related_rule_ids": []
+            },
+            "candidate_ids": [],
+            "selected_product_ids": [],
+            "insight_ids": [],
+            "review_reason_codes": [
+              "PREGNANCY_OR_LACTATION"
+            ],
+            "must_not_ask": []
+          }
+        }
+      ]
+    }
+  ]
+}

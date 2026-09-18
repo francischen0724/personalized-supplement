@@ -1,0 +1,4 @@
+packages:
+  - '.'
+storeDir: 'D:/Personalized Supplement/.pnpm-store'
+cacheDir: 'D:/Personalized Supplement/.pnpm-cache'

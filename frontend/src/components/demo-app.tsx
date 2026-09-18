@@ -1,0 +1,137 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowUpRight, Check, ClipboardList, Leaf, MessageCircle, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { useDemo } from "@/lib/use-demo";
+import { assessmentScreen, currentRun } from "@/lib/view";
+import { money, reviewCopy, validInput } from "@/lib/display";
+import type { ActiveQuestion, Audit, Config, FormValue, Health, SessionView } from "@/lib/types";
+import demos from "@/lib/demo-data.json";
+import { Arrow, BotanicalArt, Busy, DataNotice, Eyebrow, ProfileSummary } from "./shared";
+import { FieldInput } from "./field-input";
+import { ConfirmationCard } from "./confirmation";
+import { ProfileEditor } from "./profile-editor";
+import { Results } from "./results";
+
+type Mode = "home" | "describe" | "assessment" | "edit" | "fallback-edit";
+
+function Question({ question, config, disabled, onAnswer, onStop, onDescribe }: { question: ActiveQuestion; config: Config; disabled: boolean; onAnswer: (action: string, value?: FormValue) => void; onStop: () => void; onDescribe: () => void }) {
+  const [value, setValue] = useState<FormValue>(undefined);
+  const spec = config.fields.fields.find(f => f.id === question.feature_id);
+  if (!spec) return <div className="surface">问题配置已变化，请同步进度或重新开始评估。</div>;
+  const field = { ...spec, options: question.options };
+  return <section className="surface question-card"><Eyebrow>{field.safety_critical ? "先确认演示适用范围" : question.action === "CLARIFY" ? "再了解具体一点" : "更了解你的日常"}</Eyebrow><h1>{question.text}</h1><p className="lead">{question.help_text}</p>
+    {question.action === "CLARIFY" && <div className="notice amber">这项信息还不够明确，可以补充，也可以选择暂不回答。</div>}
+    <FieldInput field={field} value={value} onChange={setValue} disabled={disabled}/>
+    <div className="actions"><button className="button primary" disabled={disabled || !validInput(field, value)} onClick={() => onAnswer("answer", value)}>确认，继续<Arrow/></button><button className="text-button" disabled={disabled} onClick={onDescribe}><MessageCircle size={16}/>用一句话回答</button></div>
+    <div className="question-options"><button disabled={disabled} onClick={() => onAnswer("unknown")}>不确定</button><span>·</span><button disabled={disabled} onClick={() => onAnswer("decline")}>暂不回答</button><button className="stop-button" disabled={disabled} onClick={onStop}>先到这里，保留进度</button></div>
+  </section>;
+}
+
+function Describe({ health, text, onChange, disabled, onSubmit, onCancel, question }: { health: Health; text: string; onChange: (s: string) => void; disabled: boolean; onSubmit: () => void; onCancel: () => void; question?: ActiveQuestion }) {
+  return <section className="surface describe-card"><Eyebrow>像聊天一样，告诉我</Eyebrow><h1>{question ? "用自己的话回答" : "最近的你，是什么样？"}</h1><p className="lead">聊聊你的饮食、作息和想关注的方向。整理后，你可以逐项确认。</p>
+    {question && <div className="notice subtle">当前问题：{question.text}</div>}
+    <label className="textarea-label" htmlFor="description">你的日常描述</label><textarea id="description" className="description-input" rows={6} maxLength={20000} disabled={disabled} value={text} onChange={e => onChange(e.target.value)} placeholder="比如你的年龄、平时的饮食和睡眠，以及希望先关注什么…"/>
+    <div className="textarea-meta"><span>只分享这次评估需要的信息</span><span>{text.length} / 20000</span></div><DataNotice health={health}/>
+    {health.language_provider === "mock" && <details className="mock-examples" open><summary>试试这些预设描述</summary><div>{demos.mockExamples.map((example, i) => <button key={example.id} disabled={disabled} onClick={() => onChange(example.text)}><span>0{i + 1}</span>{example.text}</button>)}</div></details>}
+    <div className="actions"><button className="button primary" disabled={disabled || !text.trim()} onClick={onSubmit}><Sparkles size={17}/>整理我的信息<Arrow/></button><button className="button ghost" disabled={disabled} onClick={onCancel}>返回评估</button></div>
+  </section>;
+}
+
+function Fallback({ session, health, disabled, onManual, onRetry, onDiscard }: { session: SessionView; health: Health; disabled: boolean; onManual: () => void; onRetry: () => void; onDiscard: () => void }) {
+  return <section className="surface state-card"><div className="icon-bubble amber"><RefreshCw size={28}/></div><Eyebrow>换一种方式，继续了解</Eyebrow><h1>暂时无法自动整理这段描述。</h1><p className="lead">这段描述尚未写入你的画像。你可以手动补充、重新尝试，或放弃这段描述。</p>
+    {health.language_provider === "mock" && <div className="notice subtle">Mock 仅匹配预设示例；其他描述可以通过结构化测评录入。</div>}
+    <div className="actions"><button className="button primary" disabled={disabled} onClick={onManual}>继续结构化测评<Arrow/></button><button className="button secondary" disabled={disabled} onClick={onRetry}>重新尝试</button><button className="button ghost" disabled={disabled} onClick={onDiscard}>放弃这段描述</button></div><details className="technical-reason"><summary>查看演示状态</summary><code>{session.input_review?.reason_code}</code></details>
+  </section>;
+}
+
+export function DemoApp() {
+  const demo = useDemo();
+  const { session, config, health, busy, uncertain, error } = demo;
+  const [mode, setMode] = useState<Mode>("home");
+  const [text, setText] = useState("");
+  const [questionContext, setQuestionContext] = useState<ActiveQuestion>();
+  const [localError, setLocalError] = useState("");
+  const [seeding, setSeeding] = useState(false);
+  const [retryingInput, setRetryingInput] = useState(false);
+  const retryingRef = useRef(false);
+  const [audit, setAudit] = useState<Audit>();
+  const [reviewSummary, setReviewSummary] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const disabled = busy || uncertain || seeding || retryingInput;
+  const screen = session ? assessmentScreen(session) : undefined;
+  const run = session && !uncertain ? currentRun(session, demo.runs) : undefined;
+  const prior = [...demo.runs].reverse().find(r => !r.is_current);
+  const route = `${mode}:${session?.assessment.next_action.action}:${session?.active_question?.instance_id}:${session?.pending_proposal?.id}:${run?.id}`;
+  useEffect(() => { if (demo.linkedSession) setMode("assessment"); }, [demo.linkedSession]);
+  useEffect(() => { mainRef.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: "instant" }); }, [route]);
+  useEffect(() => { setAudit(undefined); }, [session]);
+
+  function go(next: Mode) { demo.clearError(); setLocalError(""); setMode(next); }
+  async function begin(entry: "describe" | "assessment") {
+    const fresh = await demo.create();
+    if (fresh) { setText(""); setQuestionContext(undefined); setReviewSummary(false); go(entry); }
+  }
+  function describe(question?: ActiveQuestion) { setQuestionContext(question); setText(""); go("describe"); }
+  async function extract() {
+    const fresh = await demo.command("/extract-profile", { text, ...(questionContext ? { question_instance_id: questionContext.instance_id } : {}) });
+    if (fresh) go("assessment");
+  }
+  async function retryExtraction() {
+    if (!session?.input_review || retryingRef.current) return;
+    retryingRef.current = true; setRetryingInput(true);
+    setLocalError("");
+    try {
+      const history = await demo.audit();
+      const review = session.input_review;
+      const event = [...history.events].reverse().find(e => e.kind === "input_received" && e.payload.call_id === review.call_id);
+      const raw = event?.payload.raw_text;
+      if (typeof raw !== "string" || !raw.trim()) { setLocalError("未找到原始描述。可以手动填写，或放弃后重新输入。"); return; }
+      const released = await demo.command("/extract-profile/discard", { call_id: review.call_id });
+      if (released) {
+        setText(raw); setQuestionContext(undefined);
+        const question = event?.payload.question_instance_id;
+        await demo.command("/extract-profile", { text: raw, ...(typeof question === "string" && released.active_question?.instance_id === question ? { question_instance_id: question } : {}) }, "POST", released);
+      }
+    } catch (err) { setLocalError((err as Error).message); }
+    finally { retryingRef.current = false; setRetryingInput(false); }
+  }
+  async function loadPreset(preset: typeof demos.presets[number]) {
+    if (disabled) return; setSeeding(true); setLocalError("");
+    try {
+      let fresh = await demo.create();
+      if (!fresh) return;
+      go("assessment");
+      fresh = await demo.command("/profile", { updates: preset.updates, kind: "initial" }, "PATCH", fresh);
+      if (fresh && preset.stop) await demo.command("/stop", {}, "POST", fresh);
+    } finally { setSeeding(false); }
+  }
+  async function loadAudit() { try { setAudit(await demo.audit()); } catch (err) { setLocalError((err as Error).message); } }
+
+  return <div className="app-shell"><a className="skip-link" href="#main-content">跳转到主要内容</a><header className="site-header"><button className="brand" aria-label="知养，返回首页" onClick={() => go("home")} disabled={busy || uncertain || seeding}><span className="brand-icon"><Leaf size={23}/></span><strong>知养</strong><span className="brand-en">ZHIYANG</span></button><div className="header-right"><span className="demo-badge"><span/>消费者体验 Demo</span><a href="#about-demo">关于演示<ArrowUpRight size={14}/></a></div></header>
+    <main id="main-content" ref={mainRef} tabIndex={-1}>
+      {(error || localError) && <div className="global-error" role="alert"><p>{error || localError}</p>{uncertain ? <><p className="helper">操作可能已到达服务端。重试将使用同一请求编号，避免重复执行。</p><button className="button secondary small" disabled={busy} onClick={async () => { if (await demo.retry()) go("assessment"); }}>重试并确认操作</button></> : <button className="text-button" disabled={busy} onClick={() => { setLocalError(""); if (config && session) void demo.refresh(); else void demo.initialize(); }}><RefreshCw size={15}/>重新连接 / 同步进度</button>}</div>}
+      {demo.loading ? <div className="loading-page"><Busy text="正在连接你的营养探索空间…"/></div> : !config || !health ? <section className="surface offline-card"><h1>暂时无法连接演示服务</h1><p className="lead">请确认后端服务已启动，然后重试。</p><button className="button primary" onClick={() => void demo.initialize()}>重新连接<RefreshCw size={17}/></button></section> : mode === "home" ? <>
+        <section className="hero"><div className="hero-copy"><Eyebrow>PERSONALIZED, FROM YOUR EVERYDAY.</Eyebrow><h1>从你的日常，<br/>开始了解<span>营养。</span></h1><p>你的饮食、作息和生活节奏，<br className="desktop-break"/>都是找到适合自己的选择的起点。</p><div className="hero-actions"><button className="button primary" disabled={disabled} onClick={() => void begin("assessment")}>开始快速测评<Arrow/></button><button className="button secondary" disabled={disabled} onClick={() => void begin("describe")}><Sparkles size={17}/>直接告诉 AI 我的情况</button></div>{session && <button className="continue-link" disabled={disabled} onClick={() => go("assessment")}>继续上次评估<ArrowUpRight size={15}/></button>}<div className="hero-assurance"><span><Check size={14}/>按你的情况逐步了解</span><span><Check size={14}/>每条信息由你确认</span></div></div><BotanicalArt/></section>
+        <section className="how-it-works"><div className="section-heading"><h2>先了解你，再谈选择。</h2><span>每一步，都清楚明白。</span></div><div className="steps"><article><span className="step-number">01</span><MessageCircle size={23}/><h3>说说你的日常</h3><p>选择逐题测评，或用一段话介绍自己。</p></article><article><span className="step-number">02</span><ClipboardList size={23}/><h3>一起确认信息</h3><p>核对理解，补充真正需要了解的细节。</p></article><article><span className="step-number">03</span><Leaf size={23}/><h3>看懂每一个选择</h3><p>查看生活提示、模拟组合与选择依据。</p></article></div></section>
+      </> : session ? <div className={`workspace ${screen === "ready" && run && mode === "assessment" ? "wide" : ""}`}><div className="workspace-nav"><button className="text-button" disabled={busy || uncertain || seeding} onClick={() => go("home")}><ArrowLeft size={15}/>首页</button><span>了解日常<span className="nav-dash"/>确认信息<span className="nav-dash"/>探索方案</span></div>
+        {busy || seeding ? <div className="working-indicator" aria-live="polite"><Busy text={seeding ? "正在载入虚构演示资料…" : mode === "describe" ? "正在整理，请稍候。你的信息会先交给你确认。" : "正在同步你的选择…"}/></div> : null}
+        {session.configuration_changed && <div className="notice amber">演示配置已变化。请返回首页开始新的评估，历史记录仍会保留。</div>}
+        {prior && !run && <div className="notice stale"><RefreshCw size={17}/><p>信息或输入状态已变化，旧方案已失效。请完成当前步骤，再查看新方案。</p></div>}
+        {mode === "describe" ? <Describe health={health} text={text} onChange={setText} disabled={disabled} onSubmit={() => void extract()} onCancel={() => go("assessment")} question={questionContext}/>
+        : mode === "edit" || mode === "fallback-edit" ? <ProfileEditor key={`${mode}-${session.assessment.profile.version}`} session={session} config={config} disabled={disabled} fallback={mode === "fallback-edit"} onCancel={() => go("assessment")} onSave={async (updates, kind) => { const fresh = await demo.command("/profile", { updates, kind, ...(mode === "fallback-edit" ? { resolve_input_id: session.input_review?.call_id } : {}) }, "PATCH"); if (fresh) go("assessment"); }}/>
+        : screen === "confirmation" ? <ConfirmationCard key={session.pending_proposal!.id} proposal={session.pending_proposal!} config={config} disabled={disabled} onConfirm={payload => void demo.command("/profile/confirm", payload)} onReject={() => void demo.command("/profile/reject", { proposal_id: session.pending_proposal!.id })}/>
+        : screen === "fallback" ? <Fallback session={session} health={health} disabled={disabled} onManual={() => go("fallback-edit")} onRetry={() => void retryExtraction()} onDiscard={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}/>
+        : screen === "processing" ? <section className="surface state-card"><Busy text="正在理解你的描述…"/><h1>整理好后，请你来确认。</h1><p className="lead">页面会自动同步进度。你也可以放弃这次整理，再继续测评。</p><button className="button secondary" disabled={disabled} onClick={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}>放弃这次整理</button></section>
+        : screen === "question" ? <div className="assessment-grid"><Question key={session.active_question!.instance_id} question={session.active_question!} config={config} disabled={disabled} onAnswer={(action, value) => void demo.command("/answers", { question_instance_id: session.active_question!.instance_id, question_id: session.active_question!.question_id, action, ...(action === "answer" ? { value } : {}) })} onStop={() => void demo.command("/stop")} onDescribe={() => describe(session.active_question!)}/><aside className="assessment-aside"><div className="aside-intro"><Leaf size={21}/><h3>慢慢了解，刚刚好。</h3><p>不确定的信息可以暂留空白。我们会根据你的回答继续了解。</p></div><details className="profile-drawer"><summary>查看已填写的信息</summary><ProfileSummary session={session} config={config}/><button className="text-button" disabled={disabled} onClick={() => go("edit")}>修改信息<ArrowUpRight size={14}/></button></details></aside></div>
+        : screen === "ready" && run ? <Results run={run} session={session} config={config} disabled={disabled} onOptimize={constraints => void demo.command("/optimize", { constraints })} onEdit={() => go("edit")} onDescribe={() => describe()}/>
+        : screen === "ready" ? <section className="surface state-card"><div className="icon-bubble"><Check size={30}/></div><Eyebrow>准备好了</Eyebrow><h1>已了解这次配置所需的信息。</h1><p className="lead">现在可以生成你的生活方式提示和 Demo 营养组合。</p><ProfileSummary session={session} config={config}/><div className="actions"><button className="button primary" disabled={disabled} onClick={() => void demo.command("/recommendations")}>查看我的演示方案<Arrow/></button><button className="button ghost" disabled={disabled} onClick={() => go("edit")}>再检查一下信息</button></div></section>
+        : screen === "review" ? <section className="surface state-card"><div className="icon-bubble amber"><ShieldCheck size={30}/></div><Eyebrow>需要专业人士进一步确认</Eyebrow><h1>当前情况超出本 Demo<br className="desktop-break"/>自动配置支持范围。</h1><p className="lead">此状态是演示范围检查，不代表你不能使用保健品，也不是医学禁忌判断。</p><ul className="review-reasons">{(session.assessment.review_reason_codes || []).map(code => <li key={code}>{reviewCopy[code] || "需要进一步的专业确认"}</li>)}</ul><p className="muted">如需继续了解实际补充方案，可携带你已确认的信息与医生或药师沟通。</p><div className="actions"><button className="button primary" disabled={disabled} onClick={() => setReviewSummary(true)}>查看沟通摘要<ClipboardList size={17}/></button><button className="button secondary" disabled={disabled} onClick={() => go("edit")}>更正我的信息</button></div>{reviewSummary && <div className="consult-summary"><ProfileSummary session={session} config={config} title="可供沟通的信息摘要"/><p className="fine-print">仅展示本次记录，尚未联系或预约任何专业人士。</p></div>}</section>
+        : screen === "incomplete" ? <section className="surface state-card"><div className="icon-bubble"><ClipboardList size={29}/></div><Eyebrow>进度已保留</Eyebrow><h1>还需要一些信息，<br/>才能继续生成方案。</h1><p className="lead">未回答的内容会保持未知。你可以继续测评，或直接补充信息。</p>{(session.assessment.unresolved_safety_fields || []).length > 0 && <p className="notice subtle">待确认：{(session.assessment.unresolved_safety_fields || []).map(id => config.fields.fields.find(f => f.id === id)?.label || id).join("、")}</p>}<div className="actions"><button className="button primary" disabled={disabled} onClick={() => void demo.command("/resume")}>继续测评<Arrow/></button><button className="button secondary" disabled={disabled} onClick={() => go("edit")}>补充我的信息</button></div></section>
+        : <section className="surface"><h1>正在同步评估状态</h1><button className="button secondary" disabled={disabled} onClick={() => void demo.refresh()}>刷新进度</button></section>}
+        {prior && <details className="history-card"><summary>历史方案 · 仅作参考</summary><p>此方案已失效，不能作为当前配置。</p><p>{prior.run.selected_product_ids.map(id => config.catalog.products.find(p => p.id === id)?.name || id).join("、") || "未选择模拟商品"} · {money(prior.run.total_monthly_cost_cents)} / 月</p></details>}
+      </div> : <section className="surface offline-card"><h1>先开始一次评估吧</h1><button className="button primary" onClick={() => go("home")}>返回首页</button></section>}
+    </main>
+    <footer id="about-demo"><div className="footer-top"><div><span className="footer-brand"><Leaf size={19}/>知养</span><p>从日常出发，让每一个选择有据可循。</p></div><p className="demo-disclaimer">这是 Personalized Supplement V0 产品演示。<br/>商品、价格及配置规则均为模拟，不构成诊断、治疗或实际服用建议。</p></div>
+      <details className="demo-tools"><summary>演示工具<span>{health?.language_provider === "mock" ? "MOCK" : health?.language_provider || "未连接"} · {health?.release || "V0"}{health?.version ? ` ${health.version}` : ""}</span></summary><div className="demo-tool-content"><p>以下入口会创建独立评估并填入虚构资料，便于演示不同流程。</p><div className="preset-buttons">{demos.presets.map(p => <button className="button secondary small" key={p.id} disabled={disabled || !config} onClick={() => void loadPreset(p)}>{p.label}<ArrowUpRight size={13}/></button>)}</div>{session && <><button className="text-button" disabled={busy} onClick={() => void loadAudit()}>查看本次演示记录</button>{audit && <div className="audit-summary"><p>画像版本 {session.assessment.profile.version} · {audit.events.length} 条事件 · {audit.llm_calls.length} 次语言调用 · {demo.runs.length} 次配置</p><p>会话：{session.assessment.session_id}</p><p>状态：{session.assessment.status} / {session.assessment.next_action.reason_code}</p><p>仅浏览本地演示记录，不在此处展示原始健康描述。</p></div>}</>}</div></details><div className="footer-bottom"><span>© 知养 · PERSONALIZED SUPPLEMENT</span><span>理解日常，理性选择。</span></div></footer>
+  </div>;
+}

@@ -1,0 +1,281 @@
+{
+  "version": "1.0.1",
+  "demo_only": true,
+  "max_clarifications_per_field": 2,
+  "questions": [
+    {
+      "id": "q_age",
+      "feature_id": "age",
+      "canonical_question": "你目前多少周岁？",
+      "input_type": "number",
+      "help_text": "输入整数；不确定或不愿回答可以直接选择。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "请按已满的周岁填写。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_selected_goals",
+      "feature_id": "selected_goals",
+      "canonical_question": "你希望了解哪些方面？",
+      "input_type": "multi_choice",
+      "help_text": "可多选，不代表一定推荐补剂。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "请选择至少一个希望本次了解的方向。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_primary_goal",
+      "feature_id": "primary_goal",
+      "canonical_question": "其中哪一个是你最想先了解的？",
+      "input_type": "single_choice",
+      "help_text": "必须属于已经选择的目标。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "请从刚才选择的目标中选出一个。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_pregnancy_lactation_status",
+      "feature_id": "pregnancy_lactation_status",
+      "canonical_question": "目前是否处于孕期或哺乳期？",
+      "input_type": "single_choice",
+      "help_text": "按自己的实际情况选择；系统不会通过性别推断。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "你可以选择均无、不适用、不知道或暂不回答。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_medications",
+      "feature_id": "medications",
+      "canonical_question": "你目前正在使用哪些药物？",
+      "input_type": "string_list",
+      "help_text": "可填写名称，或明确选择‘没有’；不知道不是没有。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "如确实没有，请明确选择‘没有’；不确定可以选择‘不知道’。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_medical_conditions",
+      "feature_id": "medical_conditions",
+      "canonical_question": "你是否有已诊断、正在处理的疾病或健康状况？",
+      "input_type": "string_list",
+      "help_text": "可填写名称，或明确选择‘没有’；不知道不是没有。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "如确实没有，请明确选择‘没有’；不确定可以选择‘不知道’。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_allergies",
+      "feature_id": "allergies",
+      "canonical_question": "你有哪些已知过敏？",
+      "input_type": "string_list",
+      "help_text": "可填写名称，或明确选择‘没有’；不知道不是没有。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "如确实没有，请明确选择‘没有’；不确定可以选择‘不知道’。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_diagnosed_deficiencies",
+      "feature_id": "diagnosed_deficiencies",
+      "canonical_question": "是否有专业人员或检验报告明确提示的营养缺乏？",
+      "input_type": "string_list",
+      "help_text": "可填写名称，或明确选择‘没有’；不知道不是没有。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "如确实没有，请明确选择‘没有’；不确定可以选择‘不知道’。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_existing_supplements",
+      "feature_id": "existing_supplements",
+      "canonical_question": "你目前在使用哪些补剂？",
+      "input_type": "multi_choice",
+      "help_text": "此处仅识别目录中的模拟产品。其他真实产品请选择‘其他’，不会自动推断配方或剂量。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "没有使用请明确选择‘没有’；目录以外的产品选‘其他’。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_diet_type",
+      "feature_id": "diet_type",
+      "canonical_question": "你目前的饮食模式更接近哪一种？",
+      "input_type": "single_choice",
+      "help_text": "纯素不包含蛋奶；其他模式可选择其他。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "你会吃蛋奶吗？请选择与你当前饮食最接近的选项。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_fish_frequency",
+      "feature_id": "fish_frequency",
+      "canonical_question": "最近一个月，你平均每周吃几次鱼？",
+      "input_type": "single_choice",
+      "help_text": "选择频率范围即可；鱼油另记为补剂，不能算作吃鱼。",
+      "burden": "low",
+      "ask_when": {
+        "kind": "predicate",
+        "field": "diet_type",
+        "operator": "in",
+        "value": [
+          "omnivore",
+          "other"
+        ]
+      },
+      "clarification_templates": [
+        "大约是每周不到一次、一到两次，还是三次及以上？"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_plant_food_frequency",
+      "feature_id": "plant_food_frequency",
+      "canonical_question": "最近一周，蔬菜、水果和全谷物在你的饮食中出现得多吗？",
+      "input_type": "single_choice",
+      "help_text": "这是粗略自述，不用于计算膳食纤维克数。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "更接近很少、有时有，还是经常有？"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_diet_variety",
+      "feature_id": "diet_variety",
+      "canonical_question": "最近一周的食物种类是否比较单一？",
+      "input_type": "single_choice",
+      "help_text": "仅记录你的感受，不代表营养缺乏诊断。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "你觉得更接近种类单一，还是比较多样？"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_sleep_hours",
+      "feature_id": "sleep_hours",
+      "canonical_question": "最近一周，你平均每晚实际睡多久？",
+      "input_type": "number",
+      "help_text": "填写小时数，可用小数；上床和起床之间的时间不一定等于睡着的时间。",
+      "burden": "low",
+      "ask_when": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "sleep_energy"
+        ]
+      },
+      "clarification_templates": [
+        "如果不确定具体时长，可以选择‘不知道’，系统不会根据就寝时间自动推算。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_sleep_quality",
+      "feature_id": "sleep_quality",
+      "canonical_question": "最近一周睡醒后的感受更接近哪一种？",
+      "input_type": "single_choice",
+      "help_text": "记录主观感受，不推断原因。",
+      "burden": "low",
+      "ask_when": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "sleep_energy"
+        ]
+      },
+      "clarification_templates": [
+        "更接近休息充分、仍感疲惫，还是每天不同？"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_late_caffeine",
+      "feature_id": "late_caffeine",
+      "canonical_question": "最近一周，你是否会在临近计划睡觉的几个小时喝咖啡、茶或能量饮料？",
+      "input_type": "boolean",
+      "help_text": "按最近的实际情况回答。",
+      "burden": "low",
+      "ask_when": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "sleep_energy"
+        ]
+      },
+      "clarification_templates": [
+        "如果有时会，可以选择‘是’；不确定可以选择‘不知道’。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    },
+    {
+      "id": "q_exercise_sessions_per_week",
+      "feature_id": "exercise_sessions_per_week",
+      "canonical_question": "最近一周你主动运动了几次？",
+      "input_type": "number",
+      "help_text": "只作画像记录，不用于推断补剂需求。",
+      "burden": "low",
+      "ask_when": {
+        "kind": "predicate",
+        "field": "selected_goals",
+        "operator": "contains_any",
+        "value": [
+          "sleep_energy"
+        ]
+      },
+      "clarification_templates": [
+        "填写次数即可，不确定可以跳过。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
+    }
+  ]
+}

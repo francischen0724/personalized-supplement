@@ -1,0 +1,1497 @@
+export interface paths {
+    "/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Health */
+        get: operations["health_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configuration */
+        get: operations["configuration_api_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Session */
+        post: operations["create_session_api_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Session */
+        get: operations["get_session_api_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Profile */
+        patch: operations["patch_profile_api_sessions__session_id__profile_patch"];
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/profile/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Profile */
+        post: operations["confirm_profile_api_sessions__session_id__profile_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/extract-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Extract Profile */
+        post: operations["extract_profile_api_sessions__session_id__extract_profile_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/profile/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Profile */
+        post: operations["reject_profile_api_sessions__session_id__profile_reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/extract-profile/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard Input */
+        post: operations["discard_input_api_sessions__session_id__extract_profile_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer */
+        post: operations["answer_api_sessions__session_id__answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_sessions__session_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume */
+        post: operations["resume_api_sessions__session_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recommend */
+        post: operations["recommend_api_sessions__session_id__recommendations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/optimize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Optimize */
+        post: operations["optimize_api_sessions__session_id__optimize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Runs */
+        get: operations["runs_api_sessions__session_id__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit */
+        get: operations["audit_api_sessions__session_id__audit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        /** AcquisitionDecision */
+        AcquisitionDecision: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "CONFIRM" | "ASK" | "CLARIFY" | "GENERATE" | "STOP";
+            /** Feature Id */
+            feature_id?: string | null;
+            /** Question Id */
+            question_id?: string | null;
+            /** Reason Code */
+            reason_code: string;
+            /** Related Rule Ids */
+            related_rule_ids?: string[];
+        };
+        /** ActiveQuestion */
+        ActiveQuestion: {
+            /** Instance Id */
+            instance_id: string;
+            /** Question Id */
+            question_id: string;
+            /** Feature Id */
+            feature_id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "ASK" | "CLARIFY";
+            /** Text */
+            text: string;
+            /** Options */
+            options: {
+                [key: string]: string;
+            };
+            /** Help Text */
+            help_text: string;
+            /** Clarification Number */
+            clarification_number: number;
+        };
+        /** AnswerRequest */
+        AnswerRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Question Instance Id */
+            question_instance_id: string;
+            /** Question Id */
+            question_id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "answer" | "unknown" | "decline";
+            value?: components["schemas"]["JsonValue"];
+        };
+        /** AssessmentSnapshot */
+        AssessmentSnapshot: {
+            /** Session Id */
+            session_id: string;
+            profile: components["schemas"]["ProfileState"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "COLLECTING" | "READY_FOR_DEMO" | "REVIEW_REQUIRED" | "INCOMPLETE";
+            next_action: components["schemas"]["AcquisitionDecision"];
+            /** Unresolved Safety Fields */
+            unresolved_safety_fields?: string[];
+            /** Review Reason Codes */
+            review_reason_codes?: string[];
+        };
+        /** CandidateDecision */
+        CandidateDecision: {
+            /** Candidate Id */
+            candidate_id: string;
+            /** Score */
+            score: number;
+            /** Rule Ids */
+            rule_ids: string[];
+            /** Evidence Ids */
+            evidence_ids: string[];
+        };
+        /** Command */
+        Command: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+        };
+        /** ConfigSnapshot */
+        ConfigSnapshot: {
+            /** Filename */
+            filename: string;
+            /** Version */
+            version: string;
+            /** Sha256 */
+            sha256: string;
+            /** Content */
+            content: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+        };
+        /** ConfirmRequest */
+        ConfirmRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Proposal Id */
+            proposal_id: string;
+            /** Edits */
+            edits?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Resolutions */
+            resolutions?: {
+                [key: string]: "keep_existing" | "use_proposed";
+            };
+            /**
+             * Kind
+             * @default correction
+             * @enum {string}
+             */
+            kind: "initial" | "correction" | "life_change";
+        };
+        /** CreateSessionRequest */
+        CreateSessionRequest: {
+            /** Request Id */
+            request_id?: string | null;
+        };
+        /** DiscardInputRequest */
+        DiscardInputRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Call Id */
+            call_id: string;
+        };
+        /** ExtractProfileRequest */
+        ExtractProfileRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Text */
+            text: string;
+            /** Question Instance Id */
+            question_instance_id?: string | null;
+        };
+        /** ExtractionResponse */
+        ExtractionResponse: {
+            /** Accepted */
+            accepted: boolean;
+            /** Reason Code */
+            reason_code: string;
+            /** Message */
+            message: string;
+            /** Fallback Mode */
+            fallback_mode?: "structured_input" | null;
+            call: components["schemas"]["LLMCallRef"];
+            session: components["schemas"]["SessionView"];
+        };
+        /** GenerationResponse */
+        GenerationResponse: {
+            session: components["schemas"]["SessionView"];
+            run: components["schemas"]["RecommendationRun"];
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InputReview */
+        InputReview: {
+            /** Call Id */
+            call_id: string;
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "processing" | "fallback";
+            /** Reason Code */
+            reason_code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            previous_question?: components["schemas"]["ActiveQuestion"] | null;
+        };
+        JsonValue: unknown;
+        /** LLMCallRef */
+        LLMCallRef: {
+            /** Call Id */
+            call_id: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model?: string | null;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "in_progress" | "proposed" | "invalid_output" | "timeout" | "stale" | "mock_unmatched" | "provider_error" | "refused" | "incomplete" | "not_configured" | "empty" | "cancelled";
+            /** Requested Model */
+            requested_model?: string | null;
+            /** Prompt Sha256 */
+            prompt_sha256?: string | null;
+            /** Input Sha256 */
+            input_sha256?: string | null;
+            /** Provider Response Id */
+            provider_response_id?: string | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Input Tokens */
+            input_tokens?: number | null;
+            /** Output Tokens */
+            output_tokens?: number | null;
+            /** Total Tokens */
+            total_tokens?: number | null;
+            /** Recorded At */
+            recorded_at?: string | null;
+            /** Reason Code */
+            reason_code?: string | null;
+        };
+        /** OptimizeRequest */
+        OptimizeRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            constraints: components["schemas"]["PackConstraints"];
+        };
+        /** PackConstraints */
+        PackConstraints: {
+            /** Monthly Budget Cents */
+            monthly_budget_cents?: number | null;
+            /**
+             * Max Products
+             * @default 4
+             */
+            max_products: number;
+            /** Max Daily Demo Units */
+            max_daily_demo_units?: number | null;
+        };
+        /** PendingProposal */
+        PendingProposal: {
+            /** Id */
+            id: string;
+            update: components["schemas"]["ProposedUpdate"];
+            /** Conflicts */
+            conflicts?: {
+                [key: string]: components["schemas"]["ProposalConflict"];
+            };
+            /** Quotes */
+            quotes?: {
+                [key: string]: string;
+            };
+        };
+        /** ProfilePatch */
+        ProfilePatch: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Updates */
+            updates: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * Kind
+             * @default correction
+             * @enum {string}
+             */
+            kind: "initial" | "correction" | "life_change";
+            /** Resolve Input Id */
+            resolve_input_id?: string | null;
+        };
+        /** ProfileState */
+        ProfileState: {
+            /** Version */
+            version: number;
+            /** Fields */
+            fields?: {
+                [key: string]: components["schemas"]["ProfileValue"];
+            };
+        };
+        /** ProfileValue */
+        ProfileValue: {
+            value?: components["schemas"]["JsonValue"];
+            /**
+             * Status
+             * @default unknown
+             * @enum {string}
+             */
+            status: "unknown" | "known" | "ambiguous" | "conflicted";
+            /** Source */
+            source?: ("questionnaire" | "free_text" | "user_edit" | "derived") | null;
+            /**
+             * Confirmed
+             * @default false
+             */
+            confirmed: boolean;
+            /** Evidence Ids */
+            evidence_ids?: string[];
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** ProposalConflict */
+        ProposalConflict: {
+            previous: components["schemas"]["ProfileValue"];
+            proposed: components["schemas"]["ProfileValue"];
+        };
+        /**
+         * ProposedUpdate
+         * @description LLM output cannot set confirmed or overwrite a profile directly.
+         */
+        ProposedUpdate: {
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Evidence Id */
+            evidence_id: string;
+            /** Fields */
+            fields: {
+                [key: string]: components["schemas"]["ProfileValue"];
+            };
+        };
+        /** RecommendationRun */
+        RecommendationRun: {
+            /** Id */
+            id: string;
+            /** Session Id */
+            session_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            profile_snapshot: components["schemas"]["ProfileState"];
+            constraints: components["schemas"]["PackConstraints"];
+            manifest: components["schemas"]["RunManifest"];
+            /** Candidates */
+            candidates: components["schemas"]["CandidateDecision"][];
+            /** Selected Product Ids */
+            selected_product_ids: string[];
+            /** Exclusions */
+            exclusions?: {
+                [key: string]: string[];
+            };
+            /** Rule Results */
+            rule_results?: components["schemas"]["RuleResult"][];
+            /** Explanations */
+            explanations?: {
+                [key: string]: string;
+            };
+            /** Insight Ids */
+            insight_ids?: string[];
+            /** Total Monthly Cost Cents */
+            total_monthly_cost_cents: number;
+            /** Total Daily Demo Units */
+            total_daily_demo_units: number;
+            /**
+             * Demo Only
+             * @default true
+             * @constant
+             */
+            demo_only: true;
+        };
+        /** RejectProposalRequest */
+        RejectProposalRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Proposal Id */
+            proposal_id: string;
+        };
+        /** RuleResult */
+        RuleResult: {
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "TRIGGERED" | "NOT_TRIGGERED" | "UNRESOLVED";
+            /** Missing Fields */
+            missing_fields?: string[];
+            /** Evidence Ids */
+            evidence_ids?: string[];
+        };
+        /** RunManifest */
+        RunManifest: {
+            /**
+             * Schema Version
+             * @default 1.0.0
+             * @constant
+             */
+            schema_version: "1.0.0";
+            /** Code Revision */
+            code_revision: string;
+            /** Dirty Worktree */
+            dirty_worktree: boolean;
+            /** Source Sha256 */
+            source_sha256?: string | null;
+            /** Application Version */
+            application_version: string;
+            /** Acquisition Policy Version */
+            acquisition_policy_version: string;
+            /** Config Snapshots */
+            config_snapshots: components["schemas"]["ConfigSnapshot"][];
+            /** Llm Calls */
+            llm_calls?: components["schemas"]["LLMCallRef"][];
+        };
+        /** RunView */
+        RunView: {
+            run: components["schemas"]["RecommendationRun"];
+            /** Is Current */
+            is_current: boolean;
+            /** Stale Reasons */
+            stale_reasons: string[];
+        };
+        /** SessionView */
+        SessionView: {
+            assessment: components["schemas"]["AssessmentSnapshot"];
+            constraints: components["schemas"]["PackConstraints"];
+            active_question: components["schemas"]["ActiveQuestion"] | null;
+            pending_proposal: components["schemas"]["PendingProposal"] | null;
+            /** Current Run Id */
+            current_run_id: string | null;
+            /**
+             * Configuration Changed
+             * @default false
+             */
+            configuration_changed: boolean;
+            input_review?: components["schemas"]["InputReview"] | null;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+        /** AllOf */
+        AllOf: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "all";
+            /** Clauses */
+            clauses: (components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"])[];
+        };
+        /** AnyOf */
+        AnyOf: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "any";
+            /** Clauses */
+            clauses: (components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"])[];
+        };
+        /** DemoProduct */
+        DemoProduct: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Candidate Id */
+            candidate_id: string;
+            /** Monthly Cost Cents */
+            monthly_cost_cents: number;
+            /** Daily Demo Units */
+            daily_demo_units: number;
+            /**
+             * Form
+             * @enum {string}
+             */
+            form: "capsule" | "tablet" | "sachet";
+            /** Ingredient Tags */
+            ingredient_tags: string[];
+            /** Suitable Diets */
+            suitable_diets: string[];
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /**
+             * Demo Only
+             * @default true
+             * @constant
+             */
+            demo_only: true;
+            /** Description */
+            description: string;
+        };
+        /** FieldRegistry */
+        FieldRegistry: {
+            /** Version */
+            version: string;
+            /**
+             * Demo Only
+             * @default true
+             * @constant
+             */
+            demo_only: true;
+            /** Fields */
+            fields: components["schemas"]["FieldSpec"][];
+        };
+        /** FieldSpec */
+        FieldSpec: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Value Type
+             * @enum {string}
+             */
+            value_type: "integer" | "number" | "boolean" | "enum" | "enum_list" | "string_list";
+            /** Options */
+            options?: {
+                [key: string]: string;
+            };
+            /**
+             * Minimum
+             * @default null
+             */
+            minimum: number | null;
+            /**
+             * Maximum
+             * @default null
+             */
+            maximum: number | null;
+            /**
+             * Min Items
+             * @default 0
+             */
+            min_items: number;
+            /**
+             * Max Items
+             * @default null
+             */
+            max_items: number | null;
+            /**
+             * Safety Critical
+             * @default false
+             */
+            safety_critical: boolean;
+            /** Purpose */
+            purpose: string;
+        };
+        /** Predicate */
+        Predicate: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "predicate";
+            /** Field */
+            field: string;
+            /**
+             * Operator
+             * @enum {string}
+             */
+            operator: "eq" | "in" | "contains_any" | "empty" | "not_empty" | "lt" | "gte";
+            /** @default null */
+            value: components["schemas"]["JsonValue"];
+        };
+        /** ProductCatalog */
+        ProductCatalog: {
+            /** Version */
+            version: string;
+            /**
+             * Demo Only
+             * @default true
+             * @constant
+             */
+            demo_only: true;
+            /**
+             * Currency
+             * @default CNY
+             * @constant
+             */
+            currency: "CNY";
+            /** Products */
+            products: components["schemas"]["DemoProduct"][];
+        };
+        /** QuestionBank */
+        QuestionBank: {
+            /** Version */
+            version: string;
+            /**
+             * Demo Only
+             * @default true
+             * @constant
+             */
+            demo_only: true;
+            /**
+             * Max Clarifications Per Field
+             * @default 2
+             */
+            max_clarifications_per_field: number;
+            /** Questions */
+            questions: components["schemas"]["QuestionSpec"][];
+        };
+        /** QuestionSpec */
+        QuestionSpec: {
+            /** Id */
+            id: string;
+            /** Feature Id */
+            feature_id: string;
+            /** Canonical Question */
+            canonical_question: string;
+            /**
+             * Input Type
+             * @enum {string}
+             */
+            input_type: "single_choice" | "multi_choice" | "number" | "boolean" | "string_list";
+            /** Help Text */
+            help_text: string;
+            /**
+             * Burden
+             * @default low
+             * @enum {string}
+             */
+            burden: "low" | "medium";
+            /**
+             * Ask When
+             * @default null
+             */
+            ask_when: (components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"]) | null;
+            /** Clarification Templates */
+            clarification_templates: string[];
+            /**
+             * Allow Unknown
+             * @default true
+             * @constant
+             */
+            allow_unknown: true;
+            /**
+             * Allow Decline
+             * @default true
+             * @constant
+             */
+            allow_decline: true;
+        };
+        /** FrontendConfig */
+        FrontendConfig: {
+            fields: components["schemas"]["FieldRegistry"];
+            questions: components["schemas"]["QuestionBank"];
+            catalog: components["schemas"]["ProductCatalog"];
+            /** Config Fingerprint */
+            config_fingerprint: string;
+        };
+        /** Health */
+        Health: {
+            /** Status */
+            status: string;
+            /** Stage */
+            stage: number;
+            /** Release */
+            release: string;
+            /** Version */
+            version: string;
+            /** Demo Only */
+            demo_only: boolean;
+            /** Llm Enabled */
+            llm_enabled: boolean;
+            /** Language Provider */
+            language_provider: string;
+            /** Model */
+            model: string | null;
+        };
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    health_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    configuration_api_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    create_session_api_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateSessionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_api_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_profile_api_sessions__session_id__profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfilePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_profile_api_sessions__session_id__profile_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extract_profile_api_sessions__session_id__extract_profile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtractionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_profile_api_sessions__session_id__profile_reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_input_api_sessions__session_id__extract_profile_discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardInputRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_api_sessions__session_id__answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_sessions__session_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_api_sessions__session_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recommend_api_sessions__session_id__recommendations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    optimize_api_sessions__session_id__optimize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptimizeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runs_api_sessions__session_id__runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audit_api_sessions__session_id__audit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+}

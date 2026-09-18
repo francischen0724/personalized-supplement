@@ -1,0 +1,212 @@
+{
+  "version": "1.0.0",
+  "demo_only": true,
+  "matching": "exact_text_after_outer_whitespace_strip",
+  "unmatched_behavior": "empty_proposal_and_structured_input_fallback",
+  "fixtures": [
+    {
+      "id": "MOCK_01",
+      "text": "我26岁男，最近每天睡6小时，一周健身4次，不怎么吃鱼，主要想改善精力和基础营养。",
+      "proposal": {
+        "base_profile_version": 0,
+        "evidence_id": "mock_input_1",
+        "fields": {
+          "age": {
+            "value": 26,
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_1"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          },
+          "sleep_hours": {
+            "value": 6,
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_1"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          },
+          "exercise_sessions_per_week": {
+            "value": 4,
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_1"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          },
+          "selected_goals": {
+            "value": [
+              "sleep_energy",
+              "basic_nutrition"
+            ],
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_1"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          },
+          "fish_frequency": {
+            "status": "ambiguous",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_1"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "MOCK_02",
+      "text": "我吃纯素，想了解饮食限制相关的营养配置。",
+      "proposal": {
+        "base_profile_version": 0,
+        "evidence_id": "mock_input_2",
+        "fields": {
+          "diet_type": {
+            "value": "vegan",
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_2"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          },
+          "selected_goals": {
+            "value": [
+              "dietary_preferences"
+            ],
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_2"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          },
+          "primary_goal": {
+            "value": "dietary_preferences",
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_2"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "MOCK_03",
+      "text": "我目前正在服用一种处方药，名字是演示药物。",
+      "proposal": {
+        "base_profile_version": 0,
+        "evidence_id": "mock_input_3",
+        "fields": {
+          "medications": {
+            "value": [
+              "演示药物"
+            ],
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_3"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "MOCK_04",
+      "text": "我没有过敏，也没有用药。",
+      "proposal": {
+        "base_profile_version": 0,
+        "evidence_id": "mock_input_4",
+        "fields": {
+          "allergies": {
+            "value": [],
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_4"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          },
+          "medications": {
+            "value": [],
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_4"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "MOCK_05",
+      "text": "最近蔬菜吃得还行吧，鱼偶尔吃。",
+      "proposal": {
+        "base_profile_version": 0,
+        "evidence_id": "mock_input_5",
+        "fields": {
+          "plant_food_frequency": {
+            "status": "ambiguous",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_5"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          },
+          "fish_frequency": {
+            "status": "ambiguous",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_5"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "MOCK_06",
+      "text": "其实我现在每周吃三次三文鱼。",
+      "proposal": {
+        "base_profile_version": 0,
+        "evidence_id": "mock_input_6",
+        "fields": {
+          "fish_frequency": {
+            "value": "three_or_more",
+            "status": "known",
+            "source": "free_text",
+            "confirmed": false,
+            "evidence_ids": [
+              "mock_input_6"
+            ],
+            "updated_at": "2026-09-17T12:00:00Z"
+          }
+        }
+      }
+    }
+  ]
+}

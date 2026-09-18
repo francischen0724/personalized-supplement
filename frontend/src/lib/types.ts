@@ -1,0 +1,18 @@
+import type { components } from "./api-schema";
+type S = components["schemas"];
+export type SessionView = S["SessionView"];
+export type RunView = S["RunView"];
+export type RecommendationRun = S["RecommendationRun"];
+export type ProfileValue = S["ProfileValue"];
+export type FieldSpec = S["FieldSpec"];
+export type Config = S["FrontendConfig"];
+export type Health = S["Health"];
+export type Constraints = S["PackConstraints"];
+export type PendingProposal = S["PendingProposal"];
+export type ActiveQuestion = S["ActiveQuestion"];
+export type ExtractionResponse = S["ExtractionResponse"];
+export type GenerationResponse = S["GenerationResponse"];
+export type ConfirmRequest = S["ConfirmRequest"];
+export type Value = string | number | boolean | string[] | null;
+export type FormValue = Value | undefined;
+export type Audit = { events: { kind: string; payload: Record<string, unknown> }[]; evidence: unknown[]; changes: unknown[]; llm_calls: unknown[] };

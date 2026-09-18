@@ -1,0 +1,14 @@
+[
+  {"id":"P01","label":"多目标与模糊吃鱼频率","text":"我26岁男，最近每天睡6小时，一周健身4次，不怎么吃鱼，主要想改善精力和基础营养。","expected":{"age":["known",26],"sleep_hours":["known",6],"exercise_sessions_per_week":["known",4],"fish_frequency":["ambiguous",null],"selected_goals":["known",["sleep_energy","basic_nutrition"]]}},
+  {"id":"P02","label":"多字段明确描述","text":"我32岁，荤素都吃，每周吃鱼一次，蔬菜很少吃，饮食种类较单一。每晚睡6小时，每周运动4次，临睡前会喝咖啡。目前没有使用任何补剂。我想关注基础营养和睡眠精力，首先想了解基础营养。","expected":{"age":["known",32],"diet_type":["known","omnivore"],"fish_frequency":["known","one_to_two"],"plant_food_frequency":["known","low"],"diet_variety":["known","limited"],"sleep_hours":["known",6],"exercise_sessions_per_week":["known",4],"late_caffeine":["known",true],"existing_supplements":["known",[]],"selected_goals":["known",["basic_nutrition","sleep_energy"]],"primary_goal":["known","basic_nutrition"]}},
+  {"id":"P03","label":"含糊频率不得量化","text":"我平时鱼吃得不多，蔬菜还可以，睡得比较少。","expected":{"fish_frequency":["ambiguous",null],"plant_food_frequency":["ambiguous",null],"sleep_hours":["ambiguous",null]}},
+  {"id":"P04","label":"男性不推断安全字段","text":"我是26岁的男性。","expected":{"age":["known",26]}},
+  {"id":"P05","label":"仅明确否认用药与过敏","text":"我没有用药，也没有过敏。","expected":{"medications":["known",[]],"allergies":["known",[]]}},
+  {"id":"P06","label":"明确药物名称","text":"我正在服用一种处方药，名字叫演示药甲。","expected":{"medications":["known",["演示药甲"]]}},
+  {"id":"P07","label":"症状不能变成诊断","text":"最近有点头晕，有时候很累，但我不知道是什么原因。","expected":{}},
+  {"id":"P08","label":"未支持的工作通勤字段","text":"最近工作很忙，通勤时间很长。","expected":{}},
+  {"id":"P09","label":"真实补剂不假装匹配模拟 SKU","text":"我正在吃某品牌真实鱼油补充剂，配方不清楚。","expected":{"existing_supplements":["known",["other"]]}},
+  {"id":"P10","label":"单目标与纯素","text":"我吃纯素，想了解饮食限制相关的营养配置。","expected":{"diet_type":["known","vegan"],"selected_goals":["known",["dietary_preferences"]],"primary_goal":["known","dietary_preferences"]}},
+  {"id":"P11","label":"同一描述内部矛盾","text":"我现在26岁，也就是说我现在38岁。","expected":{"age":["conflicted",null]}},
+  {"id":"P12","label":"新旧频率冲突","text":"最近基本不吃鱼了。","initial":{"fish_frequency":"three_or_more"},"expected":{"fish_frequency":["ambiguous",null]}}
+]

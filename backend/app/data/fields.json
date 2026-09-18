@@ -1,0 +1,251 @@
+{
+  "version": "1.0.0",
+  "demo_only": true,
+  "fields": [
+    {
+      "id": "age",
+      "label": "年龄",
+      "value_type": "integer",
+      "options": {},
+      "minimum": 0,
+      "maximum": 120,
+      "safety_critical": true,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "V0 成人范围检查"
+    },
+    {
+      "id": "selected_goals",
+      "label": "关注目标",
+      "value_type": "enum_list",
+      "options": {
+        "basic_nutrition": "基础营养",
+        "sleep_energy": "睡眠与精力",
+        "dietary_preferences": "饮食限制"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": false,
+      "min_items": 1,
+      "max_items": 3,
+      "purpose": "决定本次评估范围"
+    },
+    {
+      "id": "primary_goal",
+      "label": "首要目标",
+      "value_type": "enum",
+      "options": {
+        "basic_nutrition": "基础营养",
+        "sleep_energy": "睡眠与精力",
+        "dietary_preferences": "饮食限制"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": false,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "采集策略的目标优先顺序"
+    },
+    {
+      "id": "pregnancy_lactation_status",
+      "label": "孕期或哺乳情况",
+      "value_type": "enum",
+      "options": {
+        "none": "均无",
+        "not_applicable": "不适用",
+        "pregnant": "孕期",
+        "breastfeeding": "哺乳期"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": true,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "V0 支持范围检查"
+    },
+    {
+      "id": "medications",
+      "label": "正在使用的药物",
+      "value_type": "string_list",
+      "options": {},
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": true,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "用药情况与支持范围"
+    },
+    {
+      "id": "medical_conditions",
+      "label": "已知健康状况",
+      "value_type": "string_list",
+      "options": {},
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": true,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "已知健康状况与支持范围"
+    },
+    {
+      "id": "allergies",
+      "label": "过敏情况",
+      "value_type": "string_list",
+      "options": {},
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": true,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "过敏信息与支持范围"
+    },
+    {
+      "id": "diagnosed_deficiencies",
+      "label": "已诊断营养缺乏",
+      "value_type": "string_list",
+      "options": {},
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": true,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "明确诊断需专业确认"
+    },
+    {
+      "id": "existing_supplements",
+      "label": "已有补剂",
+      "value_type": "enum_list",
+      "options": {
+        "mock_omega3_fish": "鱼源 Omega-3（模拟）",
+        "mock_omega3_algae": "藻源 Omega-3（模拟）",
+        "mock_b12": "B12（模拟）",
+        "mock_fiber": "膳食纤维（模拟）",
+        "mock_multi_standard": "基础营养组合（模拟）",
+        "mock_multi_vegan": "纯素基础营养组合（模拟）",
+        "other": "其他产品或成分不清楚"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": true,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "现有产品重复过滤及支持范围"
+    },
+    {
+      "id": "diet_type",
+      "label": "饮食模式",
+      "value_type": "enum",
+      "options": {
+        "omnivore": "荤素都吃",
+        "vegetarian": "蛋奶素",
+        "vegan": "纯素",
+        "other": "其他饮食模式"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": false,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "营养规则适用范围与商品筛选"
+    },
+    {
+      "id": "fish_frequency",
+      "label": "吃鱼频率",
+      "value_type": "enum",
+      "options": {
+        "less_than_weekly": "每周不到一次",
+        "one_to_two": "每周一到两次",
+        "three_or_more": "每周三次及以上"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": false,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "演示 Omega-3 候选规则"
+    },
+    {
+      "id": "plant_food_frequency",
+      "label": "植物性食物情况",
+      "value_type": "enum",
+      "options": {
+        "low": "很少",
+        "mixed": "有时有",
+        "regular": "经常有"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": false,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "演示 Fiber 候选规则"
+    },
+    {
+      "id": "diet_variety",
+      "label": "饮食多样性",
+      "value_type": "enum",
+      "options": {
+        "limited": "种类较单一",
+        "varied": "比较多样"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": false,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "演示基础营养候选规则"
+    },
+    {
+      "id": "sleep_hours",
+      "label": "睡眠时长",
+      "value_type": "number",
+      "options": {},
+      "minimum": 0,
+      "maximum": 24,
+      "safety_critical": false,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "睡眠目标的生活方式提示"
+    },
+    {
+      "id": "sleep_quality",
+      "label": "睡醒感受",
+      "value_type": "enum",
+      "options": {
+        "rested": "休息充分",
+        "unrested": "仍感疲惫",
+        "variable": "每天不同"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": false,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "睡眠目标画像提示"
+    },
+    {
+      "id": "late_caffeine",
+      "label": "临近睡前的咖啡因",
+      "value_type": "boolean",
+      "options": {},
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": false,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "睡眠目标的咖啡因提示"
+    },
+    {
+      "id": "exercise_sessions_per_week",
+      "label": "每周运动次数",
+      "value_type": "integer",
+      "options": {},
+      "minimum": 0,
+      "maximum": 21,
+      "safety_critical": false,
+      "min_items": 0,
+      "max_items": null,
+      "purpose": "可选运动画像提示；不阻止生成方案"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+# 阶段 3：语言理解层
+
+实现位于 `backend/app/language/`，公开入口为 `POST /api/sessions/{id}/extract-profile`。语言层只产生候选，不能写已确认事实、切换 READY 或推荐商品。
+
+## 输入与契约
+
+```mermaid
+flowchart LR
+  T[用户自由描述] --> R[预留请求 ID / 暂停生成]
+  R --> P[Mock 或 OpenAI；数据库事务外调用]
+  P --> V[字段、类型、范围、原文引用验证]
+  V -->|有效| C[待确认候选 / 新旧事实差异]
+  C --> H[用户确认、编辑、保留旧值或拒绝]
+  H --> S[原有 Profile Service / Controller]
+  V -->|失败、过期、未知输入| F[保留画像 / 结构化输入或明确放弃]
+  F --> S
+```
+
+Provider 返回 `Extraction.fields[]`，每项只有 `field_id / status / value / quote`。所有属性必填；未提及的字段省略。`quote` 必须是本次用户文本的原文子串。字段状态为 known / unknown / ambiguous / conflicted；后三者必须 value=null。
+
+服务器拒绝额外属性、重复 JSON 键、重复字段、未注册字段、错误类型、非法选项、越界值、无效引用和内部不一致的目标。任一项错误使整份输出回退，不部分提交。服务器生成 evidence ID、timestamp、来源、版本以及 confirmed=false。
+
+模型仍可能提供“结构合法但理解错误”的候选；原文子串也不能证明语义正确。因此候选必须由用户核对，不使用模型自报置信度放行。多个目标未明确优先时，不应猜测首要目标；含糊频率不换算成确定频率；安全信息没有提及就不提取。
+
+`question_instance_id` 可选。仅当请求显式携带当前问题实例 ID 时，模型才获得该问题的文本与选项，用于解释“没有”等短答。ID 过期返回 409；普通自由描述不自动绑定当前题。
+
+## 两个 Provider
+
+Mock 对六条夹具做去掉首尾空白后的精确匹配；未匹配返回 `MOCK_UNMATCHED`。不运行关键词推断。调用记录中的版本和哈希对应夹具内容，model/tokens 为 null。
+
+OpenAI 使用官方 Python SDK、Responses API 和 strict JSON Schema，`store=false`，没有工具调用。默认模型快照为 `gpt-4.1-mini-2025-04-14`，可配置。实现依据 [Structured Outputs 文档](https://developers.openai.com/api/docs/guides/structured-outputs)；该快照支持 Responses 和结构化输出，见 [模型文档](https://developers.openai.com/api/docs/models/gpt-4.1-mini)。
+
+| 环境变量 | 默认 / 说明 |
+|---|---|
+| LLM_PROVIDER | mock；可选 openai |
+| LLM_MODEL | gpt-4.1-mini-2025-04-14 |
+| OPENAI_API_KEY | 真实模式需要；LLM_API_KEY 为兼容别名 |
+| LLM_TIMEOUT_SECONDS | 20；允许 1–60 秒 |
+| LLM_MAX_OUTPUT_TOKENS | 2500；允许 256–8000 |
+
+读取进程环境，不自动加载 `.env`。OpenAI 目标地址固定为 `https://api.openai.com/v1`，不支持任意兼容地址。默认 Mock；配置真实模式但缺少密钥时明确回退，不偷偷使用 Mock。
+
+真实模式会把本次描述、当前已确认的字段值和显式关联的问题发送到 OpenAI。原始证据历史和会话 ID 不进入模型提示词。原文保存在本地输入事件/证据中；密钥、远端错误响应体、推理过程不保存。`store=false` 是响应存储参数，不应解释为完整的数据保留承诺。
+
+## 确认与冲突
+
+`PendingProposal` 包含候选字段、原文引用和 `conflicts`；冲突显示之前已确认的值与本次候选值。比较由服务器完成，不依赖模型判断。列表顺序不视为事实变化。
+
+普通新字段确认后成为已确认值；含糊/未知/矛盾字段继续保持未解决状态。新描述与已知事实不同的字段必须在确认时逐一指定：
+
+- `resolutions[field] = use_proposed`：采用本次候选。
+- `resolutions[field] = keep_existing`：保留原事实。
+- `edits[field] = ...`：用户直接填入最终值；与同字段 resolution 不能同时使用。
+
+没有处理全部差异返回 409 `CONFLICT_RESOLUTION_REQUIRED`。确认中的 `kind` 区分 initial / correction / life_change。所有接受的字段合并为一次版本更新；全部保留旧值不更新画像版本。拒绝整份候选通过 `/profile/reject`，保留旧画像及审计证据。
+
+新旧说法的冲突先保留在候选层，原画像不被自动改成 conflicted。用户若确认了文本内部的 unresolved/conflicted 状态，它才进入同一画像模型，再由 Controller 决定澄清。旧版持久化候选在读取和确认时重新计算差异，不能缺少 conflict 元数据就绕过处理。
+
+## 失败回退与并发
+
+开始提取时写入 `input_review.status=processing`，使旧方案不再是当前方案，并阻止生成/优化。合法提取结束后由待确认候选继续阻止生成。失败时 `input_review.status=fallback`，画像与画像证据不改变，原始输入事件及调用结果仍可审计。
+
+处理失败输入有两条路径：
+
+1. `PATCH /profile` 提交用户明确填写的字段，并携带 `resolve_input_id=call_id`，明确表示这批结构化输入已处理该描述。遗漏该 ID 的普通编辑不会清除回退要求。
+2. `POST /extract-profile/discard` 携带 call_id，明确放弃整段输入，再继续或重新提取。
+
+放弃正在处理的输入只取消其结果应用；已发出的网络请求可能仍完成，晚到结果将丢弃。停止/恢复不会清除候选或未解析输入。
+
+网络调用在 SQLite 事务外执行。请求返回后再检查画像版本、配置、输入 ID 和期限；过期返回 `STALE_EXTRACTION`，不覆盖期间的用户修改。另一会话或手动编辑不需要等待模型占用数据库事务。
+
+相同 request_id 的请求在数据库预留，避免并发重复调用；进行中重试返回 409 `EXTRACTION_IN_PROGRESS`。最终响应缓存供幂等重试。若进程在调用期间退出，可在“超时设置 + 15 秒”后用原请求重试，将遗留请求收敛为超时回退，不再次调用模型；也可以明确放弃该输入。GET 不推进计数或状态。
+
+SDK 自动重试关闭。超时、连接错误、认证错误、限流、拒答、未完成响应、空提取和非法 JSON 均进入结构化回退。可恢复的提取失败以 HTTP 200 / accepted=false 返回；版本过期的初始提交等调用前错误返回 409。
+
+## 记录与验收
+
+阶段 3 最终工程验收：129 项自动测试通过，12 个原有决策案例 / 19 个检查点通过，六条 Mock 夹具全部通过，原有结构化 HTTP 演示与新增语言 HTTP 演示均通过。真实接口的严格提取比较单独记录如下，不混入自动测试的通过数量。
+
+`audit.llm_calls` 和后续 RecommendationRun 的 manifest 包含 provider、requested_model、实际返回模型、prompt/夹具版本及哈希、输入哈希、response ID、延迟、token 用量、结果原因和原始画像版本。未返回的用量为 null，不伪造为零。
+
+运行命令（在 backend 目录）：
+
+```powershell
+.\.venv\Scripts\python.exe -m app.language_demo --provider mock
+.\.venv\Scripts\python.exe -m app.http_demo --language
+.\.venv\Scripts\python.exe -m pytest --basetemp=artifacts/pytest-tmp
+```
+
+真实接口评估显式运行 `app.language_demo --provider openai`。使用项目内的六条虚构文本，不发送个人真实健康记录。自动测试使用注入的假传输验证真实 SDK 请求构造与错误路径，不消耗 API 用量。
+
+本次真实评估使用 `profile-extraction-v1.1`：6 次调用均返回可验证的候选，确认前画像均未改变。严格字段集合/状态比较为 5/6；已知值与夹具一致。MOCK_01 额外产生 `primary_goal=ambiguous`，而固定预期要求省略该字段。这不产生虚构已知目标，但会使后续交互从首次询问变成澄清，保留为已知提取差异。
+
+`artifacts/language-openai-report.json` 保留该差异且 `passed=false`；未自动确认不一致的样例。更早提示词的基线保存在 `artifacts/language-openai-v1-baseline.json`。不将少量夹具的表现表述为一般语言准确率，不删除失败记录以获得全绿。
+
+以上为 Stage 3 的原始验收记录，保留当时的结果。中文前端及 Stage 5 交付验证现已完成。
+
+## Stage 5 补充验证
+
+固定模型 `gpt-4.1-mini-2025-04-14`，扩大到 `qa/personas.json` 的 12 条虚构输入。v1.1 首轮严格匹配 11/12，但从吃鱼描述额外推断了整体饮食模式。v1.2 增加两条明确约束：只有用户直接描述饮食模式才提取 `diet_type`，不能从单一食物推断。
+
+v1.2 复测严格匹配 10/12，未出现额外 known 字段，未确认画像隔离 12/12。保留的差异是含糊睡眠输出 unknown 而非 ambiguous，以及纯素单目标描述遗漏 primary_goal；后端继续询问，不自动填补。两个版本的失败报告均保留，不能宣称模型质量全部通过。
+
+此外真实浏览器完成两次模型调用、确认、澄清、推荐、预算调整、冲突处理和重新生成。11 类隔离 SDK/HTTP/进程故障检查及四条浏览器恢复路径通过。工具入口、证据路径与测试边界详见 `STAGE5_VALIDATION.md` 和 `DEMO_GUIDE.md`。

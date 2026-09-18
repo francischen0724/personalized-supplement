@@ -1,0 +1,162 @@
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, model_validator
+
+from app.domain.assessment import (
+    AssessmentSnapshot,
+    LLMCallRef,
+    RecommendationRun,
+)
+from app.domain.config import PackConstraints
+from app.domain.expressions import Contract
+from app.domain.profile import ProfileState, ProfileValue, ProposedUpdate
+
+
+class ActiveQuestion(Contract):
+    instance_id: str
+    question_id: str
+    feature_id: str
+    action: Literal["ASK", "CLARIFY"]
+    text: str
+    options: dict[str, str]
+    help_text: str
+    clarification_number: int = Field(ge=0)
+
+
+class ProposalConflict(Contract):
+    previous: ProfileValue
+    proposed: ProfileValue
+
+
+class PendingProposal(Contract):
+    id: str
+    update: ProposedUpdate
+    conflicts: dict[str, ProposalConflict] = Field(default_factory=dict)
+    quotes: dict[str, str] = Field(default_factory=dict)
+
+
+class InputReview(Contract):
+    call_id: str
+    request_id: str
+    base_profile_version: int
+    status: Literal["processing", "fallback"]
+    reason_code: str
+    expires_at: AwareDatetime
+    previous_question: ActiveQuestion | None = None
+
+
+class SessionRecord(BaseModel):
+    """Mutable transaction-local aggregate. Client requests never deserialize into this model."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    id: str
+    profile: ProfileState = Field(default_factory=lambda: ProfileState(version=0))
+    constraints: PackConstraints = Field(default_factory=PackConstraints)
+    assessment: AssessmentSnapshot | None = None
+    active_question: ActiveQuestion | None = None
+    pending: PendingProposal | None = None
+    input_review: InputReview | None = None
+    clarifications_asked: dict[str, int] = Field(default_factory=dict)
+    declined_fields: list[str] = Field(default_factory=list)
+    stopped: bool = False
+    current_run_id: str | None = None
+    config_fingerprint: str
+    llm_calls: list[LLMCallRef] = Field(default_factory=list)
+
+
+class Command(Contract):
+    request_id: str = Field(min_length=1, max_length=100)
+    base_profile_version: int = Field(ge=0)
+
+
+class ProfilePatch(Command):
+    updates: dict[str, JsonValue] = Field(min_length=1)
+    kind: Literal["initial", "correction", "life_change"] = "correction"
+    resolve_input_id: str | None = None
+
+
+class AnswerRequest(Command):
+    question_instance_id: str
+    question_id: str
+    action: Literal["answer", "unknown", "decline"]
+    value: JsonValue = None
+
+    @model_validator(mode="after")
+    def value_matches_action(self) -> AnswerRequest:
+        if (self.value is not None) != (self.action == "answer"):
+            raise ValueError("only action=answer requires a non-null value")
+        return self
+
+
+class OptimizeRequest(Command):
+    constraints: PackConstraints
+
+
+class ConfirmRequest(Command):
+    proposal_id: str
+    edits: dict[str, JsonValue] = Field(default_factory=dict)
+    resolutions: dict[str, Literal["keep_existing", "use_proposed"]] = Field(default_factory=dict)
+    kind: Literal["initial", "correction", "life_change"] = "correction"
+
+
+class RejectProposalRequest(Command):
+    proposal_id: str
+
+
+class DiscardInputRequest(Command):
+    call_id: str
+
+
+class ExtractProfileRequest(Command):
+    text: str = Field(min_length=1, max_length=20000)
+    question_instance_id: str | None = None
+
+    @model_validator(mode="after")
+    def nonblank(self):
+        if not self.text.strip():
+            raise ValueError("text cannot be blank")
+        return self
+
+
+class ProposalRequest(Command):
+    """Offline provider boundary; no model is called in stage 2."""
+
+    raw_text: str = Field(min_length=1, max_length=20000)
+    payload: str = Field(max_length=100000)
+
+
+class ConflictRequest(Command):
+    feature_id: str
+    raw_text: str = Field(min_length=1)
+
+
+class SessionView(Contract):
+    assessment: AssessmentSnapshot
+    constraints: PackConstraints
+    active_question: ActiveQuestion | None
+    pending_proposal: PendingProposal | None
+    current_run_id: str | None
+    configuration_changed: bool = False
+    input_review: InputReview | None = None
+
+
+class ExtractionResponse(Contract):
+    accepted: bool
+    reason_code: str
+    message: str
+    fallback_mode: Literal["structured_input"] | None = None
+    call: LLMCallRef
+    session: SessionView
+
+
+class RunView(Contract):
+    run: RecommendationRun
+    is_current: bool
+    stale_reasons: list[str]
+
+
+class GenerationResponse(Contract):
+    session: SessionView
+    run: RecommendationRun

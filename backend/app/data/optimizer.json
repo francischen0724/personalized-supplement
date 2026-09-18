@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "demo_only": true,
+  "algorithm": "exhaustive_subsets",
+  "default_constraints": {
+    "max_products": 4
+  },
+  "objective": "sum_unique_candidate_scores",
+  "tie_break": "lower_cost_then_fewer_units_then_fewer_products_then_product_ids",
+  "allow_empty_pack": true,
+  "block_overlapping_ingredient_tags": true,
+  "block_existing_ingredient_tags": true
+}

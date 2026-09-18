@@ -1,0 +1,98 @@
+{
+  "version": "1.0.0",
+  "demo_only": true,
+  "mandatory_fields": [
+    "age",
+    "pregnancy_lactation_status",
+    "medications",
+    "medical_conditions",
+    "allergies",
+    "diagnosed_deficiencies",
+    "existing_supplements"
+  ],
+  "review_rules": [
+    {
+      "id": "SAFETY_UNDER_18",
+      "when": {
+        "kind": "predicate",
+        "field": "age",
+        "operator": "lt",
+        "value": 18
+      },
+      "reason_code": "UNDER_18",
+      "message": "此情况超出 V0 自动配置的覆盖范围，需要专业人士进一步确认。"
+    },
+    {
+      "id": "SAFETY_PREGNANCY_OR_LACTATION",
+      "when": {
+        "kind": "predicate",
+        "field": "pregnancy_lactation_status",
+        "operator": "in",
+        "value": [
+          "pregnant",
+          "breastfeeding"
+        ]
+      },
+      "reason_code": "PREGNANCY_OR_LACTATION",
+      "message": "此情况超出 V0 自动配置的覆盖范围，需要专业人士进一步确认。"
+    },
+    {
+      "id": "SAFETY_MEDICATION_REPORTED",
+      "when": {
+        "kind": "predicate",
+        "field": "medications",
+        "operator": "not_empty",
+        "value": null
+      },
+      "reason_code": "MEDICATION_REPORTED",
+      "message": "此情况超出 V0 自动配置的覆盖范围，需要专业人士进一步确认。"
+    },
+    {
+      "id": "SAFETY_CONDITION_REPORTED",
+      "when": {
+        "kind": "predicate",
+        "field": "medical_conditions",
+        "operator": "not_empty",
+        "value": null
+      },
+      "reason_code": "CONDITION_REPORTED",
+      "message": "此情况超出 V0 自动配置的覆盖范围，需要专业人士进一步确认。"
+    },
+    {
+      "id": "SAFETY_ALLERGY_REPORTED",
+      "when": {
+        "kind": "predicate",
+        "field": "allergies",
+        "operator": "not_empty",
+        "value": null
+      },
+      "reason_code": "ALLERGY_REPORTED",
+      "message": "此情况超出 V0 自动配置的覆盖范围，需要专业人士进一步确认。"
+    },
+    {
+      "id": "SAFETY_DIAGNOSED_DEFICIENCY_REPORTED",
+      "when": {
+        "kind": "predicate",
+        "field": "diagnosed_deficiencies",
+        "operator": "not_empty",
+        "value": null
+      },
+      "reason_code": "DIAGNOSED_DEFICIENCY_REPORTED",
+      "message": "此情况超出 V0 自动配置的覆盖范围，需要专业人士进一步确认。"
+    },
+    {
+      "id": "SAFETY_UNRECOGNIZED_SUPPLEMENT",
+      "when": {
+        "kind": "predicate",
+        "field": "existing_supplements",
+        "operator": "contains_any",
+        "value": [
+          "other"
+        ]
+      },
+      "reason_code": "UNRECOGNIZED_SUPPLEMENT",
+      "message": "此情况超出 V0 自动配置的覆盖范围，需要专业人士进一步确认。"
+    }
+  ],
+  "message": "这是演示范围检查，不是医学禁忌或相互作用判断。未回答时继续询问，不能推断为没有。"
+}
