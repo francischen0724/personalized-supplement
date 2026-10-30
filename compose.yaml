@@ -1,0 +1,20 @@
+name: personalized-supplement
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: supplement
+      POSTGRES_DB: supplement
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/start-postgres.ps1 first}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - supplement-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supplement -d supplement"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    stop_grace_period: 30s
+volumes:
+  supplement-postgres:

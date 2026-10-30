@@ -17,7 +17,6 @@ from app.domain.runtime import (
     ProfilePatch,
     ProposalRequest,
 )
-from app.main import create_app
 from app.replay import command_data, replay_scenario
 from app.repository import ServiceError, SQLiteRepository
 from app.service import AssessmentService
@@ -31,13 +30,13 @@ def bundle():
 
 
 @pytest.fixture
-def service(tmp_path, bundle):
-    return AssessmentService(SQLiteRepository(tmp_path / "test.sqlite"), bundle)
+def service(tmp_path, bundle, repository_factory):
+    return AssessmentService(repository_factory(tmp_path / "test.sqlite"), bundle)
 
 
 @pytest.fixture
-def client(tmp_path):
-    with TestClient(create_app(tmp_path / "http.sqlite")) as result:
+def client(tmp_path, app_factory):
+    with TestClient(app_factory(tmp_path / "http.sqlite")) as result:
         yield result
 
 
@@ -88,7 +87,7 @@ def test_unconfirmed_value_cannot_trigger_rule(bundle):
     assert fish.status == "UNRESOLVED" and fish.missing_fields == ["fish_frequency"]
 
 
-def test_final_trace_reuses_preview_and_persists_after_restart(service):
+def test_final_trace_reuses_preview_and_persists_after_restart(service, reopen_repository):
     session_id = seed(service)
     result = service.generate(session_id, Command(**command_data(service, session_id)))
     run = result["run"]
@@ -97,7 +96,7 @@ def test_final_trace_reuses_preview_and_persists_after_restart(service):
         run["rule_results"]
         == preview(profile, service.bundle.ruleset).model_dump(mode="json")["rule_results"]
     )
-    restarted = AssessmentService(SQLiteRepository(service.repository.path), service.bundle)
+    restarted = AssessmentService(reopen_repository(service.repository), service.bundle)
     assert restarted.get(session_id) == service.get(session_id)
     assert restarted.runs(session_id)[0]["run"] == run
     audit = restarted.audit(session_id)

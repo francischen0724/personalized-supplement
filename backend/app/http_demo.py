@@ -43,7 +43,7 @@ class Client:
 
 
 @contextmanager
-def local_server(database):
+def local_server(database, *, database_url=None):
     database = database.resolve()
     database.parent.mkdir(parents=True, exist_ok=True)
     with socket.socket() as probe:
@@ -52,6 +52,9 @@ def local_server(database):
     url = f"http://127.0.0.1:{port}"
     log_path = database.parent / f"http-demo-server-{uuid4().hex[:8]}.log"
     environment = {**os.environ, "SUPPLEMENT_DB_PATH": str(database), "LLM_PROVIDER": "mock"}
+    environment.pop("SUPPLEMENT_DATABASE_URL", None)
+    if database_url is not None:
+        environment["SUPPLEMENT_DATABASE_URL"] = database_url
     with log_path.open("w", encoding="utf-8") as log:
         process = subprocess.Popen(
             [

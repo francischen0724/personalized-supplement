@@ -40,24 +40,38 @@ def response_contract(model, payload):
     return model.model_validate_json(json.dumps(payload, ensure_ascii=False))
 
 
-def create_app(db_path: Path | None = None, *, settings=None, provider=None) -> FastAPI:
+def create_app(
+    db_path: Path | None = None, *, database_url: str | None = None, settings=None, provider=None
+) -> FastAPI:
     """uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000"""
     default_db = Path(__file__).resolve().parents[1] / "artifacts" / "demo.sqlite"
     database = db_path or Path(os.environ.get("SUPPLEMENT_DB_PATH", str(default_db)))
+    if db_path is not None and database_url is not None:
+        raise ValueError("Pass one explicit database configuration, not both.")
+    url = database_url or (os.environ.get("SUPPLEMENT_DATABASE_URL") if db_path is None else None)
 
     @asynccontextmanager
     async def lifespan(application):
-        application.state.service = AssessmentService(SQLiteRepository(database), load_bundle())
-        service = application.state.service
-        prompt = ExtractionPrompt(service.bundle)
-        adapter = provider or build_provider(
-            settings or LanguageSettings.from_env(), service.bundle, prompt
-        )
-        application.state.language = LanguageService(service, adapter, prompt)
+        if url:
+            from app.postgres import PostgreSQLRepository
+
+            repository = PostgreSQLRepository(url)
+        else:
+            repository = SQLiteRepository(database)
+        adapter = None
         try:
+            application.state.service = AssessmentService(repository, load_bundle())
+            service = application.state.service
+            prompt = ExtractionPrompt(service.bundle)
+            adapter = provider or build_provider(
+                settings or LanguageSettings.from_env(), service.bundle, prompt
+            )
+            application.state.language = LanguageService(service, adapter, prompt)
             yield
         finally:
-            adapter.close()
+            if adapter is not None:
+                adapter.close()
+            repository.close()
 
     application = FastAPI(
         title="Personalized Supplement V0 — Demo Backend", version=__version__, lifespan=lifespan

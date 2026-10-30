@@ -29,7 +29,7 @@ from app.domain.runtime import (
     SessionRecord,
     SessionView,
 )
-from app.repository import ServiceError, SQLiteRepository, UnitOfWork
+from app.repository import Repository, ServiceError, Work
 from app.services.controller import AssessmentController
 from app.services.optimizer import PackOptimizer, collect_candidates
 from app.services.profiles import ProfileService, identifier, now
@@ -43,7 +43,7 @@ def digest(value) -> str:
 
 
 class AssessmentService:
-    def __init__(self, repository: SQLiteRepository, bundle: ConfigBundle):
+    def __init__(self, repository: Repository, bundle: ConfigBundle):
         self.repository, self.bundle = repository, bundle
         self.controller = AssessmentController(bundle)
         self.profiles = ProfileService(bundle)
@@ -115,7 +115,7 @@ class AssessmentService:
             input_review=state.input_review,
         )
 
-    def refresh(self, work: UnitOfWork, state: SessionRecord):
+    def refresh(self, work: Work, state: SessionRecord):
         previous = state.assessment
         state.assessment = self.controller.decide(state)
         decision = state.assessment.next_action
@@ -566,7 +566,7 @@ class AssessmentService:
 
         return self._command(session_id, "discard_input", command, execute)
 
-    def _generate(self, work: UnitOfWork, state: SessionRecord) -> RecommendationRun:
+    def _generate(self, work: Work, state: SessionRecord) -> RecommendationRun:
         assessment = self.controller.decide(state)
         if assessment.status != "READY_FOR_DEMO":
             raise ServiceError(

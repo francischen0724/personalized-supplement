@@ -5,7 +5,7 @@ from uuid import uuid4
 from app.contracts import ConfigBundle, ContractError, validate_profile, validate_value
 from app.domain.profile import ProfileChange, ProfileEvidence, ProfileState, ProfileValue
 from app.domain.runtime import SessionRecord
-from app.repository import ServiceError, UnitOfWork
+from app.repository import ServiceError, Work
 
 
 def now():
@@ -29,7 +29,7 @@ class ProfileService:
     def commit(
         self,
         state: SessionRecord,
-        work: UnitOfWork,
+        work: Work,
         values: dict,
         *,
         kind="correction",
@@ -95,7 +95,7 @@ class ProfileService:
         state.profile = updated
         state.active_question = None
 
-    def record_conflict(self, state: SessionRecord, work: UnitOfWork, field_id: str, raw_text: str):
+    def record_conflict(self, state: SessionRecord, work: Work, field_id: str, raw_text: str):
         old = state.profile.get(field_id)
         if old.status != "known" or not old.confirmed:
             raise ServiceError(409, "NO_CONFIRMED_VALUE", "只能对已有明确事实记录冲突。")

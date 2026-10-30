@@ -2,8 +2,9 @@
 
 import json
 import sqlite3
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
+from typing import Protocol
 
 from app.domain.assessment import AssessmentEvent, RecommendationRun
 from app.domain.profile import ProfileChange, ProfileEvidence
@@ -14,6 +15,26 @@ class ServiceError(Exception):
     def __init__(self, status: int, code: str, message: str):
         super().__init__(message)
         self.status, self.code, self.message = status, code, message
+
+
+class Work(Protocol):
+    def load(self, session_id: str) -> SessionRecord: ...
+    def save(self, state: SessionRecord) -> None: ...
+    def cached(self, session_id: str, request_id: str, fingerprint: str): ...
+    def remember(self, session_id: str, request_id: str, fingerprint: str, response: dict): ...
+    def finish_reserved_command(self, session_id: str, request_id: str, response: dict): ...
+    def evidence(self, session_id: str) -> dict[str, ProfileEvidence]: ...
+    def add_evidence(self, session_id: str, evidence: ProfileEvidence): ...
+    def add_change(self, session_id: str, change: ProfileChange): ...
+    def event(self, event: AssessmentEvent): ...
+    def add_run(self, run: RecommendationRun): ...
+    def runs(self, session_id: str) -> list[RecommendationRun]: ...
+    def audit(self, session_id: str) -> dict: ...
+
+
+class Repository(Protocol):
+    def transaction(self, *, write: bool = True) -> AbstractContextManager[Work]: ...
+    def close(self) -> None: ...
 
 
 class UnitOfWork:
@@ -113,6 +134,10 @@ class UnitOfWork:
 
 
 class SQLiteRepository:
+    def close(self) -> None:
+        # SQLite connections already live for one transaction only.
+        pass
+
     def __init__(self, path: Path):
         self.path = Path(path).resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)

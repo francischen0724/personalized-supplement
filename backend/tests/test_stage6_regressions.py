@@ -11,7 +11,6 @@ from app import __version__
 from app.contracts import load_bundle
 from app.domain.assessment import CandidateDecision
 from app.domain.config import PackConstraints
-from app.main import create_app
 from app.services.optimizer import PackOptimizer, collect_candidates
 
 
@@ -21,8 +20,8 @@ def bundle():
 
 
 @pytest.fixture
-def client(tmp_path):
-    with TestClient(create_app(tmp_path / "stage6.sqlite")) as client:
+def client(tmp_path, app_factory):
+    with TestClient(app_factory(tmp_path / "stage6.sqlite")) as client:
         yield client
 
 

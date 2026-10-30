@@ -4,6 +4,10 @@
 
 **当前完成阶段 5：V0 本地演示与交付验证。**
 
+**2026-10-30：V1 Foundation M1/M2 本地验收通过。** 已完成 A+ 设计包、PostgreSQL 适配、迁移/回退工具、本地数据库容器及自动检查；业务规则、问答和前端保持 V0 0.5.1。查看 [设计入口](docs/V1_FOUNDATION.md)、[本轮验收](docs/M2_VALIDATION.md) 和 [PostgreSQL 启动说明](docs/POSTGRES_GUIDE.md)。
+
+启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；完整复验：`.\scripts\validate-m2.ps1`。原 SQLite 默认方式继续可用，原数据不自动搬迁。当前开发分支为 `codex/v1-foundation`，`v0.5.1` 标签保留。
+
 Stage 6 测试前修正版 **0.5.1** 已准备：修正蛋奶素分支和未选原因、补充安全分支测试，原业务规则数量与提问优先级不变。当前等待用户体验反馈，见 [修正说明](docs/STAGE6_PRECHECK.md) 和 [逐项测试](docs/STAGE6_USER_TEST.md)。
 “知养”已完成真实 Provider 浏览器闭环、主动故障恢复、案例回放和纯源码安装验证。默认 Mock 无需密钥；所有领域判断仍由后端负责。真实提取复测严格匹配 10/12，两个已知语义差异保留，不宣称语言质量全绿。
 
@@ -162,4 +166,4 @@ Mock mode only supports predefined demo utterances and is not intended to emulat
 
 私有源码仓库为 [francischen0724/personalized-supplement](https://github.com/francischen0724/personalized-supplement)，主分支 `main`，演示基线标签 `v0.5.1`。日常版本操作见 [Git 使用说明](docs/GIT_WORKFLOW.md)。仓库用于源码管理，尚未部署在线网站。
 
-Git 建立前的源码包和逐文件哈希清单位于 `backend/artifacts/releases/v0.5.1/v0.5.1-demo-source.zip` 与同目录 `release-manifest.json`；旧 `backend/artifacts/stage5/` 源码包和验收证据继续保留。Git 基线增加了后续产品反馈、规划及版本管理文档，应用代码与该 0.5.1 源码快照一致。生成的 QA 报告留在本地 artifacts，不提交 Git。
+Git 建立前的源码包和逐文件哈希清单位于 `backend/artifacts/releases/v0.5.1/v0.5.1-demo-source.zip` 与同目录 `release-manifest.json`；旧 `backend/artifacts/stage5/` 源码包和验收证据继续保留。`v0.5.1` 标签用于原演示基线；当前 Foundation 分支新增数据库实现与交付材料，不能再把当前源码视为旧 ZIP 的逐字节副本。生成的 QA 报告留在本地 artifacts，不提交 Git。

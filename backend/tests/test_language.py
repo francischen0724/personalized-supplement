@@ -23,9 +23,8 @@ from app.language.prompt import ExtractionPrompt
 from app.language.providers import LanguageSettings, MockProvider, OpenAIProvider
 from app.language.service import LanguageService
 from app.language_demo import replay_language
-from app.main import create_app
 from app.replay import command_data
-from app.repository import ServiceError, SQLiteRepository
+from app.repository import ServiceError
 from app.service import AssessmentService
 from app.services.profiles import now
 
@@ -75,8 +74,8 @@ def output(field="age", value=26, status="known", quote="我26岁"):
 
 
 @pytest.fixture
-def service(tmp_path):
-    return AssessmentService(SQLiteRepository(tmp_path / "language.sqlite"), load_bundle())
+def service(tmp_path, repository_factory):
+    return AssessmentService(repository_factory(tmp_path / "language.sqlite"), load_bundle())
 
 
 def language(service, provider=None):
@@ -345,7 +344,9 @@ def test_call_is_outside_transaction_and_stale_result_cannot_overwrite(service):
     assert provider.calls == 1
 
 
-def test_abandoned_request_reservation_can_be_recovered_without_another_call(service, monkeypatch):
+def test_abandoned_request_reservation_can_be_recovered_without_another_call(
+    service, monkeypatch, reopen_repository
+):
     session_id = session(service)
     provider = BlockingProvider(ProviderResult(payload=output()))
     adapter = language(service, provider)
@@ -356,7 +357,7 @@ def test_abandoned_request_reservation_can_be_recovered_without_another_call(ser
             assert provider.entered.wait(2)
             later = now() + timedelta(minutes=2)
             monkeypatch.setattr("app.language.service.now", lambda: later)
-            restarted = AssessmentService(SQLiteRepository(service.repository.path), service.bundle)
+            restarted = AssessmentService(reopen_repository(service.repository), service.bundle)
             replacement = FixedProvider(ProviderResult(payload=output()))
             recovered = language(restarted, replacement).extract(session_id, command)
             assert recovered["reason_code"] == "PROVIDER_TIMEOUT"
@@ -540,9 +541,11 @@ def test_missing_key_is_explicit_fallback_and_never_silently_switches_to_mock(se
     assert result["reason_code"] == "PROVIDER_NOT_CONFIGURED"
 
 
-def test_api_free_text_to_confirmation_to_dynamic_questions_and_recommendation(tmp_path):
+def test_api_free_text_to_confirmation_to_dynamic_questions_and_recommendation(
+    tmp_path, app_factory
+):
     bundle = load_bundle()
-    with TestClient(create_app(tmp_path / "flow.sqlite", settings=LanguageSettings())) as client:
+    with TestClient(app_factory(tmp_path / "flow.sqlite", settings=LanguageSettings())) as client:
         view = client.post("/api/sessions").json()
         path = f"/api/sessions/{view['assessment']['session_id']}"
 
