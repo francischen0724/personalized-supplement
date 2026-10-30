@@ -2,12 +2,12 @@
 
 ## V1 Foundation（2026-10-30 开始）
 
-- [ ] M3：已授权开始；固定 SKU + 每日方案 MVP，范围及验收见 [M3 实施计划](M3_PLAN.md)。专业规则未提供，继续模拟；不做工厂、订单或履约。开发分支 `codex/m3-daily-plans`，以 `foundation-m2-20261030` 为基线。
+- [x] M3：固定 SKU + 每日模拟方案 MVP 完成；SQLite 181 项、PostgreSQL 196 项、前端 23 项、浏览器与远程 Linux 验收通过。另用一条虚构描述实际调用 OpenAI 验证连接到每日方案。见 [M3 实施计划](M3_PLAN.md) 与 [验收记录](M3_VALIDATION.md)。专业规则未提供，继续模拟；不做工厂、订单或履约。开发分支 `codex/m3-daily-plans`，以 `foundation-m2-20261030` 为基线。
 
 - [x] M1：四份设计材料已形成，见 [范围与里程碑](V1_FOUNDATION.md)、[数据模型](V1_DATA_MODEL.md)、[迁移方案](V1_MIGRATION_PLAN.md)、[业务依赖](BUSINESS_DEPENDENCIES.md)。
 - [x] M2：PostgreSQL、迁移工具、本地容器环境与自动检查已通过本地与远程 Linux 验收；SQLite 157 项、PostgreSQL 模式 172 项、迁移/并发/停启/回退和前端构建通过。见 [交付记录](M2_VALIDATION.md) 与 [启动说明](POSTGRES_GUIDE.md)。
 
-当前开发分支 `codex/v1-foundation`；`v0.5.1` 保留为原演示基线。后续 M3 才实现 A+ 商品模型，M1/M2 不改变模拟营养规则或问答顺序。
+M1/M2 保留在 `codex/v1-foundation`；当前 M3 位于 `codex/m3-daily-plans`。`v0.5.1` 保留为原演示基线。M3 实现 A+ 商品模型，保留原模拟营养候选规则及问答顺序。
 
 工作目录：`D:\Personalized Supplement`。主分支为 `main`；原 `codex/v0-foundation` 本地分支保留在首次提交处。Git 基线及使用方式见 `GIT_WORKFLOW.md`。
 

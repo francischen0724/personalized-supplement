@@ -165,3 +165,13 @@ CONFIRM 对应候选确认、语言处理中或失败回退三种情况，由 ne
 生成/优化返回 `{session, run}`。`RecommendationRun` 包含已选商品 IDs、候选分数与规则/证据来源、未选原因、提示、解释模板、费用/份数、画像与配置快照，以及完整 `rule_results`。消费者界面默认展示可读说明；规则 IDs、分数和版本放在开发调试视图。
 
 `GET /runs` 返回按创建顺序排列的 `{run, is_current, stale_reasons}` 列表，原因可包括画像变化、约束变化、待确认状态、配置变化和被新运行替代。不得仅凭历史 run 本身判断它仍有效。`audit` 返回 `evidence / changes / events / llm_calls`，为开发审计接口。
+
+## M3 每日方案与演示导出
+
+新 RecommendationRun 增加 daily_plan，包含 30 天固定每日组合、每行 SKU/价格/数量策略快照、每单位成分、明确覆盖的候选及规则/证据引用、每行周期成本和每日成分合计。合计只覆盖新增方案，不包含饮食或已有补剂。旧运行 daily_plan=null，保持可读，不回填数量。
+
+`GET /api/sessions/{session_id}/runs/{run_id}/plan?format=json|csv` 为只读下载。JSON 返回 PlanExport（purpose + run_view），包含本次历史状态与完整冻结运行；CSV 每行包含演示用途、run/profile/配置版本、是否当前、失效原因及 SKU 数量/成分/依据引用。空方案仍输出元数据。不是生产或下单接口。完整 JSON 含已确认画像，下载提示需可见。
+
+历史方案允许导出，但必须携带失效状态；状态是导出时的快照，不保证文件在今后仍然有效。旧版无每日明细返回 409 LEGACY_PLAN_UNAVAILABLE，其他会话/不存在的 run 返回 404 RUN_NOT_FOUND。下载不改变状态、事件或问答计数。前端名称与明细取自运行快照，不使用最新目录改写历史。
+
+配置接口中的 products 为 v2 SKU 契约：sku_version、ingredients、label_serving_units、source、quantity_policy、price 等。旧 monthly_cost_cents / daily_demo_units / candidate_id / ingredient_tags 不再是目录输入，服务内部的同名只读兼容属性由新模型计算；运行上的总费用和总单位数字段保持兼容。

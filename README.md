@@ -1,12 +1,12 @@
-# Personalized Supplement — V0
+# Personalized Supplement — A+ Demo
 
 基于已确认用户信息、显式规则和可追溯决策的个性化营养配置 Demo。
 
-**当前完成阶段 5：V0 本地演示与交付验证。**
+**当前交付：M3 / 0.6.0，固定 SKU → 可追溯每日模拟方案。** 支持成分/标签口径、有限允许数量、30 天组合、快照、JSON/CSV 导出及独立重放；仍使用六件模拟商品。MVP 仅包含用户评估到个人方案，不含下单、工厂或履约。见 [M3 验收](docs/M3_VALIDATION.md)、[实施范围](docs/M3_PLAN.md) 和 [公司资料接入清单](docs/M3_DATA_HANDOFF.md)。
 
 **2026-10-30：V1 Foundation M1/M2 本地与远程 Linux 验收通过。** 已完成 A+ 设计包、PostgreSQL 适配、迁移/回退工具、本地数据库容器及自动检查；业务规则、问答和前端保持 V0 0.5.1。查看 [设计入口](docs/V1_FOUNDATION.md)、[本轮验收](docs/M2_VALIDATION.md) 和 [PostgreSQL 启动说明](docs/POSTGRES_GUIDE.md)。
 
-启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；完整复验：`.\scripts\validate-m2.ps1`。原 SQLite 默认方式继续可用，原数据不自动搬迁。当前开发分支为 `codex/v1-foundation`，`v0.5.1` 标签保留。
+启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；完整复验继续使用 `.\scripts\validate-m2.ps1`（已包含 M3 检查）。原 SQLite 默认方式继续可用，原数据不自动搬迁。当前开发分支为 `codex/m3-daily-plans`，M2 基线 `foundation-m2-20261030` 和 `v0.5.1` 保留。
 
 Stage 6 测试前修正版 **0.5.1** 已准备：修正蛋奶素分支和未选原因、补充安全分支测试，原业务规则数量与提问优先级不变。当前等待用户体验反馈，见 [修正说明](docs/STAGE6_PRECHECK.md) 和 [逐项测试](docs/STAGE6_USER_TEST.md)。
 “知养”已完成真实 Provider 浏览器闭环、主动故障恢复、案例回放和纯源码安装验证。默认 Mock 无需密钥；所有领域判断仍由后端负责。真实提取复测严格匹配 10/12，两个已知语义差异保留，不宣称语言质量全绿。
@@ -162,8 +162,8 @@ Mock mode only supports predefined demo utterances and is not intended to emulat
 
 ## 交付状态
 
-阶段 1–5 工程实施及 Stage 6 测试前修正已完成。当前 0.5.1 的 157 项后端测试、20 项前端测试、12 案例/19 检查点、11 类故障检查及生产构建通过，用户产品验证待逐项进行。Stage 5 的真实模型完整浏览器流程通过，12 条真实提取样例严格匹配 10/12、未确认画像隔离 12/12；本轮未重新调用真实模型。这些检查不是临床有效性或一般提取准确率验证。
+阶段 1–5、Stage 6 工程修正、M1/M2 和 M3 已完成。M3 0.6.0 通过 SQLite 181 项、PostgreSQL 196 项、前端 23 项、12 案例/19 检查点、11 类故障检查、浏览器验收和生产构建。用户产品验证仍需继续。历史 Stage 5 的 12 条真实提取样例严格匹配 10/12；M3 另验证一条真实 Provider 虚构输入到每日方案，不把单例通过解释为重新评估总体语言质量。这些检查不验证临床有效性。
 
 私有源码仓库为 [francischen0724/personalized-supplement](https://github.com/francischen0724/personalized-supplement)，主分支 `main`，演示基线标签 `v0.5.1`。日常版本操作见 [Git 使用说明](docs/GIT_WORKFLOW.md)。仓库用于源码管理，尚未部署在线网站。
 
-Git 建立前的源码包和逐文件哈希清单位于 `backend/artifacts/releases/v0.5.1/v0.5.1-demo-source.zip` 与同目录 `release-manifest.json`；旧 `backend/artifacts/stage5/` 源码包和验收证据继续保留。`v0.5.1` 标签用于原演示基线；当前 Foundation 分支新增数据库实现与交付材料，不能再把当前源码视为旧 ZIP 的逐字节副本。生成的 QA 报告留在本地 artifacts，不提交 Git。
+Git 建立前的源码包和逐文件哈希清单位于 `backend/artifacts/releases/v0.5.1/v0.5.1-demo-source.zip` 与同目录 `release-manifest.json`；旧 `backend/artifacts/stage5/` 源码包和验收证据继续保留。`v0.5.1` 标签用于原演示基线；M2 与 M3 有各自分支/标签，当前源码不是旧 ZIP 的逐字节副本。生成的 QA 报告留在本地 artifacts，不提交 Git。

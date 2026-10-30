@@ -2,6 +2,8 @@
 
 日期：2026-10-30。M2 只迁移 [现有六类记录](V1_DATA_MODEL.md)，保留 V0 业务行为。原 SQLite 默认数据库与历史报告不覆盖。详细执行结果另写交付记录。
 
+M3 补充：新增 daily_plan 保存在现有 runs JSON/JSONB，数据库结构版本不变。M3 应用可以读取 V0 运行；存储回退至 SQLite 应继续使用 M3 代码。旧版 V0 程序不保证能读取 M3 新字段，如需回退旧代码应使用原始旧库备份，不能把“导回 SQLite”理解为自动降级业务数据。
+
 ## 实现边界
 
 - 现有 SQLite 适配器继续可用；新增 PostgreSQL 适配器，共用 AssessmentService、LanguageService 和领域模型。

@@ -1,5 +1,7 @@
 # 阶段 3：语言理解层
 
+M3（2026-10-30）保持本层职责和 prompt v1.2。额外显式调用一次真实 OpenAI，虚构 MOCK_04 严格匹配，并通过确认→每日方案→预算→画像修改→重放验证；详见 M3_VALIDATION.md。默认仍为 Mock，下面历史多样例差异未被单例集成结果替代。
+
 实现位于 `backend/app/language/`，公开入口为 `POST /api/sessions/{id}/extract-profile`。语言层只产生候选，不能写已确认事实、切换 READY 或推荐商品。
 
 ## 输入与契约
