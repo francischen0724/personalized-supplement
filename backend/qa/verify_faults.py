@@ -91,7 +91,11 @@ def main():
     configure(mode="success")
     try:
         start()
-        with httpx.Client(base_url=base, timeout=30) as client:
+        # Process kills and unhandled 500s close server sockets. Use fresh connections so
+        # recovery assertions inspect persisted state, not platform-specific stale-pool races.
+        with httpx.Client(
+            base_url=base, timeout=30, limits=httpx.Limits(max_keepalive_connections=0)
+        ) as client:
             for mode, expected in [
                 ("timeout", "PROVIDER_TIMEOUT"),
                 ("connection", "PROVIDER_CONNECTION_ERROR"),
