@@ -1,5 +1,12 @@
 # 实施进度
 
+## V1 Foundation（2026-10-30 开始）
+
+- [x] M1：四份设计材料已形成，见 [范围与里程碑](V1_FOUNDATION.md)、[数据模型](V1_DATA_MODEL.md)、[迁移方案](V1_MIGRATION_PLAN.md)、[业务依赖](BUSINESS_DEPENDENCIES.md)。
+- [ ] M2：PostgreSQL、迁移工具、本地容器环境与自动检查，需实际验收后勾选。
+
+当前开发分支 `codex/v1-foundation`；`v0.5.1` 保留为原演示基线。后续 M3 才实现 A+ 商品模型，M1/M2 不改变模拟营养规则或问答顺序。
+
 工作目录：`D:\Personalized Supplement`。主分支为 `main`；原 `codex/v0-foundation` 本地分支保留在首次提交处。Git 基线及使用方式见 `GIT_WORKFLOW.md`。
 
 ## 阶段 1：领域契约
