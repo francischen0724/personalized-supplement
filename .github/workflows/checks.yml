@@ -49,6 +49,8 @@ jobs:
           uv run --no-sync python -m pytest --postgres --basetemp=artifacts/ci/postgres-tmp
           uv run --no-sync python -m qa.verify_postgres --report-dir artifacts/ci/postgres-e2e
           uv run --no-sync python -m qa.verify_faults
+          uv run --no-sync python -m qa.verify_m3 --provider mock --report-dir artifacts/ci/m3-plans
+          uv run --no-sync python -m app.plan_replay artifacts/ci/m3-plans/current.json
       - name: Frontend checks
         working-directory: frontend
         run: |

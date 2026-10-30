@@ -49,6 +49,8 @@ try {
     }
     Invoke-Check 'replay' 'backend' $pythonExe @('-m', 'app.replay', '--db', "$ArtifactDirectory/replay.sqlite", '--report', "$ArtifactDirectory/replay-report.json")
     Invoke-Check 'mock-language' 'backend' $pythonExe @('-m', 'app.language_demo', '--provider', 'mock', '--report', "$ArtifactDirectory/mock-language-report.json")
+    Invoke-Check 'm3-plan-smoke' 'backend' $pythonExe @('-m', 'qa.verify_m3', '--provider', 'mock', '--report-dir', "$ArtifactDirectory/m3-plans")
+    Invoke-Check 'm3-plan-replay' 'backend' $pythonExe @('-m', 'app.plan_replay', "$ArtifactDirectory/m3-plans/current.json")
     Invoke-Check 'http-structured' 'backend' $pythonExe @('-m', 'app.http_demo', '--db', "$ArtifactDirectory/http.sqlite", '--report', "$ArtifactDirectory/http-report.json")
     Invoke-Check 'http-language' 'backend' $pythonExe @('-m', 'app.http_demo', '--language', '--db', "$ArtifactDirectory/http-language.sqlite", '--report', "$ArtifactDirectory/http-language-report.json")
     if (!$SkipFaults) { Invoke-Check 'faults' 'backend' $pythonExe @('-m', 'qa.verify_faults') }
