@@ -287,7 +287,7 @@ def test_release_version_matches_health_packages_openapi_and_run(client, bundle)
     frontend = json.loads((root / "frontend/package.json").read_text(encoding="utf-8"))
     assert __version__ == backend["project"]["version"] == frontend["version"]
     health = client.get("/health").json()
-    assert health["release"] == "V0" and health["version"] == __version__
+    assert health["release"] == "V1-M3" and health["version"] == __version__
     assert health["stage"] == 5  # Completed engineering milestone, Stage 6 study is separate.
     assert client.get("/openapi.json").json()["info"]["version"] == __version__
     sid, _ = seed(client, bundle)
