@@ -22,6 +22,7 @@ export function validInput(field: FieldSpec, value: FormValue): boolean {
   return Array.isArray(value) && value.every(v => typeof v === "string" && v.trim().length > 0) && new Set(value).size === value.length && value.length >= (field.min_items || 0) && (field.max_items == null || value.length <= field.max_items) && (field.value_type !== "enum_list" || value.every(v => v in (field.options || {})));
 }
 export const exclusionCopy: Record<string, string> = {
+  EXISTING_SUPPLEMENT_UNCONFIRMED_OR_UNKNOWN: "已有补剂信息尚未确认或不在当前模拟目录内",
   INACTIVE_PRODUCT: "该模拟商品暂未启用", NO_TRIGGERED_CANDIDATE: "当前信息未触发对应演示规则",
   DIET_NOT_COMPATIBLE_OR_UNCONFIRMED: "与已确认的饮食模式不匹配，或相关信息尚未确认",
   OVERLAPS_EXISTING_SUPPLEMENT: "与已记录的补剂存在模拟成分重叠",

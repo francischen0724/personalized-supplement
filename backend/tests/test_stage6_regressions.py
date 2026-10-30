@@ -164,13 +164,22 @@ def test_infeasible_singletons_have_hard_constraint_reasons(bundle, constraints,
 def test_forced_inclusion_respects_every_later_tie_break(bundle, tie):
     # Local algorithm fixtures only; the shipped product catalogue is unchanged.
     def product(identifier, candidate, cost, units):
-        return bundle.catalog.products[0].model_copy(
+        original = bundle.catalog.products[0]
+        option = original.quantity_policy.options[0].model_copy(
+            update={"units_per_day": units, "candidate_ids": [candidate]}
+        )
+        return original.model_copy(
             update={
                 "id": identifier,
-                "candidate_id": candidate,
-                "monthly_cost_cents": cost,
-                "daily_demo_units": units,
-                "ingredient_tags": [identifier],
+                "price": original.price.model_copy(
+                    update={"amount_cents": cost, "basis_units": 30 * units}
+                ),
+                "quantity_policy": original.quantity_policy.model_copy(
+                    update={"options": [option]}
+                ),
+                "ingredients": [original.ingredients[0].model_copy(
+                    update={"ingredient_id": identifier}
+                )],
             }
         )
 

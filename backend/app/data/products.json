@@ -1,36 +1,67 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "demo_only": true,
   "currency": "CNY",
   "products": [
     {
       "id": "mock_omega3_fish",
       "name": "鱼源 Omega-3（模拟）",
-      "candidate_id": "omega3",
-      "monthly_cost_cents": 10000,
-      "daily_demo_units": 1,
       "form": "capsule",
-      "ingredient_tags": [
-        "omega3"
-      ],
       "suitable_diets": [
         "omnivore",
         "other"
       ],
       "active": true,
       "demo_only": true,
-      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-1",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "omega3",
+          "name": "Omega-3（模拟成分）",
+          "chemical_form": "fictional-form-omega3",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-1",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "omega3"
+            ],
+            "rationale": "沿用原模拟候选与参考份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-1",
+        "currency": "CNY",
+        "amount_cents": 10000,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
     },
     {
       "id": "mock_omega3_algae",
       "name": "藻源 Omega-3（模拟）",
-      "candidate_id": "omega3",
-      "monthly_cost_cents": 12000,
-      "daily_demo_units": 1,
       "form": "capsule",
-      "ingredient_tags": [
-        "omega3"
-      ],
       "suitable_diets": [
         "omnivore",
         "vegetarian",
@@ -39,18 +70,62 @@
       ],
       "active": true,
       "demo_only": true,
-      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-1",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "omega3",
+          "name": "Omega-3（模拟成分）",
+          "chemical_form": "fictional-form-omega3",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-1",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "omega3"
+            ],
+            "rationale": "沿用原模拟候选与参考份数，不代表实际服用建议。"
+          },
+          {
+            "units_per_day": 2,
+            "candidate_ids": [
+              "omega3"
+            ],
+            "rationale": "用于验证多个允许数量；覆盖不增加时，更多单位不会获得更多分数。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-1",
+        "currency": "CNY",
+        "amount_cents": 12000,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
     },
     {
       "id": "mock_b12",
       "name": "B12（模拟）",
-      "candidate_id": "b12",
-      "monthly_cost_cents": 4000,
-      "daily_demo_units": 1,
       "form": "tablet",
-      "ingredient_tags": [
-        "b12"
-      ],
       "suitable_diets": [
         "omnivore",
         "vegetarian",
@@ -59,18 +134,55 @@
       ],
       "active": true,
       "demo_only": true,
-      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-1",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "b12",
+          "name": "B12（模拟成分）",
+          "chemical_form": "fictional-form-b12",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-1",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "b12"
+            ],
+            "rationale": "沿用原模拟候选与参考份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-1",
+        "currency": "CNY",
+        "amount_cents": 4000,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
     },
     {
       "id": "mock_fiber",
       "name": "膳食纤维（模拟）",
-      "candidate_id": "fiber",
-      "monthly_cost_cents": 6000,
-      "daily_demo_units": 1,
       "form": "sachet",
-      "ingredient_tags": [
-        "fiber"
-      ],
       "suitable_diets": [
         "omnivore",
         "vegetarian",
@@ -79,38 +191,118 @@
       ],
       "active": true,
       "demo_only": true,
-      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-1",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "fiber",
+          "name": "膳食纤维（模拟成分）",
+          "chemical_form": "fictional-form-fiber",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-1",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "fiber"
+            ],
+            "rationale": "沿用原模拟候选与参考份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-1",
+        "currency": "CNY",
+        "amount_cents": 6000,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
     },
     {
       "id": "mock_multi_standard",
       "name": "基础营养组合（模拟）",
-      "candidate_id": "basic_nutrition",
-      "monthly_cost_cents": 9000,
-      "daily_demo_units": 2,
       "form": "tablet",
-      "ingredient_tags": [
-        "b12",
-        "vitamin_c"
-      ],
       "suitable_diets": [
         "omnivore",
         "other"
       ],
       "active": true,
       "demo_only": true,
-      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-1",
+      "label_serving_units": 2,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "b12",
+          "name": "B12（模拟成分）",
+          "chemical_form": "fictional-form-b12",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "10",
+          "unit": "mg"
+        },
+        {
+          "ingredient_id": "vitamin_c",
+          "name": "维生素 C（模拟成分）",
+          "chemical_form": "fictional-form-vitamin_c",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "10",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-1",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 2,
+            "candidate_ids": [
+              "basic_nutrition"
+            ],
+            "rationale": "沿用原模拟候选与参考份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-1",
+        "currency": "CNY",
+        "amount_cents": 9000,
+        "basis_units": 60,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
     },
     {
       "id": "mock_multi_vegan",
       "name": "纯素基础营养组合（模拟）",
-      "candidate_id": "basic_nutrition",
-      "monthly_cost_cents": 12000,
-      "daily_demo_units": 2,
       "form": "tablet",
-      "ingredient_tags": [
-        "b12",
-        "vitamin_c"
-      ],
       "suitable_diets": [
         "omnivore",
         "vegetarian",
@@ -119,7 +311,58 @@
       ],
       "active": true,
       "demo_only": true,
-      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。"
+      "description": "用于演示组合选择。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-1",
+      "label_serving_units": 2,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "b12",
+          "name": "B12（模拟成分）",
+          "chemical_form": "fictional-form-b12",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "10",
+          "unit": "mg"
+        },
+        {
+          "ingredient_id": "vitamin_c",
+          "name": "维生素 C（模拟成分）",
+          "chemical_form": "fictional-form-vitamin_c",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "10",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-1",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 2,
+            "candidate_ids": [
+              "basic_nutrition"
+            ],
+            "rationale": "沿用原模拟候选与参考份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-1",
+        "currency": "CNY",
+        "amount_cents": 12000,
+        "basis_units": 60,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
     }
   ]
 }

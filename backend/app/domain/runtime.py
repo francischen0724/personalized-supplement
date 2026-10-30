@@ -160,3 +160,9 @@ class RunView(Contract):
 class GenerationResponse(Contract):
     session: SessionView
     run: RecommendationRun
+
+
+class PlanExport(Contract):
+    schema_version: Literal["1.0.0"] = "1.0.0"
+    purpose: Literal["assessment_demo_not_for_production"] = "assessment_demo_not_for_production"
+    run_view: RunView

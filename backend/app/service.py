@@ -21,6 +21,7 @@ from app.domain.runtime import (
     GenerationResponse,
     OptimizeRequest,
     PendingProposal,
+    PlanExport,
     ProfilePatch,
     ProposalConflict,
     ProposalRequest,
@@ -32,6 +33,7 @@ from app.domain.runtime import (
 from app.repository import Repository, ServiceError, Work
 from app.services.controller import AssessmentController
 from app.services.optimizer import PackOptimizer, collect_candidates
+from app.services.plans import build_plan
 from app.services.profiles import ProfileService, identifier, now
 from app.services.rules import preview
 
@@ -603,6 +605,7 @@ class AssessmentService:
             },
             total_monthly_cost_cents=pack.cost,
             total_daily_demo_units=pack.units,
+            daily_plan=build_plan(self.bundle, pack, candidates),
         )
         work.add_run(run)
         state.current_run_id = run.id
@@ -658,6 +661,14 @@ class AssessmentService:
                     )
                 )
             return views
+
+    def export_plan(self, session_id: str, run_id: str) -> PlanExport:
+        view = next((v for v in self.runs(session_id) if v["run"]["id"] == run_id), None)
+        if view is None:
+            raise ServiceError(404, "RUN_NOT_FOUND", "未找到该会话的方案。")
+        if view["run"]["daily_plan"] is None:
+            raise ServiceError(409, "LEGACY_PLAN_UNAVAILABLE", "旧版记录没有每日明细，不补造数量。")
+        return PlanExport(run_view=RunView.model_validate_json(json.dumps(view)))
 
     def audit(self, session_id: str) -> dict:
         with self.repository.transaction(write=False) as work:

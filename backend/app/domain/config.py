@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from app.domain.expressions import Contract, Expression, dependencies
+from app.domain.sku import DemoProduct
 
 
 class VersionedConfig(Contract):
@@ -102,20 +103,6 @@ class SafetyPolicy(VersionedConfig):
     message: str
 
 
-class DemoProduct(Contract):
-    id: str
-    name: str
-    candidate_id: str
-    monthly_cost_cents: int = Field(gt=0)
-    daily_demo_units: int = Field(gt=0)
-    form: Literal["capsule", "tablet", "sachet"]
-    ingredient_tags: list[str] = Field(min_length=1)
-    suitable_diets: list[str] = Field(min_length=1)
-    active: bool = True
-    demo_only: Literal[True] = True
-    description: str
-
-
 class ProductCatalog(VersionedConfig):
     currency: Literal["CNY"] = "CNY"
     products: list[DemoProduct] = Field(min_length=1, max_length=8)
@@ -129,10 +116,16 @@ class PackConstraints(Contract):
 
 
 class OptimizerConfig(VersionedConfig):
-    algorithm: Literal["exhaustive_subsets"] = "exhaustive_subsets"
+    algorithm: Literal["exhaustive_quantities"] = "exhaustive_quantities"
     default_constraints: PackConstraints = Field(default_factory=PackConstraints)
     objective: Literal["sum_unique_candidate_scores"] = "sum_unique_candidate_scores"
     tie_break: Literal["lower_cost_then_fewer_units_then_fewer_products_then_product_ids"]
     allow_empty_pack: Literal[True] = True
     block_overlapping_ingredient_tags: Literal[True] = True
     block_existing_ingredient_tags: Literal[True] = True
+
+
+class PlanConfiguration(Contract):
+    ruleset: RuleSet
+    catalog: ProductCatalog
+    optimizer: OptimizerConfig

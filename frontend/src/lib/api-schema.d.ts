@@ -254,6 +254,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/runs/{run_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Plan */
+        get: operations["export_plan_api_sessions__session_id__runs__run_id__plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/audit": {
         parameters: {
             query?: never;
@@ -407,6 +424,72 @@ export interface components {
             /** Request Id */
             request_id?: string | null;
         };
+        /** DailyPlan */
+        DailyPlan: {
+            /**
+             * Schema Version
+             * @default 1.0.0
+             * @constant
+             */
+            schema_version: "1.0.0";
+            /**
+             * Demo Only
+             * @default true
+             * @constant
+             */
+            demo_only: true;
+            /**
+             * Purpose
+             * @default assessment_demo_not_for_production
+             * @constant
+             */
+            purpose: "assessment_demo_not_for_production";
+            /**
+             * Intake Scope
+             * @default new_selected_products_only
+             * @constant
+             */
+            intake_scope: "new_selected_products_only";
+            /**
+             * Days
+             * @default 30
+             * @constant
+             */
+            days: 30;
+            /**
+             * Currency
+             * @default CNY
+             * @constant
+             */
+            currency: "CNY";
+            /** Catalog Version */
+            catalog_version: string;
+            /** Ruleset Version */
+            ruleset_version: string;
+            /** Optimizer Version */
+            optimizer_version: string;
+            /** Lines */
+            lines: components["schemas"]["PlanLine"][];
+            /** Ingredient Totals */
+            ingredient_totals: components["schemas"]["IngredientTotal"][];
+            /** Total Cost Cents */
+            total_cost_cents: number;
+            /** Total Units Per Day */
+            total_units_per_day: number;
+        };
+        /** DemoSource */
+        DemoSource: {
+            /** Source Id */
+            source_id: string;
+            /** Note */
+            note: string;
+            /**
+             * Review Status
+             * @default demo_only
+             * @constant
+             */
+            review_status: "demo_only";
+        };
         /** DiscardInputRequest */
         DiscardInputRequest: {
             /** Request Id */
@@ -449,6 +532,22 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IngredientTotal */
+        IngredientTotal: {
+            /** Ingredient Id */
+            ingredient_id: string;
+            /** Name */
+            name: string;
+            /** Chemical Form */
+            chemical_form: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "mg" | "mcg" | "g";
+            /** Amount Per Day */
+            amount_per_day: string;
         };
         /** InputReview */
         InputReview: {
@@ -545,6 +644,73 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** PlanExport */
+        PlanExport: {
+            /**
+             * Schema Version
+             * @default 1.0.0
+             * @constant
+             */
+            schema_version: "1.0.0";
+            /**
+             * Purpose
+             * @default assessment_demo_not_for_production
+             * @constant
+             */
+            purpose: "assessment_demo_not_for_production";
+            run_view: components["schemas"]["RunView"];
+        };
+        /** PlanLine */
+        PlanLine: {
+            /** Sku Id */
+            sku_id: string;
+            /** Sku Version */
+            sku_version: string;
+            /** Name */
+            name: string;
+            /**
+             * Form
+             * @enum {string}
+             */
+            form: "capsule" | "tablet" | "sachet";
+            /** Units Per Day */
+            units_per_day: number;
+            /** Total Units */
+            total_units: number;
+            /** Period Cost Cents */
+            period_cost_cents: number;
+            /** Label Serving Units */
+            label_serving_units: number;
+            /** Ingredients */
+            ingredients: components["schemas"]["SKUIngredient"][];
+            source: components["schemas"]["DemoSource"];
+            price: components["schemas"]["PriceQuote"];
+            quantity_policy: components["schemas"]["QuantityPolicy"];
+            /** Covered Candidate Ids */
+            covered_candidate_ids: string[];
+            /** Rule Ids */
+            rule_ids: string[];
+            /** Evidence Ids */
+            evidence_ids: string[];
+            /** Explanations */
+            explanations: string[];
+        };
+        /** PriceQuote */
+        PriceQuote: {
+            /** Version */
+            version: string;
+            /**
+             * Currency
+             * @default CNY
+             * @constant
+             */
+            currency: "CNY";
+            /** Amount Cents */
+            amount_cents: number;
+            /** Basis Units */
+            basis_units: number;
+            source: components["schemas"]["DemoSource"];
+        };
         /** ProfilePatch */
         ProfilePatch: {
             /** Request Id */
@@ -613,6 +779,23 @@ export interface components {
                 [key: string]: components["schemas"]["ProfileValue"];
             };
         };
+        /** QuantityOption */
+        QuantityOption: {
+            /** Units Per Day */
+            units_per_day: number;
+            /** Candidate Ids */
+            candidate_ids: string[];
+            /** Rationale */
+            rationale: string;
+        };
+        /** QuantityPolicy */
+        QuantityPolicy: {
+            /** Version */
+            version: string;
+            source: components["schemas"]["DemoSource"];
+            /** Options */
+            options: components["schemas"]["QuantityOption"][];
+        };
         /** RecommendationRun */
         RecommendationRun: {
             /** Id */
@@ -647,6 +830,7 @@ export interface components {
             total_monthly_cost_cents: number;
             /** Total Daily Demo Units */
             total_daily_demo_units: number;
+            daily_plan?: components["schemas"]["DailyPlan"] | null;
             /**
              * Demo Only
              * @default true
@@ -708,6 +892,24 @@ export interface components {
             /** Stale Reasons */
             stale_reasons: string[];
         };
+        /** SKUIngredient */
+        SKUIngredient: {
+            /** Ingredient Id */
+            ingredient_id: string;
+            /** Name */
+            name: string;
+            /** Chemical Form */
+            chemical_form: string;
+            /** Amount Per Unit */
+            amount_per_unit: number | string;
+            /** Label Amount Per Serving */
+            label_amount_per_serving: number | string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "mg" | "mcg" | "g";
+        };
         /** SessionView */
         SessionView: {
             assessment: components["schemas"]["AssessmentSnapshot"];
@@ -760,21 +962,22 @@ export interface components {
         DemoProduct: {
             /** Id */
             id: string;
+            /** Sku Version */
+            sku_version: string;
             /** Name */
             name: string;
-            /** Candidate Id */
-            candidate_id: string;
-            /** Monthly Cost Cents */
-            monthly_cost_cents: number;
-            /** Daily Demo Units */
-            daily_demo_units: number;
             /**
              * Form
              * @enum {string}
              */
             form: "capsule" | "tablet" | "sachet";
-            /** Ingredient Tags */
-            ingredient_tags: string[];
+            /** Label Serving Units */
+            label_serving_units: number;
+            source: components["schemas"]["DemoSource"];
+            /** Ingredients */
+            ingredients: components["schemas"]["SKUIngredient"][];
+            quantity_policy: components["schemas"]["QuantityPolicy"];
+            price: components["schemas"]["PriceQuote"];
             /** Suitable Diets */
             suitable_diets: string[];
             /**
@@ -1450,6 +1653,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunView"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_plan_api_sessions__session_id__runs__run_id__plan_get: {
+        parameters: {
+            query?: {
+                format?: "json" | "csv";
+            };
+            header?: never;
+            path: {
+                session_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanExport"];
                 };
             };
             /** @description Validation Error */

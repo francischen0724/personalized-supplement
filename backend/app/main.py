@@ -2,9 +2,10 @@ import json
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import Field
 
 from app import __version__
@@ -19,6 +20,7 @@ from app.domain.runtime import (
     ExtractProfileRequest,
     GenerationResponse,
     OptimizeRequest,
+    PlanExport,
     ProfilePatch,
     RejectProposalRequest,
     RunView,
@@ -27,6 +29,7 @@ from app.domain.runtime import (
 from app.language.prompt import ExtractionPrompt
 from app.language.providers import LanguageSettings, build_provider
 from app.language.service import LanguageService
+from app.plan_export import plan_csv
 from app.repository import ServiceError, SQLiteRepository
 from app.service import AssessmentService
 
@@ -90,7 +93,7 @@ def create_app(
         return {
             "status": "ok",
             "stage": 5,
-            "release": "V0",
+            "release": "V1-M3",
             "version": __version__,
             "demo_only": True,
             "llm_enabled": adapter.name != "mock",
@@ -179,6 +182,20 @@ def create_app(
         return [
             response_contract(RunView, run) for run in request.app.state.service.runs(session_id)
         ]
+
+    @application.get("/api/sessions/{session_id}/runs/{run_id}/plan", response_model=PlanExport)
+    def export_plan(
+        session_id: str, run_id: str, request: Request, format: Literal["json", "csv"] = "json"
+    ):
+        export = request.app.state.service.export_plan(session_id, run_id)
+        # Static filename: never interpolate caller-controlled IDs into response headers.
+        headers = {
+            "Content-Disposition": f'attachment; filename="demo-daily-plan.{format}"',
+            "Cache-Control": "no-store",
+        }
+        if format == "csv":
+            return Response(plan_csv(export), media_type="text/csv; charset=utf-8", headers=headers)
+        return JSONResponse(export.model_dump(mode="json"), headers=headers)
 
     @application.get("/api/sessions/{session_id}/audit")
     def audit(session_id: str, request: Request):

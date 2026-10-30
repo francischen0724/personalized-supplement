@@ -15,12 +15,13 @@ from app.domain.config import (
     FieldRegistry,
     FieldSpec,
     OptimizerConfig,
+    PlanConfiguration,
     ProductCatalog,
     QuestionBank,
     RuleSet,
     SafetyPolicy,
 )
-from app.domain.expressions import Contract, Expression, dependencies, predicates
+from app.domain.expressions import Expression, dependencies, predicates
 from app.domain.profile import ProfileEvidence, ProfileState
 from app.domain.scenarios import MockFixtureSet, ScenarioSuite
 
@@ -126,13 +127,10 @@ def check_question_cycles(graph: dict[str, set[str]]) -> None:
         visit(node)
 
 
-class ConfigBundle(Contract):
+class ConfigBundle(PlanConfiguration):
     registry: FieldRegistry
     questions: QuestionBank
-    ruleset: RuleSet
     safety: SafetyPolicy
-    catalog: ProductCatalog
-    optimizer: OptimizerConfig
     scenarios: ScenarioSuite
     mocks: MockFixtureSet
 
@@ -208,11 +206,13 @@ class ConfigBundle(Contract):
             "diet_type" in fields and "existing_supplements" in fields, "missing catalog inputs"
         )
         for product in products.values():
-            require(product.candidate_id in outputs, f"{product.id}: unknown candidate")
-            require(
-                outputs[product.candidate_id].kind == "candidate",
-                f"{product.id}: mapped to insight",
-            )
+            for option in product.quantity_policy.options:
+                for candidate_id in option.candidate_ids:
+                    require(candidate_id in outputs, f"{product.id}: unknown candidate")
+                    require(
+                        outputs[candidate_id].kind == "candidate",
+                        f"{product.id}: mapped to insight",
+                    )
             require(
                 set(product.suitable_diets) <= set(fields["diet_type"].options),
                 f"{product.id}: unknown diet",
@@ -227,9 +227,25 @@ class ConfigBundle(Contract):
         )
         candidate_ids = {key for key, value in outputs.items() if value.kind == "candidate"}
         require(
-            {p.candidate_id for p in products.values() if p.active} == candidate_ids,
+            {
+                c
+                for p in products.values()
+                if p.active
+                for o in p.quantity_policy.options
+                for c in o.candidate_ids
+            }
+            == candidate_ids,
             "each candidate must have an active mapped product",
         )
+        ingredient_definitions = {}
+        for product in products.values():
+            for ingredient in product.ingredients:
+                definition = (ingredient.name, ingredient.unit)
+                require(
+                    ingredient_definitions.setdefault(ingredient.ingredient_id, definition)
+                    == definition,
+                    "ingredient IDs must have consistent names and units",
+                )
 
         for scenario in scenarios.values():
             evidence = index_unique(scenario.evidence, f"{scenario.id} evidence")

@@ -7,6 +7,7 @@ from pydantic import AwareDatetime, Field, JsonValue, model_validator
 from app.domain.config import PackConstraints
 from app.domain.expressions import Contract
 from app.domain.profile import ProfileState
+from app.domain.sku import DailyPlan
 
 AssessmentStatus = Literal["COLLECTING", "READY_FOR_DEMO", "REVIEW_REQUIRED", "INCOMPLETE"]
 Action = Literal["CONFIRM", "ASK", "CLARIFY", "GENERATE", "STOP"]
@@ -151,7 +152,19 @@ class RecommendationRun(Contract):
     insight_ids: list[str] = Field(default_factory=list)
     total_monthly_cost_cents: int = Field(ge=0)
     total_daily_demo_units: int = Field(ge=0)
+    daily_plan: DailyPlan | None = None  # V0 history is readable; never backfill quantities.
     demo_only: Literal[True] = True
+
+    @model_validator(mode="after")
+    def coherent_daily_plan(self):
+        if self.daily_plan is not None:
+            if self.selected_product_ids != [line.sku_id for line in self.daily_plan.lines]:
+                raise ValueError("run products disagree with daily plan")
+            if self.total_monthly_cost_cents != self.daily_plan.total_cost_cents:
+                raise ValueError("run cost disagrees with daily plan")
+            if self.total_daily_demo_units != self.daily_plan.total_units_per_day:
+                raise ValueError("run units disagree with daily plan")
+        return self
 
 
 class AssessmentEvent(Contract):

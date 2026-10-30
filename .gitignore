@@ -21,3 +21,5 @@ backend/artifacts/
 frontend/coverage/
 frontend/artifacts/
 *.tsbuildinfo
+# Local company reference material; keep outside the application source release.
+/Personalized Nutrition(2).pdf
