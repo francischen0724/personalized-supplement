@@ -2,6 +2,8 @@
 
 ## V1 Foundation（2026-10-30 开始）
 
+- [ ] M3：已授权开始；固定 SKU + 每日方案 MVP，范围及验收见 [M3 实施计划](M3_PLAN.md)。专业规则未提供，继续模拟；不做工厂、订单或履约。开发分支 `codex/m3-daily-plans`，以 `foundation-m2-20261030` 为基线。
+
 - [x] M1：四份设计材料已形成，见 [范围与里程碑](V1_FOUNDATION.md)、[数据模型](V1_DATA_MODEL.md)、[迁移方案](V1_MIGRATION_PLAN.md)、[业务依赖](BUSINESS_DEPENDENCIES.md)。
 - [x] M2：PostgreSQL、迁移工具、本地容器环境与自动检查已通过本地与远程 Linux 验收；SQLite 157 项、PostgreSQL 模式 172 项、迁移/并发/停启/回退和前端构建通过。见 [交付记录](M2_VALIDATION.md) 与 [启动说明](POSTGRES_GUIDE.md)。
 
