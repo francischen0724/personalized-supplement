@@ -1,5 +1,9 @@
 # Git 基线与日常使用
 
+## Foundation 验收版本（2026-10-30）
+
+M1/M2 在 `codex/v1-foundation` 分支完成并推送，验收标签为 `foundation-m2-20261030`。`main` 和 `v0.5.1` 保持原演示基线，等待用户检查后再决定合并。当前代码与旧 V0 ZIP 已有数据基础差异；详见 [M2 验收记录](M2_VALIDATION.md)。真实商品、营养规则和问答顺序没有随数据库升级改变。
+
 ## 当前基线
 
 - 本地目录：`D:\Personalized Supplement`。

@@ -4,7 +4,7 @@
 
 **当前完成阶段 5：V0 本地演示与交付验证。**
 
-**2026-10-30：V1 Foundation M1/M2 本地验收通过。** 已完成 A+ 设计包、PostgreSQL 适配、迁移/回退工具、本地数据库容器及自动检查；业务规则、问答和前端保持 V0 0.5.1。查看 [设计入口](docs/V1_FOUNDATION.md)、[本轮验收](docs/M2_VALIDATION.md) 和 [PostgreSQL 启动说明](docs/POSTGRES_GUIDE.md)。
+**2026-10-30：V1 Foundation M1/M2 本地与远程 Linux 验收通过。** 已完成 A+ 设计包、PostgreSQL 适配、迁移/回退工具、本地数据库容器及自动检查；业务规则、问答和前端保持 V0 0.5.1。查看 [设计入口](docs/V1_FOUNDATION.md)、[本轮验收](docs/M2_VALIDATION.md) 和 [PostgreSQL 启动说明](docs/POSTGRES_GUIDE.md)。
 
 启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；完整复验：`.\scripts\validate-m2.ps1`。原 SQLite 默认方式继续可用，原数据不自动搬迁。当前开发分支为 `codex/v1-foundation`，`v0.5.1` 标签保留。
 
