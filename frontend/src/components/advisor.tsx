@@ -16,7 +16,7 @@ import { MedicationPicker } from "./medication-picker";
 import type { Conversation } from "@/lib/conversation";
 export type { Conversation } from "@/lib/conversation";
 
-export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live, opening = false, outgoing }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string; live?: { replyId: string; text: string }; opening?: boolean; outgoing?: { text: string; prompt?: string } }) {
+export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live, opening = false, outgoing, deduplicatePrompts = false }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string; live?: { replyId: string; text: string }; opening?: boolean; outgoing?: { text: string; prompt?: string }; deduplicatePrompts?: boolean }) {
   const active = conversation?.sessionId === sessionId ? conversation : undefined;
   return <div className="advisor-history" aria-label="聊天记录">
     {!opening && <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>{INTAKE_INTRO}</p></div>}
@@ -24,8 +24,8 @@ export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live,
       : active.origin === "cached" ? <p className="conversation-note">已恢复上次评估进度</p>
       : active.origin === "preset" ? <p className="recovery-note">已载入虚构演示资料，下面从当前进度继续。</p>
       : null}
-    {active?.turns.map(turn => <article className="chat-turn" key={turn.id}>
-      {turn.prompt && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><p>{turn.prompt}</p></div>}
+    {active?.turns.map((turn, index) => <article className="chat-turn" key={turn.id}>
+      {turn.prompt && (!deduplicatePrompts || turn.prompt !== active.turns[index - 1]?.prompt) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><p>{turn.prompt}</p></div>}
       {turn.kind === "action" ? <p className="chat-action-record">{turn.text}</p> : <div className="chat-user-message">{turn.text}</div>}
       {(turn.reply || (live && live.replyId === turn.sourceReplyId)) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div>
         {live && live.replyId === turn.sourceReplyId ? <p data-streaming="true">{live.text || "正在组织回答…"}<span className="typing-cursor"/></p>
@@ -34,7 +34,7 @@ export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live,
       </div></div>}
     </article>)}
     {outgoing && <article className="chat-turn" data-pending="true">
-      {outgoing.prompt && <div className="chat-assistant-history"><span className="message-avatar"><Leaf size={21}/></span><p>{outgoing.prompt}</p></div>}
+      {outgoing.prompt && (!deduplicatePrompts || outgoing.prompt !== active?.turns.at(-1)?.prompt) && <div className="chat-assistant-history"><span className="message-avatar"><Leaf size={21}/></span><p>{outgoing.prompt}</p></div>}
       <div className="chat-user-message">{outgoing.text}</div>
     </article>}
   </div>;
@@ -94,9 +94,9 @@ export function AdvisorModeNotice({ health }: { health: Health }) {
   return <details className="advisor-mode-notice"><summary>{health.language_provider === "mock" ? "Mock 模式 · 自由描述仅支持预设示例" : `真实 AI · ${health.model} · 数据提示`}</summary><DataNotice health={health}/></details>;
 }
 
-export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, blockedReason, field, enteringNames = false, onCancelNames, error }: {
+export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, blockedReason, field, enteringNames = false, onCancelNames, error, placeholder }: {
   health: Health; text: string; onChange: (value: string) => void; onSubmit: () => void;
-  disabled: boolean; blockedReason?: string; field?: FieldSpec; enteringNames?: boolean; onCancelNames?: () => void; error?: string;
+  disabled: boolean; blockedReason?: string; field?: FieldSpec; enteringNames?: boolean; onCancelNames?: () => void; error?: string; placeholder?: string;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (input.current) { input.current.style.height = "auto"; input.current.style.height = `${Math.min(input.current.scrollHeight, 120)}px`; } }, [text]);
@@ -104,7 +104,7 @@ export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, bl
     {enteringNames && <div className="composer-context">填写{field?.label}<button aria-label="取消名称填写" onClick={onCancelNames} disabled={disabled}>×</button></div>}
     <div className="composer-input-row">
       <label className="sr-only" htmlFor="advisor-message">给 ABL Advisor 发消息</label>
-      <textarea ref={input} id="advisor-message" rows={1} maxLength={20000} value={text} disabled={disabled || Boolean(blockedReason)} onChange={e => onChange(e.target.value)} placeholder={blockedReason || chatPlaceholder(field, enteringNames)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!disabled && !blockedReason && text.trim()) onSubmit(); } }}/>
+      <textarea ref={input} id="advisor-message" rows={1} maxLength={20000} value={text} disabled={disabled || Boolean(blockedReason)} onChange={e => onChange(e.target.value)} placeholder={blockedReason || placeholder || chatPlaceholder(field, enteringNames)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!disabled && !blockedReason && text.trim()) onSubmit(); } }}/>
       <button className="composer-send" aria-label="发送" title="发送" disabled={disabled || Boolean(blockedReason) || !text.trim()} onClick={onSubmit}><Send size={21}/></button>
     </div>
     {error && <p className="composer-error" role="alert">{error}</p>}

@@ -54,7 +54,7 @@ describe("standard questionnaire interaction", () => {
     expect(toggleChoice(["none"], "drug")).toEqual(["drug"]);
     expect(toggleChoice(["drug"], "none")).toEqual(["none"]);
   });
-  it("shares questions, progress and unsent selections when switching entry modes", () => {
+  it("retains question, progress and unsent selections when a recovery helper appears", () => {
     const props = { session: session({ answers: { age: 26, pregnancy: "none" }, next_question_id: "goals" }), disabled: false, onAnswer: vi.fn(), onFinish: vi.fn() };
     const { rerender } = render(<StandardQuestionnaire {...props}/>);
     fireEvent.click(screen.getByRole("button", { name: "睡眠" }));

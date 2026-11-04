@@ -33,3 +33,8 @@ export function toggleChoice(selected: string[], key: string, maximum = 30): str
   const previous = selected.filter(v => v !== "none");
   return previous.length >= maximum ? previous : [...previous, key];
 }
+
+export function wellnessAnswerLabel(question: WellnessQuestion, value: WellnessValue): string {
+  return Array.isArray(value) ? value.map(v => question.options[v] || v).join("、")
+    : question.options[String(value)] || `${value}${question.unit ? ` ${question.unit}` : ""}`;
+}

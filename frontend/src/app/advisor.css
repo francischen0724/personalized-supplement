@@ -218,7 +218,7 @@
   .chat-layout .advisor-response { margin-left: 32px; }
 }
 
-/* Shared Persona-inspired canvas for guided chat and structured assessment. */
+/* Conversational canvas. Standard assessment keeps its own single-question layout. */
 body:has(.persona-intake) { background: #fff; }
 .app-shell:has(.persona-intake) { max-width: none; padding: 0; }
 .app-shell:has(.persona-intake) .site-header { height: 74px; padding: 0 26px; background: #fff; }
@@ -253,6 +253,19 @@ body:has(.persona-intake) { background: #fff; }
 .persona-intake .advisor-mode-notice { background: #fff; padding: 4px max(32px, calc((100% - 850px) / 2)) 8px; }
 .persona-intake .advisor-sidebar { background: #f8f7f2; }
 .app-shell:has(.persona-intake) > footer { padding: 24px 32px; }
+.guided-stages { display: flex; justify-content: center; gap: 28px; flex-shrink: 0; padding: 12px 20px; border-bottom: 1px solid #f0efea; color: #93998e; font-size: 11px; }
+.guided-stages span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.guided-stages i { font-style: normal; font-size: 10px; }
+.guided-stages [aria-current=step] { color: #293f22; font-weight: 600; }
+.persona-intake .guided-question-help { color: var(--muted); font-size: 13px; margin-top: 6px; }
+.guided-multi-submit { display: flex; align-items: center; gap: 24px; margin-top: 16px; font-size: 12px; color: var(--muted); }
+.guided-multi-submit button { display: inline-flex; align-items: center; gap: 8px; }
+.guided-conflict { margin-top: 16px; }
+.guided-thinking { margin: 12px 0 20px 39px; color: var(--muted); font-size: 14px; }
+.guided-thinking span { display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%; background: #879c73; animation: blink 1s step-end infinite; }
+.guided-stream-action { margin: 10px 0 10px 39px; }
+@media (prefers-reduced-motion: reduce) { .guided-thinking span { animation: none; } }
+@media (max-width: 520px) { .guided-stages { gap: 12px; padding: 10px 12px; font-size: 10px; } }
 .medication-dialog { position: fixed; inset: 0; margin: auto; width: min(600px, calc(100vw - 28px)); max-height: min(820px, 88dvh); border: 0; border-radius: 22px; padding: 0; color: #293f22; background: white; box-shadow: 0 18px 70px #0002; }
 .medication-dialog[open] { display: flex; flex-direction: column; }
 .medication-dialog > :not(.medication-results) { flex-shrink: 0; }

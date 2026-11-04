@@ -31,7 +31,7 @@ function QuestionInput({ q, initial, disabled, onSubmit }: { q: WellnessQuestion
   </>;
 }
 
-export function StandardQuestionnaire({ session, disabled, onAnswer, onFinish, assistant, advanceKey = 0 }: { session: SessionView; disabled: boolean; onAnswer: (q: WellnessQuestion, value: WellnessValue, survey: Wellness) => Promise<SessionView | undefined>; onFinish: () => void; assistant?: (question: WellnessQuestion | undefined, survey: Wellness) => ReactNode; advanceKey?: number }) {
+export function StandardQuestionnaire({ session, disabled, onAnswer, onFinish, assistant, conversation, advanceKey = 0 }: { session: SessionView; disabled: boolean; onAnswer: (q: WellnessQuestion, value: WellnessValue, survey: Wellness) => Promise<SessionView | undefined>; onFinish: () => void; assistant?: (question: WellnessQuestion | undefined, survey: Wellness) => ReactNode; conversation?: (question: WellnessQuestion | undefined, survey: Wellness, submit: (value: WellnessValue) => Promise<SessionView | undefined>, saving: boolean) => ReactNode; advanceKey?: number }) {
   const survey = wellnessOf(session);
   const [cursor, setCursor] = useState<string>();
   const [saving, setSaving] = useState(false);
@@ -56,8 +56,11 @@ export function StandardQuestionnaire({ session, disabled, onAnswer, onFinish, a
         const position = updated.questions.findIndex(item => item.id === q.id);
         setCursor(cursor ? updated.questions[position + 1]?.id : undefined);
       }
+      return fresh;
     } finally { lock.current = false; setSaving(false); }
   }
+  // Both presentations use the same cursor and server-selected applicable questions.
+  if (conversation) return conversation(q, survey, submit, saving);
   return <section className="standard-quiz" aria-label={assistant ? "AI 辅助评估" : "标准问卷"}>
     <div className="quiz-masthead"><span>ABL / YOUR EVERYDAY</span><span>{assistant ? "AI 辅助评估" : "标准问卷"}</span></div>
     <nav className="quiz-stages" aria-label="测评阶段">{Object.entries(survey.stages).map(([id, label], i) => <span key={id} aria-current={q?.stage === id ? "step" : undefined} className={q?.stage === id ? "active" : ""}><b>{String(i + 1).padStart(2, "0")}</b>{label}</span>)}</nav>
