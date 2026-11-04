@@ -16,7 +16,7 @@ import { MedicationPicker } from "./medication-picker";
 import type { Conversation } from "@/lib/conversation";
 export type { Conversation } from "@/lib/conversation";
 
-export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live, opening = false, outgoing, deduplicatePrompts = false, onEditAnswer, editableQuestionIds = [], editDisabled = false }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string; live?: { replyId: string; text: string }; opening?: boolean; outgoing?: { text: string; prompt?: string }; deduplicatePrompts?: boolean; onEditAnswer?: (id: string) => void; editableQuestionIds?: string[]; editDisabled?: boolean }) {
+export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live, opening = false, outgoing, deduplicatePrompts = false }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string; live?: { replyId: string; text: string }; opening?: boolean; outgoing?: { text: string; prompt?: string }; deduplicatePrompts?: boolean }) {
   const active = conversation?.sessionId === sessionId ? conversation : undefined;
   return <div className="advisor-history" aria-label="聊天记录">
     {!opening && <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>{INTAKE_INTRO}</p></div>}
@@ -27,7 +27,6 @@ export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live,
     {active?.turns.map((turn, index) => <article className="chat-turn" key={turn.id}>
       {turn.prompt && (!deduplicatePrompts || turn.prompt !== active.turns[index - 1]?.prompt) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><p>{turn.prompt}</p></div>}
       {turn.kind === "action" ? <p className="chat-action-record">{turn.text}</p> : <div className="chat-user-message">{turn.text}</div>}
-      {turn.questionId && editableQuestionIds.includes(turn.questionId) && onEditAnswer && <button className="text-button chat-edit-answer" disabled={editDisabled} aria-label={`修改回答：${turn.prompt || turn.text}`} onClick={() => onEditAnswer(turn.questionId!)}>修改</button>}
       {(turn.reply || (live && live.replyId === turn.sourceReplyId)) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div>
         {live && live.replyId === turn.sourceReplyId ? <p data-streaming="true">{live.text || "正在组织回答…"}<span className="typing-cursor"/></p>
           : turn.reply?.status ? <><p>{turn.reply.text}</p>{turn.reply.status !== "completed" && <p className="helper">{turn.reply.status === "streaming" ? "回答尚未完成，正在同步状态…" : "此回答未完成，仅保留已收到的内容。"}</p>}</>

@@ -301,7 +301,7 @@ def before_fruit(service, sid):
         form(service, sid, qid, "plant" if qid == "diet_habit" else answers[qid])
 
 
-def test_previous_diet_correction_waits_for_confirmation_then_resumes_fruit(setup):
+def test_explicit_diet_correction_saves_once_then_resumes_fruit(setup):
     service, sid = setup
     before_fruit(service, sid)
     before = service.get(sid)
@@ -318,17 +318,18 @@ def test_previous_diet_correction_waits_for_confirmation_then_resumes_fruit(setu
     assert context["previous_question_id"] == "diet_habit"
     diet = next(q for q in context["answered_questions"] if q["id"] == "diet_habit")
     assert diet["saved_answer"] == "plant" and "balanced" in diet["options"]
-    assert v["wellness"] == before["wellness"]
+    assert v["wellness"]["revision"] == before["wellness"]["revision"] + 1
     assert v["advisor_reply"]["wellness_question_id"] == "diet_habit"
-    assert v["advisor_reply"]["proposed_wellness_value"] == "balanced"
+    assert v["advisor_reply"]["proposed_wellness_value"] is None
+    assert "偏素食" in v["advisor_reply"]["message"]
+    assert "荤素均衡" in v["advisor_reply"]["message"]
     assert not v["advisor_reply"]["can_stream"]
     assert advisor.send(sid, command) == v
     assert service.get(sid)["advisor_reply"] == v["advisor_reply"]
-    v = form(service, sid, "diet_habit", "balanced")
     assert v["wellness"]["answers"]["diet_habit"] == "balanced"
     assert "fruit" not in v["wellness"]["answers"]
     assert v["wellness"]["next_question_id"] == "fruit"
-    assert v["advisor_reply"] is None
+    assert v["advisor_reply"]["kind"] == "profile"
     event = [e for e in service.audit(sid)["events"] if e["kind"] == "wellness_answered"][-1]
     assert event["payload"]["question_id"] == "diet_habit"
 
@@ -336,9 +337,7 @@ def test_previous_diet_correction_waits_for_confirmation_then_resumes_fruit(setu
 def test_previous_correction_can_be_kept_or_clarified_without_changing_answers(setup):
     service, sid = setup
     form(service, sid, "diet_habit", "plant")
-    v, advisor, _, _ = ai(
-        service, sid, "fruit", "balanced", intent="EDIT_ANSWER", payload_id="diet_habit"
-    )
+    v, advisor, _, _ = ai(service, sid, "diet_habit", "balanced")
     advisor.dismiss(
         sid, AdvisorReplyRequest(**command_data(service, sid), reply_id=v["advisor_reply"]["id"])
     )
@@ -390,13 +389,65 @@ def test_same_answer_edit_resolves_without_a_stuck_clarification(setup):
     assert not v["advisor_reply"]["can_stream"]
 
 
-def test_editing_old_goals_recomputes_followups_only_after_confirmation(setup):
+def test_explicit_goal_correction_recomputes_followups(setup):
     service, sid = setup
     form(service, sid, "goals", ["sleep"])
     form(service, sid, "sleep_onset", "yes")
     v, _, _, _ = ai(service, sid, "fruit", ["brain"], intent="EDIT_ANSWER", payload_id="goals")
-    assert v["wellness"]["answers"]["sleep_onset"] == "yes"
-    v = form(service, sid, "goals", ["brain"])
+    assert v["advisor_reply"]["proposed_wellness_value"] is None
     assert "sleep_onset" not in v["wellness"]["answers"]
     assert all(q.get("goal") != "sleep" for q in v["wellness"]["questions"])
     assert any(q.get("goal") == "brain" for q in v["wellness"]["questions"])
+
+
+def test_explicit_age_correction_updates_profile_once_and_invalidates_old_run(setup):
+    from tests.test_wellness import complete
+
+    service, sid = setup
+    complete(service, sid)
+    form(service, sid, "age", 26)
+    run = service.generate(sid, Command(**command_data(service, sid)))["run"]
+    before = service.get(sid)
+    v, advisor, command, _ = ai(
+        service, sid, "fruit", 28, intent="EDIT_ANSWER", payload_id="age",
+        text="我要修改一下我的信息，我其实28岁了",
+    )
+    assert v["wellness"]["answers"]["age"] == 28
+    assert v["assessment"]["profile"]["fields"]["age"]["value"] == 28
+    assert v["assessment"]["profile"]["version"] == before["assessment"]["profile"]["version"] + 1
+    assert v["current_run_id"] is None
+    assert v["advisor_reply"]["proposed_wellness_value"] is None
+    assert "26" in v["advisor_reply"]["message"] and "28" in v["advisor_reply"]["message"]
+    assert advisor.send(sid, command) == v
+    with service.repository.transaction(write=False) as work:
+        assert any(r.id == run["id"] for r in work.runs(sid))
+    applied = [e for e in service.audit(sid)["events"] if e["kind"] == "conversation_input_applied"]
+    assert applied[-1]["payload"]["previous_value"] == 26
+
+
+@pytest.mark.parametrize("qid,old,new", [
+    ("age", 26, 17),
+    ("age", 17, 26),
+    ("medications", ["none"], ["抗生素"]),
+    ("pregnancy_lactation_status", "none", "pregnant"),
+])
+def test_safety_correction_still_requires_confirmation(setup, qid, old, new):
+    service, sid = setup
+    form(service, sid, qid, old)
+    before = service.get(sid)
+    v, _, _, _ = ai(service, sid, "fruit", new, intent="EDIT_ANSWER", payload_id=qid)
+    assert v["wellness"] == before["wellness"]
+    assert v["assessment"]["profile"] == before["assessment"]["profile"]
+    assert v["advisor_reply"]["proposed_wellness_value"] == new
+
+
+@pytest.mark.parametrize("old,new", [(["0"], ["2"]), (["2"], ["0"])])
+def test_correction_to_a_derived_safety_answer_also_requires_confirmation(setup, old, new):
+    service, sid = setup
+    form(service, sid, "goals", ["eye"])
+    form(service, sid, "eye_symptoms", old)
+    before = service.get(sid)
+    v, _, _, _ = ai(service, sid, "fruit", new, intent="EDIT_ANSWER", payload_id="eye_symptoms")
+    assert v["wellness"] == before["wellness"]
+    assert v["assessment"]["profile"] == before["assessment"]["profile"]
+    assert v["advisor_reply"]["proposed_wellness_value"] == new

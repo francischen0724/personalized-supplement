@@ -20,7 +20,12 @@ from app.language.service import OUTCOMES, LanguageService, unique_object
 from app.repository import ServiceError
 from app.service import digest
 from app.services.profiles import identifier, now
-from app.services.wellness import effective_answers, eligible_questions, validate_answer
+from app.services.wellness import (
+    effective_answers,
+    eligible_questions,
+    profile_updates,
+    validate_answer,
+)
 
 
 class BudgetInput(Contract):
@@ -47,7 +52,7 @@ class AdvisorOutput(Contract):
 class AdvisorPrompt(ExtractionPrompt):
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.version = "advisor-intent-v1.4"
+        self.version = "advisor-intent-v1.5"
         self.schema = AdvisorOutput.model_json_schema()
         self.schema["required"].append("wellness_answer")
         self.schema["properties"]["wellness_answer"].pop("default", None)
@@ -93,7 +98,10 @@ wellness_question.answered_questions 是服务端已保存且仍适用的题目�
 返回 diet_habit 的实际杂食选项键，不能返回水果答案，也不能声称已经记录。
 如果目标明确但新值不明确，返回目标 question_id、status=ambiguous、value=null。
 如果无法确定要修改哪道已答题，EDIT_ANSWER 的 wellness_answer=null，等待澄清。
-修改提案尚未保存，由系统显示差异并等待选择；假设或只问解释仍为 UNKNOWN。
+“其实我28岁了”“刚才说错了，我什么都吃”也是明确的纠正，使用 EDIT_ANSWER。
+例如当前问疲惫原因，已保存年龄26，用户说“我要修改一下我的信息，我其实28岁了”：
+wellness_answer.question_id=age、status=known、value=28，fields=[]，budget=null。
+只提出目标和值，是否直接保存或需要确认由服务端决定；假设或只问解释仍为 UNKNOWN。
 未提供 wellness_question 时，wellness_answer=null，沿用上述画像与预算方式。
 """
         self.sha256 = hashlib.sha256(
@@ -522,7 +530,7 @@ class AdvisorService:
         )
         if (output.intent == "EDIT_ANSWER" and not output.wellness_answer) or unrecognized_edit:
             message = (
-                "这次修改还没有保存。请说明要修改哪道已答题和新的回答，也可以点击答案旁的‘修改’。"
+                "这次修改还没有保存。你想改哪项信息、改成什么？例如：‘刚才饮食选错了，我什么都吃。’"
             )
         if output.wellness_answer:
             candidate = output.wellness_answer
@@ -531,7 +539,16 @@ class AdvisorService:
             previous = effective_answers(state).get(wellness_question_id)
             if candidate.status == "ambiguous":
                 message = f"这项还不够明确：{question['text']} 可以选择下面的选项，或再具体说一下。"
-            elif (previous is not None and previous != candidate.value) or not conversation:
+            elif not conversation or (
+                previous is not None
+                and previous != candidate.value
+                and (
+                    output.intent != "EDIT_ANSWER"
+                    or self._correction_needs_confirmation(
+                        state, question, previous, candidate.value
+                    )
+                )
+            ):
                 proposed_value = candidate.value
                 self._invalidate(work, state, "PENDING_CONFIRMATION")
                 message = (
@@ -556,14 +573,20 @@ class AdvisorService:
                     work,
                     state,
                     "conversation_input_applied",
-                    policy="shared-questionnaire-v1",
+                    policy="shared-questionnaire-v2",
                     question_id=wellness_question_id,
+                    previous_value=previous,
                     accepted_value=candidate.value,
                     quotes={wellness_question_id: candidate.quote},
                 )
                 if state.profile.version != previous_profile_version:
                     self._invalidate(work, state, "CONVERSATION_INPUT")
                 kind, message = "profile", "这项已记下，接着了解下一项。"
+                if previous is not None:
+                    message = (
+                        f"已把「{question['text']}」从「{self._answer_label(question, previous)}」"
+                        f"改为「{self._answer_label(question, candidate.value)}」。"
+                    )
         elif output.intent == "UPDATE_PROFILE":
             if conversation:
                 message = self._apply_conversation(work, state, output.fields, text)
@@ -638,6 +661,25 @@ class AdvisorService:
             wellness_question_id=wellness_question_id,
             proposed_wellness_value=proposed_value,
         )
+
+    def _correction_needs_confirmation(self, state, question, previous, value):
+        """Explicit ordinary corrections may save; safety changes still need a choice."""
+        if question.get("core") == "age":
+            return previous < 18 or value < 18
+        field = self.service.fields.get(question.get("core"))
+        if field and field.safety_critical:
+            return True
+        proposed = state.model_copy(deep=True)
+        proposed.wellness_answers[question["id"]] = value
+        updates = profile_updates(proposed, question, value)
+        return any(self.service.fields[key].safety_critical for key in updates)
+
+    @staticmethod
+    def _answer_label(question, value):
+        options = question.get("options", {})
+        if isinstance(value, list):
+            return "、".join(options.get(item, item) for item in value)
+        return options.get(str(value), f"{value}{question.get('unit', '')}")
 
     def _apply_conversation(self, work, state, fields, text):
         """Accept explicit new statements, retain ambiguity, ask before replacing known facts.

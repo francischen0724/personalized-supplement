@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { mergeAnswers, readConversation, saveConversation, type Conversation } from "@/lib/conversation";
+import { mergeAnswers, recordTurn, readConversation, saveConversation, type Conversation } from "@/lib/conversation";
 import type { AnswerTurn } from "@/lib/answer-stream";
 
 const conversation: Conversation = { sessionId: "one", origin: "new", turns: [{ id: "t", prompt: "你的年龄？", text: "26 岁", profileVersion: 1, kind: "message", reply: { id: "r", text: "实际返回的回复" } }] };
@@ -35,4 +35,18 @@ it("merges durable replies without duplicating the question or keeping an interr
   const restored = mergeAnswers({ sessionId: "one", origin: "restored", turns: [] }, [answer]);
   expect(restored.turns[0].reply?.status).toBe("interrupted");
   expect(restored.turns[0].text).toBe(answer.user_text);
+});
+
+
+it("replaces only an exact retry of the failed call, preserving the original question", () => {
+  const failed = { ...conversation, turns: [{ ...conversation.turns[0], failedCallId: "failed", reply: undefined }] };
+  const retry = { ...conversation.turns[0], id: "new", prompt: "different", profileVersion: 2 };
+  const merged = recordTurn(failed, retry, "failed");
+  expect(merged.turns).toHaveLength(1);
+  expect(merged.turns[0]).toEqual({ ...retry, id: "t", prompt: "你的年龄？" });
+  expect(merged.turns[0].failedCallId).toBeUndefined();
+  expect(recordTurn(failed, { ...retry, text: "我其实28岁了" }, "failed").turns).toHaveLength(2);
+  expect(recordTurn(failed, retry, "different-call").turns).toHaveLength(2);
+  saveConversation(failed);
+  expect(readConversation("one")?.turns[0].failedCallId).toBe("failed");
 });

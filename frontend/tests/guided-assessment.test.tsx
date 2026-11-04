@@ -2,7 +2,7 @@ import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GuidedAssessment } from "@/components/guided-assessment";
-import { StandardQuestionnaire, type AnswerNavigation } from "@/components/standard-questionnaire";
+import { StandardQuestionnaire } from "@/components/standard-questionnaire";
 import type { Health, SessionView } from "@/lib/types";
 import type { Wellness, WellnessQuestion, WellnessValue } from "@/lib/wellness";
 
@@ -20,66 +20,29 @@ const props = () => ({
 });
 
 describe("guided conversation with shared questionnaire", () => {
-  function correctionHarness(saveFails = false, withHistory = false) {
+  it("keeps edits in conversation without per-answer or previous-answer buttons", () => {
     const p = props();
-    const initial = makeSurvey({ questions: [age, diet, fruit], answers: { age: 26, diet_habit: "plant" }, next_question_id: "fruit" });
-    const saved = vi.fn();
-    function Harness() {
-      const [session, setSession] = React.useState(makeSession(initial));
-      async function save(q: WellnessQuestion, value: WellnessValue, survey: Wellness) {
-        saved(q.id, value);
-        if (saveFails) return undefined;
-        const fresh = makeSession({ ...survey, revision: survey.revision + 1, answers: { ...survey.answers, [q.id]: value } });
-        setSession(fresh);
-        return fresh;
-      }
-      return <StandardQuestionnaire session={session} disabled={false} onAnswer={save} onFinish={p.onFinish}
-        conversation={(question, survey, onAnswer, saving, navigation) => <GuidedAssessment {...p} session={session} question={question} survey={survey} onAnswer={onAnswer} disabled={saving} navigation={navigation}
-          conversation={withHistory ? { ...p.conversation, turns: [{ ...p.conversation.turns[0], prompt: diet.text, text: "偏素食", questionId: diet.id }] } : undefined}/>}/>;
-    }
-    render(<Harness/>);
-    return saved;
-  }
-  it("edits the previous answer with a choice, cancels or saves, then resumes the unanswered question", async () => {
-    const saved = correctionHarness();
-    fireEvent.click(screen.getByRole("button", { name: "修改上一题" }));
-    fireEvent.click(screen.getByRole("button", { name: "什么都吃" }));
-    expect(saved).not.toHaveBeenCalled();
-    expect(screen.getByText(/之前记录的是「偏素食」/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "保留原回答" }));
-    expect(screen.getByRole("group", { name: fruit.text })).toBeVisible();
-    expect(saved).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "修改上一题" }));
-    fireEvent.click(screen.getByRole("button", { name: "什么都吃" }));
-    fireEvent.click(screen.getByRole("button", { name: "使用新回答" }));
-    await waitFor(() => expect(screen.getByRole("group", { name: fruit.text })).toBeVisible());
-    expect(saved).toHaveBeenCalledExactlyOnceWith("diet_habit", "balanced");
+    render(<GuidedAssessment {...p} text="其实我28岁了"/>);
+    expect(screen.queryByRole("button", { name: /修改|上一题|已答内容/ })).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText("聊天记录")).getByText("26 岁")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    expect(p.onSend).toHaveBeenCalledOnce();
+    expect(p.onAnswer).not.toHaveBeenCalled();
   });
-  it("keeps a failed edit pending without pretending to save or moving forward", async () => {
-    const saved = correctionHarness(true);
-    fireEvent.click(screen.getByRole("button", { name: "修改上一题" }));
-    fireEvent.click(screen.getByRole("button", { name: "什么都吃" }));
-    fireEvent.click(screen.getByRole("button", { name: "使用新回答" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "使用新回答" })).toBeEnabled());
-    expect(saved).toHaveBeenCalledExactlyOnceWith("diet_habit", "balanced");
-    expect(screen.getByText(/之前记录的是「偏素食」/)).toBeVisible();
-    expect(screen.queryByRole("group", { name: fruit.text })).not.toBeInTheDocument();
-  });
-  it("can edit actual saved exchanges and use the server answer list when chat history is unavailable", () => {
-    correctionHarness(false, true);
-    fireEvent.click(screen.getByRole("button", { name: `修改回答：${diet.text}` }));
-    expect(screen.getByRole("group", { name: diet.text })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "继续未答问题" }));
-    fireEvent.click(screen.getByRole("button", { name: "修改已答内容" }));
-    fireEvent.click(within(screen.getByLabelText("已保存的回答")).getByRole("button", { name: /你目前多少周岁/ }));
-    expect(screen.getByText(/当前记录：26 岁/)).toBeVisible();
-    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", expect.stringContaining("输入数字"));
+  it("lets the user rephrase after a failed extraction without allowing unprocessed choices", () => {
+    const p = props();
+    const session = { ...p.session, input_review: { status: "fallback", call_id: "failed" } } as SessionView;
+    render(<GuidedAssessment {...p} session={session} recovery={<p>这次回答还没有保存。</p>} text="我想把年龄改成28岁"/>);
+    expect(screen.getByRole("textbox")).toBeEnabled();
+    expect(screen.queryByRole("group", { name: goals.text })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "发送" }));
+    expect(p.onSend).toHaveBeenCalledOnce();
   });
   it("restores an old-answer proposal or clarification at its target instead of the next unanswered question", () => {
     const p = props();
     const survey = makeSurvey({ questions: [diet, fruit], answers: { diet_habit: "plant" }, next_question_id: "fruit" });
     const shared = { disabled: false, onAnswer: vi.fn(), onFinish: p.onFinish };
-    const renderConversation = (question: WellnessQuestion | undefined, survey: Wellness, onAnswer: (v: WellnessValue) => Promise<SessionView | undefined>, saving: boolean, navigation: AnswerNavigation) => <GuidedAssessment {...p} question={question} survey={survey} onAnswer={onAnswer} disabled={saving} navigation={navigation}/>;
+    const renderConversation = (question: WellnessQuestion | undefined, survey: Wellness, onAnswer: (v: WellnessValue) => Promise<SessionView | undefined>, saving: boolean) => <GuidedAssessment {...p} question={question} survey={survey} onAnswer={onAnswer} disabled={saving}/>;
     const session = { ...makeSession(survey), advisor_reply: { kind: "clarification", can_stream: false, wellness_question_id: diet.id, proposed_wellness_value: "balanced" } } as SessionView;
     const { rerender } = render(<StandardQuestionnaire {...shared} session={session} conversation={renderConversation}/>);
     expect(screen.getByRole("group", { name: diet.text })).toBeVisible();
