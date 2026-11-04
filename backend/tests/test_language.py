@@ -462,6 +462,7 @@ def test_real_adapter_uses_strict_schema_and_records_returned_model_and_usage(se
     request = requests[0]
     assert request["store"] is False
     assert request["text"]["format"]["strict"] is True
+    assert request["reasoning"] == {"effort": "none"}
     assert "tools" not in request
     assert result["call"]["model"] == "actual-model-snapshot"
     assert result["call"]["requested_model"] == LanguageSettings.model

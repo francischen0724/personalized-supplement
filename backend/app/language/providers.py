@@ -13,7 +13,7 @@ from app.language.prompt import ExtractionPrompt
 @dataclass(frozen=True)
 class LanguageSettings:
     provider: str = "mock"
-    model: str = "gpt-4.1-mini-2025-04-14"
+    model: str = "gpt-6-luna"
     api_key: str | None = field(default=None, repr=False)
     timeout_seconds: float = 20.0
     max_output_tokens: int = 2500
@@ -101,6 +101,8 @@ class OpenAIProvider:
                 },
                 max_output_tokens=self.settings.max_output_tokens,
                 store=False,
+                # Focused extraction does not need an extended reasoning step.
+                **({"reasoning": {"effort": "none"}} if self.model == "gpt-6-luna" else {}),
             )
         except APITimeoutError:
             return ProviderResult(reason_code="PROVIDER_TIMEOUT")

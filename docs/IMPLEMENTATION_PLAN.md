@@ -2,13 +2,15 @@
 
 ## Persona 参考 Demo 改造（2026-11-03）
 
+- [x] 第二轮交互反馈：追问与选项放在助手消息内，输入框固定在底部；明确区分标准测评，选项回答不调用 LLM。切换低成本 GPT-6 Luna，真实对照及完整浏览器流程通过。见 [Chatbox 与模型](ADVISOR_CHATBOX_AND_MODEL.md)，当前分支 `codex/advisor-chatbox`。
+
 - [x] 实际走通 Persona 标准测评与 AI 评估到结果，验证 AI 结果后解释、组删除、数量调整和结账表单；保存公开前端参考，形成 [Demo 改造设计](PERSONA_DEMO_DESIGN.md)。
 - [x] 阶段 A 技术实现与检查；用户反馈为重复展示、仍像逐题问卷，未作为产品验收通过。历史证据见 [Stage A 验收](ADVISOR_STAGE_A.md)。
 - [x] 按用户授权精简展示，接入受限真实语言入口；多事实描述 → 必要确认与追问 → 自动方案 → 一句话修改 → 确认更新，6 次真实模型浏览器调用通过。见 [自由描述闭环](ADVISOR_CONVERSATION.md)。
 - [ ] 用户重新体验，验证是否比问卷更方便；工程通过不替代产品验证。
 - [ ] 单品数量偏好与英文/USD 如纳入演示，分别扩展契约并验收。
 
-当前分支 `codex/advisor-conversation`。M3 推荐内核与 0.6.0 版本保留，小范围新增 Advisor API 和回复契约；商品、规则、Controller、优化器不变。用户授权将 A 体验整改与 B 最小语言入口一起实施。单品调整、英文/USD、完整聊天持久化暂缓；Scientific Evidence Extraction、RAG、Wearables 继续后置。
+上一轮分支 `codex/advisor-conversation`。M3 推荐内核与 0.6.0 版本保留，小范围新增 Advisor API 和回复契约；商品、规则、Controller、优化器不变。用户授权将 A 体验整改与 B 最小语言入口一起实施。单品调整、英文/USD、完整聊天持久化暂缓；Scientific Evidence Extraction、RAG、Wearables 继续后置。
 
 ## V1 Foundation（2026-10-30 开始）
 

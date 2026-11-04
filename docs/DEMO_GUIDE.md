@@ -1,6 +1,8 @@
 # V0 本地演示指南
 
-最新为 M3 0.6.0 上的 Advisor 自由描述闭环，见 [当前启动与体验说明](ADVISOR_CONVERSATION.md)。支持真实输入、多字段确认、自动生成及一句话修改。以下保留原 0.5.1 的安装与分支演示说明，部分按钮位置已改变；当前代码位于 `codex/advisor-conversation`。
+当前 Chatbox 交互、GPT-6 Luna 启动及成本说明见 [最新演示说明](ADVISOR_CHATBOX_AND_MODEL.md)；以下内容包含历次演示步骤。
+
+最新为 M3 0.6.0 上的 Advisor 自由描述闭环，见 [当前启动与体验说明](ADVISOR_CONVERSATION.md)。支持真实输入、多字段确认、自动生成及一句话修改。以下保留原 0.5.1 的安装与分支演示说明，部分按钮位置已改变；当前代码位于 `codex/advisor-chatbox`。
 
 这版演示验证的是：用户描述 → 待确认信息 → 必要追问 → 可解释的模拟组合 → 预算与画像变化。所有商品、价格和规则均为演示数据。
 
@@ -50,7 +52,7 @@ $env:SUPPLEMENT_DB_PATH = 'D:\Personalized Supplement\backend\artifacts\my-demo.
 ```powershell
 Set-Location 'D:\Personalized Supplement'
 .\scripts\stop-demo.ps1
-$env:LLM_MODEL = 'gpt-4.1-mini-2025-04-14'
+$env:LLM_MODEL = 'gpt-6-luna'
 $env:SUPPLEMENT_DB_PATH = 'D:\Personalized Supplement\backend\artifacts\my-real-demo.sqlite'
 .\scripts\start-demo.ps1 -Provider openai
 ```

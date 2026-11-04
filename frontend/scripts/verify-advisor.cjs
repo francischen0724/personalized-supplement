@@ -30,7 +30,6 @@ const checks = {}, errors = [];
     await tools.getByRole('button', { name, exact: true }).click(); await stable();
   }
   async function describe(text) { await page.locator('#advisor-message').fill(text); await page.getByRole('button', { name: '发送', exact: true }).click(); await stable(); }
-  async function options() { const panel = active.locator('.structured-alternative'); if (await panel.count() && await panel.getAttribute('open') === null) await panel.locator('summary').click(); }
   async function quick() { const panel = active.locator('.advisor-actions'); if (await panel.getAttribute('open') === null) await panel.locator('summary').click(); }
   async function generate() { await page.getByRole('button', { name: '查看我的演示方案', exact: true }).click(); await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor(); }
   async function download(scope, name) {
@@ -73,16 +72,22 @@ const checks = {}, errors = [];
       const q = (await state()).active_question;
       const field = config.fields.fields.find(f => f.id === q.feature_id);
       const value = answers[field.id]; assert.notEqual(value, undefined, field.id);
-      await options();
-      await active.locator('.question-card').getByRole('heading', { name: q.text, exact: true }).waitFor(); await noPack();
-      if (field.value_type === 'integer' || field.value_type === 'number') await active.getByLabel(field.label, { exact: true }).fill(String(value));
-      else if (Array.isArray(value)) {
-        for (const choice of value.length ? value.map(v => q.options[v]) : ['没有']) await active.getByLabel(choice, { exact: true }).check();
+      const bubble = active.locator('.chat-assistant-message');
+      await bubble.getByRole('heading', { name: q.text, exact: true }).waitFor(); await noPack();
+      assert.equal(await page.locator('#advisor-message').isVisible(), true);
+      if (!answered) {
+        const beforeClick = (await get(`/api/sessions/${sessionId()}/audit`)).llm_calls.length;
+        await shot('followup-chat-desktop');
+        checks.calls_before_options = beforeClick;
+      }
+      if (Array.isArray(value)) {
+        for (const choice of value.length ? value.map(v => q.options[v]) : ['没有']) await bubble.getByRole('button', { name: choice, exact: true }).click();
+        if (value.length) await bubble.getByRole('button', { name: '发送选择', exact: true }).click();
       } else {
         const label = typeof value === 'boolean' ? value ? '是' : '否' : q.options[value];
-        assert(label, `${field.id}: ${value}`); await active.getByLabel(label, { exact: true }).check();
+        assert(label, `${field.id}: ${value}`); await bubble.getByRole('button', { name: label, exact: true }).click();
       }
-      await active.getByRole('button', { name: '确认，继续', exact: true }).click(); await stable();
+      await stable();
       assert(++answered < 25);
     }
     assert.equal((await state()).assessment.status, 'READY_FOR_DEMO');
@@ -93,6 +98,8 @@ const checks = {}, errors = [];
     assert.deepEqual(await state(), beforeExplanation);
     await restored(); assert.equal((await state()).current_run_id, beforeExplanation.current_run_id);
     checks.full_mock_assessment_and_readonly_explanation = { passed: true, answered };
+    assert.equal((await get(`/api/sessions/${sessionId()}/audit`)).llm_calls.length, checks.calls_before_options);
+    checks.options_do_not_call_model = true;
 
     await preset('多候选与预算调整'); await generate();
     assert.match(await sidebar.locator('.pack-total').innerText(), /250/);
@@ -141,7 +148,7 @@ const checks = {}, errors = [];
     checks.fallback_refresh_retry_discard = true;
 
     // Lose the HTTP response after the server has accepted an answer; retry must keep request ID.
-    await options();
+    await page.getByRole('button', { name: '使用标准测评', exact: true }).click();
     const beforeLostResponse = await state();
     const bodies = []; let lost = false;
     await page.route('**/backend/api/sessions/*/answers', async route => {

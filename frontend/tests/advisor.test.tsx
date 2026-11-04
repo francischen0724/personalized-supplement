@@ -1,8 +1,8 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { AdvisorHistory, AdvisorResponseCard, AdvisorResult, AdvisorSidebar } from "@/components/advisor";
-import type { Config, RecommendationRun, SessionView } from "@/lib/types";
+import { AdvisorComposer, AdvisorHistory, AdvisorQuestion, AdvisorResponseCard, AdvisorResult, AdvisorSidebar } from "@/components/advisor";
+import type { ActiveQuestion, Config, FieldSpec, Health, RecommendationRun, SessionView } from "@/lib/types";
 
 const config = { fields: { fields: [{ id: "age", label: "年龄", value_type: "integer", options: {} }] } } as Config;
 const session = { assessment: { session_id: "s", profile: { version: 3, fields: { age: { value: 26, status: "known", confirmed: true } } }, status: "READY_FOR_DEMO", next_action: { action: "GENERATE", reason_code: "READY" } }, active_question: null, pending_proposal: null, configuration_changed: false, current_run_id: "r", constraints: { max_products: 4 } } as SessionView;
@@ -77,4 +77,32 @@ it("shows a budget proposal without applying it until explicit confirmation", ()
   fireEvent.click(screen.getByRole("button", { name: "确认预算并更新方案" }));
   expect(confirm).toHaveBeenCalledWith("p");
   expect(dismiss).not.toHaveBeenCalled();
+});
+
+it("submits an explicit chat option while preserving free-text input", () => {
+  const answer = vi.fn(), submit = vi.fn();
+  const question: ActiveQuestion = { instance_id: "q1", question_id: "pregnancy", action: "ASK", clarification_number: 0, feature_id: "pregnancy_lactation_status", text: "目前是否处于孕期或哺乳期？", help_text: "请按实际情况回答。", options: { not_applicable: "不适用", pregnant: "孕期" } };
+  render(<><AdvisorQuestion question={question} field={{ id: question.feature_id, label: "孕哺状态", value_type: "enum" } as FieldSpec} disabled={false} onAnswer={answer} onStop={vi.fn()}/><AdvisorComposer health={{ language_provider: "openai" } as Health} text="也可以自由回答" onChange={vi.fn()} onSubmit={submit} disabled={false}/></>);
+  fireEvent.click(screen.getByRole("button", { name: "不适用" }));
+  expect(answer).toHaveBeenCalledWith("answer", "not_applicable");
+  expect(submit).not.toHaveBeenCalled();
+  expect(screen.getByRole("textbox")).toBeVisible();
+});
+
+it("keeps composer visible but blocks sending while confirmation is required", () => {
+  const submit = vi.fn();
+  render(<AdvisorComposer health={{ language_provider: "openai" } as Health} text="改成纯素" onChange={vi.fn()} onSubmit={submit} disabled={false} blockedReason="请先确认资料"/>);
+  expect(screen.getByRole("textbox")).toBeVisible();
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  expect(screen.getByRole("button", { name: "发送" })).toBeDisabled();
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it("does not send a Chinese IME Enter event", () => {
+  const submit = vi.fn();
+  render(<AdvisorComposer health={{ language_provider: "openai" } as Health} text="没有" onChange={vi.fn()} onSubmit={submit} disabled={false}/>);
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter", isComposing: true });
+  expect(submit).not.toHaveBeenCalled();
+  fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
+  expect(submit).toHaveBeenCalledOnce();
 });

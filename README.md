@@ -1,5 +1,7 @@
 # Personalized Supplement — A+ Demo
 
+**当前增量：固定 Chatbox + GPT-6 Luna。** AI 追问与选项在助手消息中，输入框持续可见；标准测评保留原表单。模型采用低成本 Luna、关闭额外推理，费用和实测延迟见 [本轮说明](docs/ADVISOR_CHATBOX_AND_MODEL.md)。当前分支 `codex/advisor-chatbox`。
+
 基于已确认用户信息、显式规则和可追溯决策的个性化营养配置 Demo。
 
 **2026-11-03：自由描述闭环已实现，待用户重新体验。** 按 Stage A 反馈去掉双栏重复资料与展开的逐题气泡，增加真实语言入口：一次描述多项信息 → 必要确认与追问 → 自动方案 → 一句话修改 → 确认更新。6 次真实 OpenAI 浏览器调用通过；推荐规则和优化器保留，新增受限 Advisor API。见 [本轮改造与验收](docs/ADVISOR_CONVERSATION.md)。单品调整、英文 / USD、RAG 和 Wearables 继续后置。
@@ -8,7 +10,7 @@
 
 **2026-10-30：V1 Foundation M1/M2 本地与远程 Linux 验收通过。** 已完成 A+ 设计包、PostgreSQL 适配、迁移/回退工具、本地数据库容器及自动检查；业务规则、问答和前端保持 V0 0.5.1。查看 [设计入口](docs/V1_FOUNDATION.md)、[本轮验收](docs/M2_VALIDATION.md) 和 [PostgreSQL 启动说明](docs/POSTGRES_GUIDE.md)。
 
-启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；真实语言模式在已有密钥时加 `-Provider openai`。完整复验继续使用 `.\scripts\validate-m2.ps1`。SQLite 方式继续可用，不自动搬迁数据。当前分支为 `codex/advisor-conversation`，Stage A、M3、M2 与 `v0.5.1` 基线保留。
+启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；真实语言模式在已有密钥时加 `-Provider openai`。完整复验继续使用 `.\scripts\validate-m2.ps1`。SQLite 方式继续可用，不自动搬迁数据。当前分支为 `codex/advisor-chatbox`，Stage A、M3、M2 与 `v0.5.1` 基线保留。
 
 Stage 6 测试前修正版 **0.5.1** 已准备：修正蛋奶素分支和未选原因、补充安全分支测试，原业务规则数量与提问优先级不变。当前等待用户体验反馈，见 [修正说明](docs/STAGE6_PRECHECK.md) 和 [逐项测试](docs/STAGE6_USER_TEST.md)。
 “知养”已完成真实 Provider 浏览器闭环、主动故障恢复、案例回放和纯源码安装验证。默认 Mock 无需密钥；所有领域判断仍由后端负责。真实提取复测严格匹配 10/12，两个已知语义差异保留，不宣称语言质量全绿。
@@ -49,7 +51,7 @@ uv sync --locked --cache-dir 'D:\Personalized Supplement\.uv-cache'
 
 ```powershell
 $env:LLM_PROVIDER = 'openai'
-$env:LLM_MODEL = 'gpt-4.1-mini-2025-04-14'
+$env:LLM_MODEL = 'gpt-6-luna'
 .\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
 ```
 

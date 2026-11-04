@@ -1,5 +1,7 @@
 # 阶段 3：语言理解层
 
+2026-11-03 后续调整：默认真实模型为 `gpt-6-luna`，额外推理关闭。Advisor prompt v1.1 增加极端口语与“没有孩子”的澄清边界。真实对照、原 12 样本复测、价格及延迟详见 [Chatbox 与模型调整](ADVISOR_CHATBOX_AND_MODEL.md)；下面历史 mini 结果保留。
+
 2026-11-03 新增受限 `/advisor`，原 `/extract-profile` 保留。一次结构化调用识别个人资料、方案解释或预算；资料仍走原 Proposal / 冲突确认，预算另经显式确认调用原优化器。`advisor-intent-v1.0` 基于原提取规范，上下文可额外包含当前有效的上一条服务端回复用于预算澄清。新入口的预留、失效绑定、恢复和真实调用证据见 [自由描述闭环](ADVISOR_CONVERSATION.md)。以下原入口及历史质量记录继续有效。
 
 M3（2026-10-30）保持本层职责和 prompt v1.2。额外显式调用一次真实 OpenAI，虚构 MOCK_04 严格匹配，并通过确认→每日方案→预算→画像修改→重放验证；详见 M3_VALIDATION.md。默认仍为 Mock，下面历史多样例差异未被单例集成结果替代。
@@ -32,12 +34,12 @@ Provider 返回 `Extraction.fields[]`，每项只有 `field_id / status / value 
 
 Mock 对六条夹具做去掉首尾空白后的精确匹配；未匹配返回 `MOCK_UNMATCHED`。不运行关键词推断。调用记录中的版本和哈希对应夹具内容，model/tokens 为 null。
 
-OpenAI 使用官方 Python SDK、Responses API 和 strict JSON Schema，`store=false`，没有工具调用。默认模型快照为 `gpt-4.1-mini-2025-04-14`，可配置。实现依据 [Structured Outputs 文档](https://developers.openai.com/api/docs/guides/structured-outputs)；该快照支持 Responses 和结构化输出，见 [模型文档](https://developers.openai.com/api/docs/models/gpt-4.1-mini)。
+OpenAI 使用官方 Python SDK、Responses API 和 strict JSON Schema，`store=false`，没有工具调用。默认 `gpt-6-luna` 使用 `reasoning.effort=none`，可通过 LLM_MODEL 覆盖；旧 mini 不传 reasoning 参数。实现依据 [Structured Outputs 文档](https://developers.openai.com/api/docs/guides/structured-outputs) 和 [Luna 模型说明](https://developers.openai.com/api/docs/models/gpt-6-luna)。
 
 | 环境变量 | 默认 / 说明 |
 |---|---|
 | LLM_PROVIDER | mock；可选 openai |
-| LLM_MODEL | gpt-4.1-mini-2025-04-14 |
+| LLM_MODEL | gpt-6-luna |
 | OPENAI_API_KEY | 真实模式需要；LLM_API_KEY 为兼容别名 |
 | LLM_TIMEOUT_SECONDS | 20；允许 1–60 秒 |
 | LLM_MAX_OUTPUT_TOKENS | 2500；允许 256–8000 |

@@ -1,5 +1,7 @@
 # Git 基线与日常使用
 
+当前增量分支为 `codex/advisor-chatbox`，基于 `advisor-conversation-20261103`。固定聊天输入框与低成本模型的改动独立提交，仍未合并 main；见 [本轮记录](ADVISOR_CHATBOX_AND_MODEL.md)。下面各分支与标签作为历史里程碑保留。
+
 ## Advisor 自由描述闭环（2026-11-03）
 
 当前分支 `codex/advisor-conversation`，基于 `advisor-stage-a-20261103`，应用版本沿用 0.6.0。改造范围与测试见 [交付说明](ADVISOR_CONVERSATION.md)。使用独立提交和 `advisor-conversation-20261103` 里程碑，不合并 main；Stage A 和 M3 标签保留。数据库包含新增可选字段，回退旧代码时使用备份或独立库，不能把 Git 回退等同于数据回退。

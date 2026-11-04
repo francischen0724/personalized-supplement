@@ -2,19 +2,20 @@
 import { useState } from "react";
 import { Check, Leaf, Send, RefreshCw } from "lucide-react";
 import demos from "@/lib/demo-data.json";
-import type { ActiveQuestion, Config, Constraints, Health, RecommendationRun, RunView, SessionView } from "@/lib/types";
+import type { ActiveQuestion, Config, Constraints, FieldSpec, FormValue, Health, RecommendationRun, RunView, SessionView } from "@/lib/types";
 import { assessmentScreen } from "@/lib/view";
 import { fieldValue, money } from "@/lib/display";
 import { BudgetEditor, LifestyleInsights, PlanContents, PlanExclusions } from "./results";
 import { frozenProductNames, PlanDownloads } from "./daily-plan";
-import { DataNotice, Eyebrow, ProfileSummary } from "./shared";
+import { DataNotice, Eyebrow } from "./shared";
 
 // Only acknowledged interactions from this mounted page. Never rebuild speech from a profile.
-export type AdvisorTurn = { id: string; prompt?: string; text: string; profileVersion: number; runId?: string };
+export type AdvisorTurn = { id: string; prompt?: string; text: string; profileVersion: number; runId?: string; kind?: "message" | "action" };
 export type Conversation = { sessionId: string; origin: "new" | "preset" | "restored"; turns: AdvisorTurn[] };
 
-export function AdvisorHistory({ conversation, sessionId }: { conversation?: Conversation; sessionId: string }) {
+export function AdvisorHistory({ conversation, sessionId, chat = false }: { conversation?: Conversation; sessionId: string; chat?: boolean }) {
   const active = conversation?.sessionId === sessionId ? conversation : undefined;
+  const latest = chat ? [...(active?.turns || [])].reverse().find(t => t.kind === "message") : undefined;
   return <div className="advisor-history" aria-label="本页对话记录">
     <div className="advisor-intro"><span className="advisor-avatar"><Leaf size={20}/></span><div><strong>ABL Wellness Advisor</strong><p>一起了解你的日常，确认信息后，再探索你的每日方案。</p></div></div>
     {!active || active.origin === "restored" ? <div className="recovery-note"><RefreshCw size={16}/><div><strong>已恢复上次评估进度</strong><p>已恢复资料、当前步骤与方案。此前的聊天文字暂不恢复；下方只展示本页已成功同步的交互。</p></div></div>
@@ -25,6 +26,7 @@ export function AdvisorHistory({ conversation, sessionId }: { conversation?: Con
         {turn.prompt && <p className="muted">{turn.prompt}</p>}<p>{turn.text}</p>
       </article>)}
     </details>}
+    {latest && <div className="chat-user-message" aria-label="最近一条已发送的消息">{latest.text}</div>}
 
   </div>;
 }
@@ -80,23 +82,39 @@ export function AdvisorResult({ run, session, disabled, onOptimize, onEdit, chil
 }
 
 export function AdvisorModeNotice({ health }: { health: Health }) {
-  return <details className="advisor-mode-notice"><summary>{health.language_provider === "mock" ? "Mock 模式 · 自由描述仅支持预设示例" : "AI 数据提示 · 输入可能发送给外部服务"}</summary><DataNotice health={health}/></details>;
+  return <details className="advisor-mode-notice"><summary>{health.language_provider === "mock" ? "Mock 模式 · 自由描述仅支持预设示例" : `真实 AI · ${health.model} · 数据提示`}</summary><DataNotice health={health}/></details>;
 }
 
-export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, question, initial = false, pendingSafety = [] }: {
+export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, blockedReason }: {
   health: Health; text: string; onChange: (value: string) => void; onSubmit: () => void;
-  disabled: boolean; question?: ActiveQuestion; initial?: boolean; pendingSafety?: string[];
+  disabled: boolean; blockedReason?: string;
 }) {
   return <section className="advisor-composer" aria-label="自由对话输入">
-    {question ? <><Eyebrow>还需要确认这一点</Eyebrow><h1>{question.text}</h1><p className="lead">{question.help_text} 也可以顺便补充其他情况，我会一起整理。</p></>
-      : initial ? <><Eyebrow>从你的日常开始</Eyebrow><h1>想先关注什么？</h1><p className="lead">用自己的话说说饮食、作息和目标，可以一次告诉我多项信息。</p></>
-      : <><h2>继续聊聊这份方案</h2><p className="muted">可以问选择原因、提出人民币预算，或告诉我生活中的变化。</p></>}
-    {question && pendingSafety.length > 1 && <p className="notice subtle">也可以一次补充这些仍待确认的事项：{pendingSafety.join("、")}。请明确说明哪些是“没有”；未提到的事项会继续确认。</p>}
-    <label htmlFor="advisor-message">{question || initial ? "你的描述或回答" : "你想了解或调整什么？"}</label>
-    <textarea id="advisor-message" rows={initial ? 5 : 3} maxLength={20000} value={text} disabled={disabled} onChange={e => onChange(e.target.value)} placeholder={initial ? "例如：我26岁，想先改善睡眠，最近每天睡6小时……" : question ? "可以直接回答，也可以一次补充更多信息……" : "例如：其实我现在每周吃三次鱼；或把每月预算控制在200元。"}/>
-    <div className="composer-submit"><span>修改会先交给你确认</span><button className="button primary" disabled={disabled || !text.trim()} onClick={onSubmit}>发送<Send size={16}/></button></div>
-    {initial && <DataNotice health={health}/>}
+    <label htmlFor="advisor-message">继续和 Advisor 聊聊</label>
+    <textarea id="advisor-message" rows={2} maxLength={20000} value={text} disabled={disabled || Boolean(blockedReason)} onChange={e => onChange(e.target.value)} placeholder={blockedReason || "直接回答，或一次说说更多情况……"} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!disabled && !blockedReason && text.trim()) onSubmit(); } }}/>
+    <div className="composer-submit"><span>{blockedReason || "Enter 发送 · Shift + Enter 换行 · 资料修改先确认"}</span><button className="button primary" disabled={disabled || Boolean(blockedReason) || !text.trim()} onClick={onSubmit}>发送<Send size={16}/></button></div>
     {health.language_provider === "mock" && <details className="mock-examples"><summary>Mock 仅支持预设描述，查看示例</summary><div>{demos.mockExamples.map(example => <button key={example.id} disabled={disabled} onClick={() => onChange(example.text)}>{example.text}</button>)}</div></details>}
+  </section>;
+}
+
+export function AdvisorQuestion({ question, field, disabled, onAnswer, onStop, pendingSafety = [] }: {
+  question: ActiveQuestion; field: FieldSpec; disabled: boolean;
+  onAnswer: (action: string, value?: FormValue) => void; onStop: () => void; pendingSafety?: string[];
+}) {
+  const [selected, setSelected] = useState<string[]>([]);
+  const multiple = field.value_type === "enum_list";
+  const choices = field.value_type === "boolean" ? [["true", "是"], ["false", "否"]] : Object.entries(question.options);
+  return <section className="chat-assistant-message" aria-label="Advisor 问题">
+    <span className="chat-speaker"><Leaf size={17}/>ABL Advisor</span>
+    <h2>{question.text}</h2><p>{question.help_text}</p>
+    <p className="chat-answer-hint">{multiple ? "可以选择多项，再发送；也可以直接在下方告诉我。" : "可以点选回答，也可以在下方输入，一次补充多项信息。"}</p>
+    <div className="chat-options" role="group" aria-label={field.label}>
+      {choices.map(([value, label]) => <button key={value} disabled={disabled} aria-pressed={multiple ? selected.includes(value) : undefined} onClick={() => multiple ? setSelected(previous => previous.includes(value) ? previous.filter(v => v !== value) : [...previous, value]) : onAnswer("answer", field.value_type === "boolean" ? value === "true" : value)}>{label}</button>)}
+      {(field.value_type === "string_list" || (multiple && (field.min_items || 0) === 0)) && <button disabled={disabled} onClick={() => onAnswer("answer", [])}>没有</button>}
+    </div>
+    {multiple && <button className="text-button" disabled={disabled || selected.length < (field.min_items || 1) || Boolean(field.max_items && selected.length > field.max_items)} onClick={() => onAnswer("answer", selected)}>发送选择<Send size={14}/></button>}
+    {pendingSafety.length > 1 && <details className="chat-additional"><summary>也可以一起补充的事项</summary><p>{pendingSafety.join("、")}。请逐项说明哪些没有；未提到的内容仍会继续确认。</p></details>}
+    <div className="chat-question-actions"><button disabled={disabled} onClick={() => onAnswer("unknown")}>不确定</button><button disabled={disabled} onClick={() => onAnswer("decline")}>暂不回答</button><button disabled={disabled} onClick={onStop}>保留进度</button></div>
   </section>;
 }
 
