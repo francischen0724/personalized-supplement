@@ -38,7 +38,7 @@ class WellnessInput(Contract):
 
 
 class AdvisorOutput(Contract):
-    intent: Literal["UPDATE_PROFILE", "EXPLAIN_PLAN", "ADJUST_BUDGET", "UNKNOWN"]
+    intent: Literal["UPDATE_PROFILE", "EDIT_ANSWER", "EXPLAIN_PLAN", "ADJUST_BUDGET", "UNKNOWN"]
     fields: list[ExtractedField] = Field(max_length=17)
     budget: BudgetInput | None
     wellness_answer: WellnessInput | None = None
@@ -47,7 +47,7 @@ class AdvisorOutput(Contract):
 class AdvisorPrompt(ExtractionPrompt):
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.version = "advisor-intent-v1.3"
+        self.version = "advisor-intent-v1.4"
         self.schema = AdvisorOutput.model_json_schema()
         self.schema["required"].append("wellness_answer")
         self.schema["properties"]["wellness_answer"].pop("default", None)
@@ -85,6 +85,15 @@ value 必须是该题 options 中的键（多选为键数组），或题目单�
 对于含糊、极端口语、无法精确对应选项或缺少单位的回答，status=ambiguous，value=null。
 已明确回答当前题时 intent=UPDATE_PROFILE；询问为什么问、概念含义、假设情景等不是回答，
 intent=UNKNOWN，wellness_answer=null。仅处理当前题，不把提前提及的其他话题算作已回答。
+例外：用户明确要求修改已答内容时，intent=EDIT_ANSWER，fields=[]，budget=null。
+wellness_question.answered_questions 是服务端已保存且仍适用的题目与答案；
+只能从此列表选择修改目标，不能将未问到的问题当作修改。previous_question_id 表示上一道已答题。
+“修改上一题”指 previous_question_id，不是当前未答题；提到具体题意时按该题选择目标。
+例如当前问水果，用户说“我要修改上一题日常饮食的答案，我什么都吃”：
+返回 diet_habit 的实际杂食选项键，不能返回水果答案，也不能声称已经记录。
+如果目标明确但新值不明确，返回目标 question_id、status=ambiguous、value=null。
+如果无法确定要修改哪道已答题，EDIT_ANSWER 的 wellness_answer=null，等待澄清。
+修改提案尚未保存，由系统显示差异并等待选择；假设或只问解释仍为 UNKNOWN。
 未提供 wellness_question 时，wellness_answer=null，沿用上述画像与预算方式。
 """
         self.sha256 = hashlib.sha256(
@@ -227,6 +236,22 @@ class AdvisorService:
                             422, "INVALID_QUESTION_CONTEXT", "请只提交一套问题上下文。"
                         )
                 # Only the current server-authored reply, not a reconstructed transcript.
+                if wellness_question:
+                    answered = effective_answers(state)
+                    questions = eligible_questions(state)
+                    position = next(
+                        i for i, q in enumerate(questions) if q["id"] == wellness_question["id"]
+                    )
+                    prior = [q["id"] for q in questions[:position] if q["id"] in answered]
+                    wellness_question = {
+                        **wellness_question,
+                        "previous_question_id": prior[-1] if prior else None,
+                        "answered_questions": [
+                            {**q, "saved_answer": answered[q["id"]]}
+                            for q in questions
+                            if q["id"] in answered
+                        ],
+                    }
                 reply = self.service.view(state).advisor_reply
                 context = ExtractionContext(
                     command.text,
@@ -328,7 +353,11 @@ class AdvisorService:
             raise ValueError("empty update")
         if output.wellness_answer:
             candidate = output.wellness_answer
-            if output.intent != "UPDATE_PROFILE" or output.fields or output.budget:
+            if (
+                output.intent not in {"UPDATE_PROFILE", "EDIT_ANSWER"}
+                or output.fields
+                or output.budget
+            ):
                 raise ValueError("mixed questionnaire operation")
             if not candidate.quote.strip() or candidate.quote not in text:
                 raise ValueError("invalid questionnaire quote")
@@ -377,13 +406,24 @@ class AdvisorService:
                         wellness_id = getattr(command, "wellness_question_id", None)
                         if wellness_id and output.fields:
                             raise ValueError("questionnaire answers must use shared schema")
+                        if output.intent == "EDIT_ANSWER" and not wellness_id:
+                            raise ValueError("edit requires questionnaire context")
                         if output.wellness_answer:
                             candidate = output.wellness_answer
                             question = next(
-                                (q for q in eligible_questions(state) if q["id"] == wellness_id),
+                                (
+                                    q
+                                    for q in eligible_questions(state)
+                                    if q["id"] == candidate.question_id
+                                ),
                                 None,
                             )
-                            if question is None or candidate.question_id != wellness_id:
+                            if question is None or not wellness_id:
+                                raise ValueError("wrong question")
+                            if output.intent == "EDIT_ANSWER":
+                                if candidate.question_id not in effective_answers(state):
+                                    raise ValueError("edit requires a saved applicable answer")
+                            elif candidate.question_id != wellness_id:
                                 raise ValueError("wrong question")
                             if candidate.status == "known":
                                 validate_answer(question, candidate.value)
@@ -472,12 +512,25 @@ class AdvisorService:
             current = next(q for q in eligible_questions(state) if q["id"] == wellness_question_id)
             message = f"现在我们在了解：{current['text']} 可以使用上方选项，或具体描述这项情况。"
         proposed_value = None
+        # An unrecognized edit must not reach the read-only prose model, which cannot save it.
+        unrecognized_edit = (
+            output.intent == "UNKNOWN"
+            and wellness_question_id
+            and re.search(
+                r"修改|更正|纠正|改一下|填错|选错|说错|\b(?:edit|correct|change)\b", text, re.I
+            )
+        )
+        if (output.intent == "EDIT_ANSWER" and not output.wellness_answer) or unrecognized_edit:
+            message = (
+                "这次修改还没有保存。请说明要修改哪道已答题和新的回答，也可以点击答案旁的‘修改’。"
+            )
         if output.wellness_answer:
             candidate = output.wellness_answer
+            wellness_question_id = candidate.question_id
             question = next(q for q in eligible_questions(state) if q["id"] == wellness_question_id)
             previous = effective_answers(state).get(wellness_question_id)
             if candidate.status == "ambiguous":
-                message = f"这项还不够明确：{question['text']} 可以选择上面的选项，或再具体说一下。"
+                message = f"这项还不够明确：{question['text']} 可以选择下面的选项，或再具体说一下。"
             elif (previous is not None and previous != candidate.value) or not conversation:
                 proposed_value = candidate.value
                 self._invalidate(work, state, "PENDING_CONFIRMATION")
@@ -487,7 +540,7 @@ class AdvisorService:
                     else "请确认是否使用这次回答。"
                 )
             elif previous == candidate.value:
-                message = "这项已经记录过了，可以继续下一题。"
+                kind, message = "profile", "这项已经记录过了，可以继续下一题。"
             else:
                 previous_profile_version = state.profile.version
                 self.service.apply_wellness_answer(
@@ -581,7 +634,7 @@ class AdvisorService:
             context_fingerprint=self.service.advisor_binding(state),
             run_id=state.current_run_id,
             proposed_constraints=constraints,
-            can_stream=output.intent in {"EXPLAIN_PLAN", "UNKNOWN"},
+            can_stream=output.intent in {"EXPLAIN_PLAN", "UNKNOWN"} and not bool(unrecognized_edit),
             wellness_question_id=wellness_question_id,
             proposed_wellness_value=proposed_value,
         )

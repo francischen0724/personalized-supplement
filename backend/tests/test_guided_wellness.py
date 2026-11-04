@@ -62,8 +62,8 @@ def ai(
     payload_id=None,
     intent="UPDATE_PROFILE",
     provider=None,
+    text="测试用户的明确回答",
 ):
-    text = "测试用户的明确回答"
     output = {
         "intent": intent,
         "fields": [],
@@ -74,7 +74,7 @@ def ai(
             "status": status,
             "quote": quote if quote is not None else text,
         }
-        if intent == "UPDATE_PROFILE"
+        if intent in {"UPDATE_PROFILE", "EDIT_ANSWER"}
         else None,
     }
     provider = provider or Provider(ProviderResult(payload=json.dumps(output)))
@@ -290,3 +290,113 @@ def test_supplemental_answer_preserves_existing_pack_in_both_modes(setup):
     assert s["current_run_id"] is not None
     assert v["wellness"]["answers"] == s["wellness"]["answers"]
     assert v["wellness"]["report"]["bmi"] == s["wellness"]["report"]["bmi"]
+
+
+def before_fruit(service, sid):
+    from tests.test_wellness import complete
+
+    reference = service.create()["assessment"]["session_id"]
+    answers = complete(service, reference)["wellness"]["answers"]
+    while (qid := service.get(sid)["wellness"]["next_question_id"]) != "fruit":
+        form(service, sid, qid, "plant" if qid == "diet_habit" else answers[qid])
+
+
+def test_previous_diet_correction_waits_for_confirmation_then_resumes_fruit(setup):
+    service, sid = setup
+    before_fruit(service, sid)
+    before = service.get(sid)
+    v, advisor, command, provider = ai(
+        service,
+        sid,
+        "fruit",
+        "balanced",
+        intent="EDIT_ANSWER",
+        payload_id="diet_habit",
+        text="我要修改上一题答案，我什么都吃",
+    )
+    context = provider.context.wellness_question
+    assert context["previous_question_id"] == "diet_habit"
+    diet = next(q for q in context["answered_questions"] if q["id"] == "diet_habit")
+    assert diet["saved_answer"] == "plant" and "balanced" in diet["options"]
+    assert v["wellness"] == before["wellness"]
+    assert v["advisor_reply"]["wellness_question_id"] == "diet_habit"
+    assert v["advisor_reply"]["proposed_wellness_value"] == "balanced"
+    assert not v["advisor_reply"]["can_stream"]
+    assert advisor.send(sid, command) == v
+    assert service.get(sid)["advisor_reply"] == v["advisor_reply"]
+    v = form(service, sid, "diet_habit", "balanced")
+    assert v["wellness"]["answers"]["diet_habit"] == "balanced"
+    assert "fruit" not in v["wellness"]["answers"]
+    assert v["wellness"]["next_question_id"] == "fruit"
+    assert v["advisor_reply"] is None
+    event = [e for e in service.audit(sid)["events"] if e["kind"] == "wellness_answered"][-1]
+    assert event["payload"]["question_id"] == "diet_habit"
+
+
+def test_previous_correction_can_be_kept_or_clarified_without_changing_answers(setup):
+    service, sid = setup
+    form(service, sid, "diet_habit", "plant")
+    v, advisor, _, _ = ai(
+        service, sid, "fruit", "balanced", intent="EDIT_ANSWER", payload_id="diet_habit"
+    )
+    advisor.dismiss(
+        sid, AdvisorReplyRequest(**command_data(service, sid), reply_id=v["advisor_reply"]["id"])
+    )
+    v, _, _, _ = ai(
+        service,
+        sid,
+        "fruit",
+        None,
+        status="ambiguous",
+        intent="EDIT_ANSWER",
+        payload_id="diet_habit",
+    )
+    assert v["advisor_reply"]["wellness_question_id"] == "diet_habit"
+    assert v["advisor_reply"]["proposed_wellness_value"] is None
+    assert not v["advisor_reply"]["can_stream"]
+    assert v["wellness"]["answers"]["diet_habit"] == "plant"
+    assert "fruit" not in v["wellness"]["answers"]
+
+
+@pytest.mark.parametrize(
+    "target,value", [("height", 180), ("sleep_onset", "yes"), ("diet_habit", "invented")]
+)
+def test_edit_target_must_be_saved_applicable_and_valid(setup, target, value):
+    service, sid = setup
+    form(service, sid, "diet_habit", "plant")
+    before = service.get(sid)
+    v, _, _, _ = ai(service, sid, "fruit", value, intent="EDIT_ANSWER", payload_id=target)
+    assert v["input_review"]["reason_code"] == "INVALID_OUTPUT"
+    assert v["wellness"] == before["wellness"]
+
+
+def test_unrecognized_edit_does_not_stream_a_false_saved_claim(setup):
+    service, sid = setup
+    form(service, sid, "diet_habit", "plant")
+    v, _, _, _ = ai(service, sid, "fruit", None, intent="UNKNOWN", text="我要修改之前那个答案")
+    assert "还没有保存" in v["advisor_reply"]["message"]
+    assert not v["advisor_reply"]["can_stream"]
+    assert v["wellness"]["answers"]["diet_habit"] == "plant"
+
+
+def test_same_answer_edit_resolves_without_a_stuck_clarification(setup):
+    service, sid = setup
+    before_fruit(service, sid)
+    before = service.get(sid)["wellness"]
+    v, _, _, _ = ai(service, sid, "fruit", "plant", intent="EDIT_ANSWER", payload_id="diet_habit")
+    assert v["wellness"] == before
+    assert v["advisor_reply"]["kind"] == "profile"
+    assert v["advisor_reply"]["proposed_wellness_value"] is None
+    assert not v["advisor_reply"]["can_stream"]
+
+
+def test_editing_old_goals_recomputes_followups_only_after_confirmation(setup):
+    service, sid = setup
+    form(service, sid, "goals", ["sleep"])
+    form(service, sid, "sleep_onset", "yes")
+    v, _, _, _ = ai(service, sid, "fruit", ["brain"], intent="EDIT_ANSWER", payload_id="goals")
+    assert v["wellness"]["answers"]["sleep_onset"] == "yes"
+    v = form(service, sid, "goals", ["brain"])
+    assert "sleep_onset" not in v["wellness"]["answers"]
+    assert all(q.get("goal") != "sleep" for q in v["wellness"]["questions"])
+    assert any(q.get("goal") == "brain" for q in v["wellness"]["questions"])

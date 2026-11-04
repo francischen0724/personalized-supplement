@@ -2,13 +2,15 @@ import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { GuidedAssessment } from "@/components/guided-assessment";
-import { StandardQuestionnaire } from "@/components/standard-questionnaire";
+import { StandardQuestionnaire, type AnswerNavigation } from "@/components/standard-questionnaire";
 import type { Health, SessionView } from "@/lib/types";
 import type { Wellness, WellnessQuestion, WellnessValue } from "@/lib/wellness";
 
 const age: WellnessQuestion = { id: "age", stage: "basic", kind: "number", text: "你目前多少周岁？", options: {}, unit: "岁" };
 const goals: WellnessQuestion = { id: "goals", stage: "goals", kind: "multi", text: "选择本次目标", options: { sleep: "睡眠", gut: "胃肠道", eye: "眼睛" }, maximum_items: 2 };
 const sleep: WellnessQuestion = { id: "sleep_onset", stage: "goals", kind: "single", text: "入睡是否困难？", options: { yes: "是", no: "否" } };
+const diet: WellnessQuestion = { id: "diet_habit", stage: "lifestyle", kind: "single", text: "你的日常饮食更接近哪一种？", options: { plant: "偏素食", balanced: "什么都吃" } };
+const fruit: WellnessQuestion = { id: "fruit", stage: "lifestyle", kind: "single", text: "平均每天吃多少份水果？", options: { "0": "基本不吃", "1": "1 份" } };
 const makeSurvey = (patch: Partial<Wellness> = {}) => ({ schema_version: "1.0.0", revision: 1, stages: { basic: "基本信息", goals: "营养目标", lifestyle: "生活习惯", health: "身体状况" }, questions: [age, goals], answers: { age: 26 }, next_question_id: "goals", complete: false, ...patch } as Wellness);
 const makeSession = (survey = makeSurvey()) => ({ assessment: { session_id: "guided", profile: { version: 1, fields: {} } }, wellness: survey } as unknown as SessionView);
 const props = () => ({
@@ -18,6 +20,73 @@ const props = () => ({
 });
 
 describe("guided conversation with shared questionnaire", () => {
+  function correctionHarness(saveFails = false, withHistory = false) {
+    const p = props();
+    const initial = makeSurvey({ questions: [age, diet, fruit], answers: { age: 26, diet_habit: "plant" }, next_question_id: "fruit" });
+    const saved = vi.fn();
+    function Harness() {
+      const [session, setSession] = React.useState(makeSession(initial));
+      async function save(q: WellnessQuestion, value: WellnessValue, survey: Wellness) {
+        saved(q.id, value);
+        if (saveFails) return undefined;
+        const fresh = makeSession({ ...survey, revision: survey.revision + 1, answers: { ...survey.answers, [q.id]: value } });
+        setSession(fresh);
+        return fresh;
+      }
+      return <StandardQuestionnaire session={session} disabled={false} onAnswer={save} onFinish={p.onFinish}
+        conversation={(question, survey, onAnswer, saving, navigation) => <GuidedAssessment {...p} session={session} question={question} survey={survey} onAnswer={onAnswer} disabled={saving} navigation={navigation}
+          conversation={withHistory ? { ...p.conversation, turns: [{ ...p.conversation.turns[0], prompt: diet.text, text: "偏素食", questionId: diet.id }] } : undefined}/>}/>;
+    }
+    render(<Harness/>);
+    return saved;
+  }
+  it("edits the previous answer with a choice, cancels or saves, then resumes the unanswered question", async () => {
+    const saved = correctionHarness();
+    fireEvent.click(screen.getByRole("button", { name: "修改上一题" }));
+    fireEvent.click(screen.getByRole("button", { name: "什么都吃" }));
+    expect(saved).not.toHaveBeenCalled();
+    expect(screen.getByText(/之前记录的是「偏素食」/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "保留原回答" }));
+    expect(screen.getByRole("group", { name: fruit.text })).toBeVisible();
+    expect(saved).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "修改上一题" }));
+    fireEvent.click(screen.getByRole("button", { name: "什么都吃" }));
+    fireEvent.click(screen.getByRole("button", { name: "使用新回答" }));
+    await waitFor(() => expect(screen.getByRole("group", { name: fruit.text })).toBeVisible());
+    expect(saved).toHaveBeenCalledExactlyOnceWith("diet_habit", "balanced");
+  });
+  it("keeps a failed edit pending without pretending to save or moving forward", async () => {
+    const saved = correctionHarness(true);
+    fireEvent.click(screen.getByRole("button", { name: "修改上一题" }));
+    fireEvent.click(screen.getByRole("button", { name: "什么都吃" }));
+    fireEvent.click(screen.getByRole("button", { name: "使用新回答" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "使用新回答" })).toBeEnabled());
+    expect(saved).toHaveBeenCalledExactlyOnceWith("diet_habit", "balanced");
+    expect(screen.getByText(/之前记录的是「偏素食」/)).toBeVisible();
+    expect(screen.queryByRole("group", { name: fruit.text })).not.toBeInTheDocument();
+  });
+  it("can edit actual saved exchanges and use the server answer list when chat history is unavailable", () => {
+    correctionHarness(false, true);
+    fireEvent.click(screen.getByRole("button", { name: `修改回答：${diet.text}` }));
+    expect(screen.getByRole("group", { name: diet.text })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "继续未答问题" }));
+    fireEvent.click(screen.getByRole("button", { name: "修改已答内容" }));
+    fireEvent.click(within(screen.getByLabelText("已保存的回答")).getByRole("button", { name: /你目前多少周岁/ }));
+    expect(screen.getByText(/当前记录：26 岁/)).toBeVisible();
+    expect(screen.getByRole("textbox")).toHaveAttribute("placeholder", expect.stringContaining("输入数字"));
+  });
+  it("restores an old-answer proposal or clarification at its target instead of the next unanswered question", () => {
+    const p = props();
+    const survey = makeSurvey({ questions: [diet, fruit], answers: { diet_habit: "plant" }, next_question_id: "fruit" });
+    const shared = { disabled: false, onAnswer: vi.fn(), onFinish: p.onFinish };
+    const renderConversation = (question: WellnessQuestion | undefined, survey: Wellness, onAnswer: (v: WellnessValue) => Promise<SessionView | undefined>, saving: boolean, navigation: AnswerNavigation) => <GuidedAssessment {...p} question={question} survey={survey} onAnswer={onAnswer} disabled={saving} navigation={navigation}/>;
+    const session = { ...makeSession(survey), advisor_reply: { kind: "clarification", can_stream: false, wellness_question_id: diet.id, proposed_wellness_value: "balanced" } } as SessionView;
+    const { rerender } = render(<StandardQuestionnaire {...shared} session={session} conversation={renderConversation}/>);
+    expect(screen.getByRole("group", { name: diet.text })).toBeVisible();
+    rerender(<StandardQuestionnaire {...shared} session={{ ...session, advisor_reply: { ...session.advisor_reply!, proposed_wellness_value: null } }} conversation={renderConversation}/>);
+    expect(screen.getByRole("group", { name: diet.text })).toBeVisible();
+    expect(screen.queryByRole("group", { name: fruit.text })).not.toBeInTheDocument();
+  });
   it("shows actual exchanges and inline options instead of a single-question form", async () => {
     const p = props();
     render(<GuidedAssessment {...p} question={sleep}/>);

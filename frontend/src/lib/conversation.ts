@@ -1,6 +1,6 @@
 // Presentation history only. Never use browser messages as confirmed profile data.
 import type { AnswerTurn } from "./answer-stream";
-export type AdvisorTurn = { id: string; prompt?: string; text: string; profileVersion: number; runId?: string; kind?: "message" | "action"; sourceReplyId?: string; reply?: { id: string; text: string; status?: AnswerTurn["status"] } };
+export type AdvisorTurn = { id: string; prompt?: string; questionId?: string; text: string; profileVersion: number; runId?: string; kind?: "message" | "action"; sourceReplyId?: string; reply?: { id: string; text: string; status?: AnswerTurn["status"] } };
 export type Conversation = { sessionId: string; origin: "new" | "preset" | "restored" | "cached"; turns: AdvisorTurn[] };
 
 export function mergeAnswers(conversation: Conversation, answers: AnswerTurn[]) {
@@ -21,6 +21,7 @@ export function readConversation(sessionId: string): Conversation | undefined {
     if (saved?.sessionId !== sessionId || !Array.isArray(saved.turns) || !saved.turns.length) return;
     if (!saved.turns.every((turn: AdvisorTurn) => turn && typeof turn.id === "string" && typeof turn.text === "string" && Number.isInteger(turn.profileVersion)
       && (turn.prompt === undefined || typeof turn.prompt === "string")
+      && (turn.questionId === undefined || typeof turn.questionId === "string")
       && (turn.reply === undefined || (typeof turn.reply?.id === "string" && typeof turn.reply?.text === "string")))) return;
     return { sessionId, origin: "cached", turns: saved.turns };
   } catch { /* Unavailable or invalid storage must not block assessment. */ }

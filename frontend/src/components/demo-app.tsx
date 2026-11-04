@@ -10,7 +10,7 @@ import { fieldValue, reviewCopy } from "@/lib/display";
 import type { ActiveQuestion, Audit, FormValue, Health, SessionView } from "@/lib/types";
 import demos from "@/lib/demo-data.json";
 import { Arrow, BotanicalArt, Busy, DataNotice, Eyebrow, ProfileSummary } from "./shared";
-import { StandardQuestionnaire } from "./standard-questionnaire";
+import { StandardQuestionnaire, type AnswerNavigation } from "./standard-questionnaire";
 import { QuestionAssistant } from "./question-assistant";
 import { GuidedAssessment } from "./guided-assessment";
 import { wellnessAnswerLabel, wellnessOf, type Wellness, type WellnessQuestion, type WellnessValue } from "@/lib/wellness";
@@ -137,7 +137,7 @@ export function DemoApp() {
     setOutgoing({ text: message, prompt: q.text });
     try {
       const fresh = await demo.command("/wellness/answers", { question_id: q.id, value, schema_version: survey.schema_version, base_wellness_revision: survey.revision });
-      if (fresh) record(fresh, message, q.text, "message");
+      if (fresh) record(fresh, message, q.text, "message", false, q.id);
       return fresh;
     } finally { setOutgoing(undefined); }
   }
@@ -150,19 +150,19 @@ export function DemoApp() {
       const fresh = await demo.command("/advisor", { text: message, interaction_mode: "conversation", wellness_question_id: q.id, base_wellness_revision: survey.revision });
       if (!fresh) return;
       setOutgoing(undefined);
-      record(fresh, message, q.text, "message", true); setText("");
-      if (wellnessOf(fresh)!.revision !== survey.revision) setWellnessAdvance(v => v + 1);
+      record(fresh, message, q.text, "message", true, wellnessOf(fresh)!.revision !== survey.revision ? q.id : undefined); setText("");
+      if (wellnessOf(fresh)!.revision !== survey.revision || fresh.advisor_reply?.kind === "profile") setWellnessAdvance(v => v + 1);
       if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
     } finally { setReadingMessage(false); setOutgoing(undefined); }
   }
 
-  function record(fresh: SessionView, message: string, prompt?: string, kind: "message" | "action" = "action", includeReply = false) {
+  function record(fresh: SessionView, message: string, prompt?: string, kind: "message" | "action" = "action", includeReply = false, questionId?: string) {
     const sessionId = fresh.assessment.session_id;
     if (includeReply && fresh.advisor_reply) setAnimatedReplyId(fresh.advisor_reply.id);
     setConversation(previous => ({
       sessionId, origin: previous?.sessionId === sessionId ? previous.origin : "restored",
       turns: [...(previous?.sessionId === sessionId ? previous.turns : []), {
-        id: crypto.randomUUID(), text: message, prompt, kind, ...(includeReply && fresh.advisor_reply ? { sourceReplyId: fresh.advisor_reply.id, reply: { id: fresh.advisor_reply.id, text: fresh.advisor_reply.message } } : {}), profileVersion: fresh.assessment.profile.version, runId: fresh.current_run_id || undefined,
+        id: crypto.randomUUID(), text: message, prompt, questionId, kind, ...(includeReply && fresh.advisor_reply ? { sourceReplyId: fresh.advisor_reply.id, reply: { id: fresh.advisor_reply.id, text: fresh.advisor_reply.message } } : {}), profileVersion: fresh.assessment.profile.version, runId: fresh.current_run_id || undefined,
       }],
     }));
   }
@@ -265,8 +265,16 @@ export function DemoApp() {
   }
   async function loadAudit() { try { setAudit(await demo.audit()); } catch (err) { setLocalError((err as Error).message); } }
 
-  function renderQuestionAssistant(q: WellnessQuestion | undefined, survey: Wellness, submit?: (value: WellnessValue) => Promise<SessionView | undefined>, saving = false) {
+  function renderQuestionAssistant(q: WellnessQuestion | undefined, survey: Wellness, submit?: (value: WellnessValue) => Promise<SessionView | undefined>, saving = false, navigation?: AnswerNavigation) {
     if (!session || !health) return null;
+    async function navigate(move: () => void) {
+      if (disabled || saving) return;
+      if (session?.advisor_reply) {
+        const fresh = await demo.command("/advisor/dismiss", { reply_id: session.advisor_reply.id });
+        if (!fresh) return;
+      }
+      setText(""); answer.clearError(); move();
+    }
     const props = {
       question: q, session, health, conversation, live: answer.live, text,
       disabled: disabled || saving, thinking: readingMessage && !answer.busy,
@@ -275,7 +283,7 @@ export function DemoApp() {
       onAccept: async (value: WellnessValue) => { if (q) { const fresh = await answerWellness(q, value, survey); if (fresh) setWellnessAdvance(v => v + 1); } },
       onKeep: async () => {
         const fresh = await demo.command("/advisor/dismiss", { reply_id: session.advisor_reply!.id });
-        if (fresh) record(fresh, "保留原回答。", undefined, "message");
+        if (fresh) { record(fresh, "保留原回答。", undefined, "message"); setWellnessAdvance(v => v + 1); }
       },
       onStop: answer.busy ? () => void answer.stop() : restoredStream ? () => void demo.command("/advisor/stream/cancel", { reply_id: session.advisor_turns!.find(t => t.status === "streaming")!.reply_id }) : undefined,
       onRetry: session.advisor_reply?.can_stream && (answer.error || session.advisor_turns?.filter(t => t.reply_id === session.advisor_reply!.id).at(-1)?.status === "interrupted") ? () => void answer.start(session) : undefined,
@@ -283,7 +291,7 @@ export function DemoApp() {
         ? <Fallback session={session} health={health} disabled={disabled} onManual={async () => { const fresh = await demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id }); if (fresh) rememberEntry(session.assessment.session_id, "standard"); }} onRetry={() => void retryExtraction()} onDiscard={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}/>
         : session.input_review ? <p role="status">正在整理回答。<button className="text-button" disabled={busy} onClick={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}>取消整理</button></p> : undefined,
     };
-    return submit ? <GuidedAssessment {...props} survey={survey} onAnswer={submit} onFinish={() => void openReport()} outgoing={outgoing}/> : <QuestionAssistant {...props}/>;
+    return submit ? <GuidedAssessment {...props} survey={survey} onAnswer={submit} onFinish={() => void openReport()} outgoing={outgoing} navigation={navigation ? { edit: id => void navigate(() => navigation.edit(id)), resume: () => void navigate(navigation.resume) } : undefined}/> : <QuestionAssistant {...props}/>;
   }
 
   return <div className="app-shell"><a className="skip-link" href="#main-content">跳转到主要内容</a><header className="site-header"><button className="brand" aria-label="ABL，返回首页" onClick={() => go("home")} disabled={disabled}><span className="brand-icon"><Leaf size={23}/></span><strong>ABL</strong><span className="brand-en">WELLNESS ADVISOR</span></button><div className="header-right"><span className="demo-badge"><span/>消费者体验 Demo</span><a href="#about-demo">关于演示<ArrowUpRight size={14}/></a></div></header>
