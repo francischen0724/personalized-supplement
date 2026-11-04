@@ -1,7 +1,7 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { AdvisorHistory, AdvisorResult, AdvisorSidebar } from "@/components/advisor";
+import { AdvisorHistory, AdvisorResponseCard, AdvisorResult, AdvisorSidebar } from "@/components/advisor";
 import type { Config, RecommendationRun, SessionView } from "@/lib/types";
 
 const config = { fields: { fields: [{ id: "age", label: "年龄", value_type: "integer", options: {} }] } } as Config;
@@ -21,9 +21,11 @@ describe("honest conversation restoration", () => {
   });
   it("retains the actual earlier question and answer, labeled as historical interactions", () => {
     render(<AdvisorHistory sessionId="s" conversation={{ sessionId: "s", origin: "new", turns: [{ id: "t", prompt: "这次关注什么？", text: "睡眠与精力", profileVersion: 1 }] }}/>);
+    expect(screen.getByText("这次关注什么？")).not.toBeVisible();
+    fireEvent.click(screen.getByText("查看本页已完成的交流（1）"));
     expect(screen.getByText("这次关注什么？")).toBeVisible();
     expect(screen.getByText("睡眠与精力")).toBeVisible();
-    expect(screen.getByText(/画像版本 1/)).toBeVisible();
+    expect(screen.queryByText(/画像版本/)).not.toBeInTheDocument();
     expect(screen.queryByText("已恢复上次评估进度")).not.toBeInTheDocument();
   });
 });
@@ -36,7 +38,7 @@ describe("sidebar respects the server gate", () => {
     render(<AdvisorSidebar session={pending} config={config} run={run} uncertain={false} disabled={false} onEdit={vi.fn()}/>);
     expect(screen.queryByText("已选 Demo 营养组合")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "下载方案表格" })).not.toBeInTheDocument();
-    expect(screen.getByText("26 岁")).toBeInTheDocument();
+    expect(screen.queryByText("26 岁")).not.toBeInTheDocument();
   });
   it("hides the current plan when a write is uncertain or the pointer differs", () => {
     const { rerender } = render(<AdvisorSidebar session={session} config={config} run={run} uncertain disabled onEdit={vi.fn()}/>);
@@ -54,6 +56,7 @@ describe("sidebar respects the server gate", () => {
 it("keeps explanations read-only and budget changes an explicit callback", () => {
   const optimize = vi.fn(), edit = vi.fn(), describe = vi.fn();
   render(<AdvisorResult run={run} session={session} disabled={false} onOptimize={optimize} onEdit={edit} onDescribe={describe}/>);
+  fireEvent.click(screen.getByText("也可以使用快捷操作"));
   fireEvent.click(screen.getByRole("button", { name: "为什么推荐这些？" }));
   expect(screen.getByText("这份方案的依据")).toBeVisible();
   expect(optimize).not.toHaveBeenCalled(); expect(edit).not.toHaveBeenCalled(); expect(describe).not.toHaveBeenCalled();
@@ -62,4 +65,16 @@ it("keeps explanations read-only and budget changes an explicit callback", () =>
   expect(optimize).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "重新配置组合" }));
   expect(optimize).toHaveBeenCalledWith({ monthly_budget_cents: 0, max_products: 4, max_daily_demo_units: null });
+});
+
+
+it("shows a budget proposal without applying it until explicit confirmation", () => {
+  const confirm = vi.fn(), dismiss = vi.fn();
+  const proposal = { ...session, advisor_reply: { id: "p", kind: "budget", message: "请确认预算", context_fingerprint: "test", proposed_constraints: { monthly_budget_cents: 20000, max_products: 4 } } } as SessionView;
+  render(<AdvisorResponseCard session={proposal} disabled={false} onConfirm={confirm} onDismiss={dismiss}/>);
+  expect(screen.getByText("修改为")).toBeVisible();
+  expect(confirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "确认预算并更新方案" }));
+  expect(confirm).toHaveBeenCalledWith("p");
+  expect(dismiss).not.toHaveBeenCalled();
 });

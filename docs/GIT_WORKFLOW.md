@@ -1,5 +1,9 @@
 # Git 基线与日常使用
 
+## Advisor 自由描述闭环（2026-11-03）
+
+当前分支 `codex/advisor-conversation`，基于 `advisor-stage-a-20261103`，应用版本沿用 0.6.0。改造范围与测试见 [交付说明](ADVISOR_CONVERSATION.md)。使用独立提交和 `advisor-conversation-20261103` 里程碑，不合并 main；Stage A 和 M3 标签保留。数据库包含新增可选字段，回退旧代码时使用备份或独立库，不能把 Git 回退等同于数据回退。
+
 ## M3 验收版本（2026-10-30）
 
 当前开发分支 `codex/m3-daily-plans`，应用版本 `0.6.0`，交付标签 `m3-demo-0.6.0`。基于 `foundation-m2-20261030` 增加模拟固定 SKU、允许数量、每日方案与导出；未合并 main。见 M3_VALIDATION.md。公司参考 PDF、运行数据库、导出和密钥不进入源码仓库。

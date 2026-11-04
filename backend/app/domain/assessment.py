@@ -88,6 +88,7 @@ class LLMCallRef(Contract):
     base_profile_version: int = Field(ge=0)
     outcome: Literal[
         "in_progress",
+        "completed",
         "proposed",
         "invalid_output",
         "timeout",
@@ -185,6 +186,8 @@ class AssessmentEvent(Contract):
         "recommendation_invalidated",
         "assessment_stopped",
         "extraction_finished",
+        "advisor_finished",
+        "advisor_reply_dismissed",
         "input_discarded",
     ]
     profile_version: int = Field(ge=0)

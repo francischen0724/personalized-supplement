@@ -1,5 +1,7 @@
 # 阶段 3：语言理解层
 
+2026-11-03 新增受限 `/advisor`，原 `/extract-profile` 保留。一次结构化调用识别个人资料、方案解释或预算；资料仍走原 Proposal / 冲突确认，预算另经显式确认调用原优化器。`advisor-intent-v1.0` 基于原提取规范，上下文可额外包含当前有效的上一条服务端回复用于预算澄清。新入口的预留、失效绑定、恢复和真实调用证据见 [自由描述闭环](ADVISOR_CONVERSATION.md)。以下原入口及历史质量记录继续有效。
+
 M3（2026-10-30）保持本层职责和 prompt v1.2。额外显式调用一次真实 OpenAI，虚构 MOCK_04 严格匹配，并通过确认→每日方案→预算→画像修改→重放验证；详见 M3_VALIDATION.md。默认仍为 Mock，下面历史多样例差异未被单例集成结果替代。
 
 实现位于 `backend/app/language/`，公开入口为 `POST /api/sessions/{id}/extract-profile`。语言层只产生候选，不能写已确认事实、切换 READY 或推荐商品。

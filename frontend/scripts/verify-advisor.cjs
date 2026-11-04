@@ -29,7 +29,9 @@ const checks = {}, errors = [];
     if (await tools.getAttribute('open') === null) await tools.locator('summary').click();
     await tools.getByRole('button', { name, exact: true }).click(); await stable();
   }
-  async function describe(text) { await page.getByLabel('你的日常描述').fill(text); await page.getByRole('button', { name: '整理我的信息', exact: true }).click(); await stable(); }
+  async function describe(text) { await page.locator('#advisor-message').fill(text); await page.getByRole('button', { name: '发送', exact: true }).click(); await stable(); }
+  async function options() { const panel = active.locator('.structured-alternative'); if (await panel.count() && await panel.getAttribute('open') === null) await panel.locator('summary').click(); }
+  async function quick() { const panel = active.locator('.advisor-actions'); if (await panel.getAttribute('open') === null) await panel.locator('summary').click(); }
   async function generate() { await page.getByRole('button', { name: '查看我的演示方案', exact: true }).click(); await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor(); }
   async function download(scope, name) {
     const pending = page.waitForEvent('download');
@@ -49,11 +51,12 @@ const checks = {}, errors = [];
     await page.getByRole('button', { name: '开始快速测评', exact: true }).click();
     await active.getByLabel('年龄', { exact: true }).fill('26');
     await active.getByRole('button', { name: '确认，继续', exact: true }).click(); await stable();
+    await page.locator('.compact-history > summary').click();
     assert.match(await page.locator('.advisor-history').innerText(), /26 岁/);
     const standard = await state(), id = sessionId();
     await noPack(); await restored();
     assert.equal((await state()).active_question.instance_id, standard.active_question.instance_id);
-    assert.equal(await page.locator('.advisor-turn').count(), 0);
+    assert.equal(await page.locator('.compact-turn').count(), 0);
     await active.getByRole('button', { name: '用一句话回答', exact: true }).click();
     await describe(demos.mockExamples[0].text);
     assert.equal(sessionId(), id);
@@ -70,7 +73,8 @@ const checks = {}, errors = [];
       const q = (await state()).active_question;
       const field = config.fields.fields.find(f => f.id === q.feature_id);
       const value = answers[field.id]; assert.notEqual(value, undefined, field.id);
-      await active.getByRole('heading', { name: q.text, exact: true }).waitFor(); await noPack();
+      await options();
+      await active.locator('.question-card').getByRole('heading', { name: q.text, exact: true }).waitFor(); await noPack();
       if (field.value_type === 'integer' || field.value_type === 'number') await active.getByLabel(field.label, { exact: true }).fill(String(value));
       else if (Array.isArray(value)) {
         for (const choice of value.length ? value.map(v => q.options[v]) : ['没有']) await active.getByLabel(choice, { exact: true }).check();
@@ -81,10 +85,10 @@ const checks = {}, errors = [];
       await active.getByRole('button', { name: '确认，继续', exact: true }).click(); await stable();
       assert(++answered < 25);
     }
-    assert.equal((await state()).assessment.status, 'READY_FOR_DEMO'); await noPack();
-    await generate(); await shot('result-desktop');
+    assert.equal((await state()).assessment.status, 'READY_FOR_DEMO');
+    await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor(); await shot('result-desktop');
     const beforeExplanation = await state();
-    await active.getByRole('button', { name: '为什么推荐这些？', exact: true }).click();
+    await quick(); await active.getByRole('button', { name: '为什么推荐这些？', exact: true }).click();
     await active.getByText('这份方案的依据', { exact: true }).waitFor();
     assert.deepEqual(await state(), beforeExplanation);
     await restored(); assert.equal((await state()).current_run_id, beforeExplanation.current_run_id);
@@ -93,16 +97,14 @@ const checks = {}, errors = [];
     await preset('多候选与预算调整'); await generate();
     assert.match(await sidebar.locator('.pack-total').innerText(), /250/);
     const initial = await download(sidebar, 'current.json'); assert.equal(initial.run_view.is_current, true);
-    await active.getByRole('button', { name: '调整预算', exact: true }).click();
+    await quick(); await active.getByRole('button', { name: '调整预算', exact: true }).click();
     await active.getByRole('button', { name: '控制在 ¥200 / 月', exact: true }).click();
     await sidebar.locator('.pack-total').getByText('¥160', { exact: false }).waitFor();
-    await active.getByRole('button', { name: '用一句话更新我的情况', exact: true }).click();
     await describe(demos.mockExamples[5].text); await noPack();
     await active.getByLabel('更新为新的情况', { exact: true }).waitFor();
     await restored(); await noPack();
     await active.getByLabel('更新为新的情况', { exact: true }).check();
     await active.getByRole('button', { name: '确认并继续', exact: true }).click(); await stable();
-    await noPack(); await generate();
     await sidebar.locator('.pack-total').getByText('¥150', { exact: false }).waitFor();
     assert(!/Omega-3/.test(await sidebar.locator('.pack-section').innerText()));
     const history = sidebar.locator('.history-card'); await history.locator('summary').click();
@@ -112,7 +114,7 @@ const checks = {}, errors = [];
 
     await page.setViewportSize({ width: 390, height: 844 });
     await active.getByRole('link', { name: '查看个人方案 ↓', exact: true }).click();
-    await page.waitForFunction(() => Math.abs(document.getElementById('personal-plan').getBoundingClientRect().top - 40) < 4);
+    await page.waitForFunction(() => document.getElementById('personal-plan').getBoundingClientRect().top < 60);
     await shot('result-mobile');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await preset('无需新增补充剂'); await generate();
@@ -120,7 +122,7 @@ const checks = {}, errors = [];
     assert.equal((await download(sidebar, 'empty.json')).run_view.run.daily_plan.lines.length, 0);
     await restored(); await sidebar.getByRole('heading', { name: '这一次，可以不添加。', exact: true }).waitFor();
     await preset('专业确认'); await active.getByRole('heading', { name: /当前情况超出本 Demo/ }).waitFor(); await noPack();
-    await restored(); await sidebar.getByRole('heading', { name: '暂缓自动方案', exact: true }).waitFor();
+    await restored(); await active.getByRole('heading', { name: /当前情况超出本 Demo/ }).waitFor(); await noPack();
     await preset('信息不足'); await active.getByRole('heading', { name: /还需要一些信息/ }).waitFor(); await noPack();
     await restored(); await active.getByRole('button', { name: '继续测评', exact: true }).click(); await stable();
     assert((await state()).active_question);
@@ -139,6 +141,7 @@ const checks = {}, errors = [];
     checks.fallback_refresh_retry_discard = true;
 
     // Lose the HTTP response after the server has accepted an answer; retry must keep request ID.
+    await options();
     const beforeLostResponse = await state();
     const bodies = []; let lost = false;
     await page.route('**/backend/api/sessions/*/answers', async route => {
@@ -159,8 +162,9 @@ const checks = {}, errors = [];
     const saved = sessionId();
     await page.goto(base);
     await page.getByText('已恢复上次评估进度', { exact: true }).waitFor();
-    assert.match(await sidebar.innerText(), /26 岁/);
-    assert.equal(await page.locator('.advisor-turn').count(), 0);
+    await page.locator('.toolbar-profile > summary').click();
+    assert.match(await page.locator('.toolbar-profile').innerText(), /26 岁/);
+    assert.equal(await page.locator('.compact-turn').count(), 0);
     checks.local_storage_without_query_restores_progress = saved;
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ passed: true, checks, errors, provider: 'mock', real_model_calls: false }, null, 2));

@@ -1,0 +1,340 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from threading import Event
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.contracts import load_bundle
+from app.domain.runtime import (
+    AdvisorReplyRequest,
+    Command,
+    ConfirmRequest,
+    DiscardInputRequest,
+    ExtractProfileRequest,
+    OptimizeRequest,
+    ProfilePatch,
+)
+from app.language.advisor import AdvisorPrompt, AdvisorService
+from app.language.contracts import ProviderResult
+from app.language.providers import LanguageSettings
+from app.replay import command_data
+from app.repository import ServiceError
+from app.service import AssessmentService
+from app.services.profiles import now
+
+
+class Provider:
+    name, model, timeout_seconds = "test", "test-model", 1
+
+    def __init__(self, result):
+        self.result, self.calls = result, 0
+
+    def extract(self, context):
+        self.calls += 1
+        return self.result
+
+    def close(self):
+        pass
+
+
+def output(intent="EXPLAIN_PLAN", fields=None, budget=None):
+    return ProviderResult(
+        payload=json.dumps(
+            {
+                "intent": intent,
+                "fields": fields or [],
+                "budget": budget,
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+def fact(key="fish_frequency", value="three_or_more", quote="每周吃三次鱼"):
+    return {"field_id": key, "status": "known", "value": value, "quote": quote}
+
+
+def budget(amount="200", currency="CNY", period="month", quote="预算200元"):
+    return {"amount": amount, "currency": currency, "period": period, "quote": quote}
+
+
+@pytest.fixture
+def setup(tmp_path, repository_factory):
+    service = AssessmentService(repository_factory(tmp_path / "advisor.sqlite"), load_bundle())
+    sid = service.create()["assessment"]["session_id"]
+    return service, sid
+
+
+def ready(service, sid):
+    case = next(s for s in service.bundle.scenarios.scenarios if s.id == "P07")
+    service.patch(
+        sid,
+        ProfilePatch(
+            **command_data(service, sid),
+            updates={
+                key: field.value
+                for key, field in case.checkpoints[0].profile.fields.items()
+                if field.confirmed and field.status == "known"
+            },
+        ),
+    )
+    return service.generate(sid, Command(**command_data(service, sid)))["run"]
+
+
+def send(service, sid, result, text="为什么推荐这些？", command=None):
+    provider = Provider(result)
+    advisor = AdvisorService(service, provider, AdvisorPrompt(service.bundle))
+    request = command or ExtractProfileRequest(**command_data(service, sid), text=text)
+    return advisor.send(sid, request), advisor, provider, request
+
+
+def test_explanation_preserves_plan_profile_and_readiness(setup):
+    service, sid = setup
+    initial = ready(service, sid)
+    before = service.get(sid)
+    view, _, _, _ = send(service, sid, output())
+    assert view["assessment"] == before["assessment"]
+    assert view["current_run_id"] == initial["id"]
+    assert view["advisor_reply"]["kind"] == "explanation"
+    for line in initial["daily_plan"]["lines"]:
+        assert all(reason in view["advisor_reply"]["message"] for reason in line["explanations"])
+    assert service.runs(sid)[0]["is_current"]
+    assert len(service.audit(sid)["llm_calls"]) == 1
+
+
+def test_multiple_fields_stay_unconfirmed_and_skip_known_after_confirmation(setup):
+    service, sid = setup
+    text = "我26岁，孕期哺乳期对我不适用，也没有用药。"
+    fields = [
+        fact("age", 26, "我26岁"),
+        fact("pregnancy_lactation_status", "not_applicable", "孕期哺乳期对我不适用"),
+        fact("medications", [], "没有用药"),
+    ]
+    before = service.get(sid)["assessment"]["profile"]
+    view, _, _, _ = send(service, sid, output("UPDATE_PROFILE", fields), text)
+    assert view["assessment"]["profile"] == before
+    assert set(view["pending_proposal"]["update"]["fields"]) == {
+        "age",
+        "pregnancy_lactation_status",
+        "medications",
+    }
+    assert "allergies" not in view["pending_proposal"]["update"]["fields"]
+    confirmed = service.confirm(
+        sid,
+        ConfirmRequest(**command_data(service, sid), proposal_id=view["pending_proposal"]["id"]),
+    )
+    assert confirmed["active_question"]["feature_id"] not in {
+        "age",
+        "pregnancy_lactation_status",
+        "medications",
+    }
+    assert confirmed["advisor_reply"] is None
+
+
+def test_legacy_explanation_uses_saved_reasons_without_inventing_quantities(setup, monkeypatch):
+    service, sid = setup
+    with service.repository.transaction() as work:
+        work_type = type(work)
+    original = work_type.add_run
+    # Simulate a persisted pre-M3 run, without rewriting any existing history.
+    monkeypatch.setattr(
+        work_type,
+        "add_run",
+        lambda work, run: original(work, run.model_copy(update={"daily_plan": None})),
+    )
+    initial = ready(service, sid)
+    view, _, _, _ = send(service, sid, output())
+    message = view["advisor_reply"]["message"]
+    assert all(reason in message for reason in initial["explanations"].values())
+    assert "旧记录没有每日数量明细" in message
+    assert "没有需要加入" not in message
+
+
+def test_profile_correction_requires_explicit_conflict_resolution(setup):
+    service, sid = setup
+    ready(service, sid)
+    view, _, _, _ = send(service, sid, output("UPDATE_PROFILE", [fact()]), "每周吃三次鱼")
+    assert view["current_run_id"] is None
+    assert "fish_frequency" in view["pending_proposal"]["conflicts"]
+    with pytest.raises(ServiceError, match="不同"):
+        service.confirm(
+            sid,
+            ConfirmRequest(
+                **command_data(service, sid), proposal_id=view["pending_proposal"]["id"]
+            ),
+        )
+    service.confirm(
+        sid,
+        ConfirmRequest(
+            **command_data(service, sid),
+            proposal_id=view["pending_proposal"]["id"],
+            resolutions={"fish_frequency": "use_proposed"},
+        ),
+    )
+    new = service.generate(sid, Command(**command_data(service, sid)))
+    assert new["run"]["total_monthly_cost_cents"] == 15000
+
+
+def test_budget_requires_confirmation_is_restorable_and_retries_idempotently(setup):
+    service, sid = setup
+    initial = ready(service, sid)
+    view, advisor, provider, request = send(
+        service, sid, output("ADJUST_BUDGET", budget=budget()), "预算200元"
+    )
+    assert view["current_run_id"] == initial["id"]
+    assert view["constraints"]["monthly_budget_cents"] is None
+    assert view["advisor_reply"]["proposed_constraints"]["monthly_budget_cents"] == 20000
+    assert advisor.send(sid, request) == view and provider.calls == 1
+    restored = AssessmentService(service.repository, service.bundle).get(sid)
+    assert restored["advisor_reply"] == view["advisor_reply"]
+    command = AdvisorReplyRequest(
+        **command_data(service, sid), reply_id=view["advisor_reply"]["id"]
+    )
+    result = advisor.confirm_budget(sid, command)
+    assert result["run"]["total_monthly_cost_cents"] == 16000
+    assert advisor.confirm_budget(sid, command)["run"]["id"] == result["run"]["id"]
+    assert len(service.runs(sid)) == 2
+
+
+def test_old_budget_is_rejected_after_constraints_change_without_profile_change(setup):
+    service, sid = setup
+    ready(service, sid)
+    view, advisor, _, _ = send(service, sid, output("ADJUST_BUDGET", budget=budget()), "预算200元")
+    service.optimize(
+        sid,
+        OptimizeRequest(**command_data(service, sid), constraints={"monthly_budget_cents": 5000}),
+    )
+    assert service.get(sid)["advisor_reply"] is None
+    with pytest.raises(ServiceError, match="失效"):
+        advisor.confirm_budget(
+            sid,
+            AdvisorReplyRequest(**command_data(service, sid), reply_id=view["advisor_reply"]["id"]),
+        )
+    assert service.get(sid)["constraints"]["monthly_budget_cents"] == 5000
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        budget(currency="USD"),
+        budget(amount=None),
+        budget(currency="unknown"),
+        budget(period="unknown"),
+    ],
+)
+def test_unsupported_or_ambiguous_budget_is_clarified_without_mutation(setup, value):
+    service, sid = setup
+    initial = ready(service, sid)
+    view, _, _, _ = send(service, sid, output("ADJUST_BUDGET", budget=value), "预算200元")
+    assert view["advisor_reply"]["kind"] == "clarification"
+    assert view["current_run_id"] == initial["id"]
+    assert view["constraints"]["monthly_budget_cents"] is None
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        output("EXPLAIN_PLAN", [fact()]),
+        output("UPDATE_PROFILE", [fact(quote="不在原文里")]),
+        output("ADJUST_BUDGET", budget=budget(amount="-1")),
+        output("ADJUST_BUDGET", budget=budget(amount="1.001")),
+        ProviderResult(
+            payload='{"intent":"UNKNOWN","intent":"EXPLAIN_PLAN","fields":[],"budget":null}'
+        ),
+        ProviderResult(reason_code="PROVIDER_TIMEOUT"),
+        ProviderResult(reason_code="PROVIDER_REFUSAL"),
+    ],
+)
+def test_invalid_or_failed_understanding_never_mutates_profile_and_blocks_generation(setup, result):
+    service, sid = setup
+    ready(service, sid)
+    profile = service.get(sid)["assessment"]["profile"]
+    view, _, _, _ = send(service, sid, result, "每周吃三次鱼，预算200元")
+    assert view["assessment"]["profile"] == profile
+    assert view["pending_proposal"] is None
+    assert view["input_review"]["status"] == "fallback"
+    with pytest.raises(ServiceError):
+        service.generate(sid, Command(**command_data(service, sid)))
+    service.discard_input(
+        sid,
+        DiscardInputRequest(**command_data(service, sid), call_id=view["input_review"]["call_id"]),
+    )
+    assert service.get(sid)["input_review"] is None
+
+
+def test_late_output_cannot_overwrite_newer_profile_and_inflight_retry_does_not_recall(setup):
+    service, sid = setup
+    entered, release = Event(), Event()
+
+    class Blocking(Provider):
+        def extract(self, context):
+            self.calls += 1
+            entered.set()
+            assert release.wait(5)
+            return self.result
+
+    provider = Blocking(output("UPDATE_PROFILE", [fact("age", 26, "我26岁")]))
+    advisor = AdvisorService(service, provider, AdvisorPrompt(service.bundle))
+    command = ExtractProfileRequest(**command_data(service, sid), text="我26岁")
+    with ThreadPoolExecutor() as executor:
+        future = executor.submit(advisor.send, sid, command)
+        try:
+            assert entered.wait(5)
+            with pytest.raises(ServiceError, match="进行"):
+                advisor.send(sid, command)
+            service.patch(sid, ProfilePatch(**command_data(service, sid), updates={"age": 30}))
+        finally:
+            release.set()
+        view = future.result()
+    assert provider.calls == 1
+    assert view["assessment"]["profile"]["fields"]["age"]["value"] == 30
+    assert view["input_review"]["reason_code"] == "STALE_EXTRACTION"
+    assert view["pending_proposal"] is None
+
+
+def test_expired_reservation_retries_without_network_and_preserves_fallback(setup):
+    service, sid = setup
+
+    class Interrupted(Provider):
+        def extract(self, context):
+            raise KeyboardInterrupt()
+
+    advisor = AdvisorService(service, Interrupted(output()), AdvisorPrompt(service.bundle))
+    command = ExtractProfileRequest(**command_data(service, sid), text="你好")
+    with pytest.raises(KeyboardInterrupt):
+        advisor.send(sid, command)
+    with service.repository.transaction() as work:
+        state = work.load(sid)
+        state.input_review = state.input_review.model_copy(
+            update={"expires_at": now() - timedelta(seconds=1)}
+        )
+        work.save(state)
+    provider = Provider(output())
+    recovered = AdvisorService(service, provider, AdvisorPrompt(service.bundle)).send(sid, command)
+    assert recovered["input_review"]["reason_code"] == "PROVIDER_TIMEOUT"
+    assert provider.calls == 0
+
+
+def test_route_and_question_context_and_budget_dismissal(tmp_path, app_factory):
+    provider = Provider(output("ADJUST_BUDGET", budget=budget()))
+    app = app_factory(
+        tmp_path / "routes.sqlite", settings=LanguageSettings(), advisor_provider=provider
+    )
+    with TestClient(app) as client:
+        service = app.state.service
+        sid = service.create()["assessment"]["session_id"]
+        initial = ready(service, sid)
+        response = client.post(
+            f"/api/sessions/{sid}/advisor", json={**command_data(service, sid), "text": "预算200元"}
+        )
+        assert response.status_code == 200
+        reply = response.json()["advisor_reply"]
+        dismissed = client.post(
+            f"/api/sessions/{sid}/advisor/dismiss",
+            json={**command_data(service, sid), "reply_id": reply["id"]},
+        )
+        assert dismissed.status_code == 200
+        assert dismissed.json()["current_run_id"] == initial["id"]
+        assert dismissed.json()["advisor_reply"] is None

@@ -12,6 +12,7 @@ from app import __version__
 from app.contracts import load_bundle
 from app.domain.expressions import Contract
 from app.domain.runtime import (
+    AdvisorReplyRequest,
     AnswerRequest,
     Command,
     ConfirmRequest,
@@ -26,8 +27,9 @@ from app.domain.runtime import (
     RunView,
     SessionView,
 )
+from app.language.advisor import AdvisorPrompt, AdvisorService, MockAdvisorProvider
 from app.language.prompt import ExtractionPrompt
-from app.language.providers import LanguageSettings, build_provider
+from app.language.providers import LanguageSettings, OpenAIProvider, build_provider
 from app.language.service import LanguageService
 from app.plan_export import plan_csv
 from app.repository import ServiceError, SQLiteRepository
@@ -44,7 +46,12 @@ def response_contract(model, payload):
 
 
 def create_app(
-    db_path: Path | None = None, *, database_url: str | None = None, settings=None, provider=None
+    db_path: Path | None = None,
+    *,
+    database_url: str | None = None,
+    settings=None,
+    provider=None,
+    advisor_provider=None,
 ) -> FastAPI:
     """uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000"""
     default_db = Path(__file__).resolve().parents[1] / "artifacts" / "demo.sqlite"
@@ -61,19 +68,27 @@ def create_app(
             repository = PostgreSQLRepository(url)
         else:
             repository = SQLiteRepository(database)
-        adapter = None
+        adapter = advisor_adapter = None
         try:
             application.state.service = AssessmentService(repository, load_bundle())
             service = application.state.service
             prompt = ExtractionPrompt(service.bundle)
-            adapter = provider or build_provider(
-                settings or LanguageSettings.from_env(), service.bundle, prompt
-            )
+            configuration = settings or LanguageSettings.from_env()
+            adapter = provider or build_provider(configuration, service.bundle, prompt)
             application.state.language = LanguageService(service, adapter, prompt)
+            advisor_prompt = AdvisorPrompt(service.bundle)
+            advisor_adapter = advisor_provider or (
+                MockAdvisorProvider(service.bundle)
+                if configuration.provider == "mock"
+                else OpenAIProvider(configuration, advisor_prompt)
+            )
+            application.state.advisor = AdvisorService(service, advisor_adapter, advisor_prompt)
             yield
         finally:
             if adapter is not None:
                 adapter.close()
+            if advisor_adapter is not None:
+                advisor_adapter.close()
             repository.close()
 
     application = FastAPI(
@@ -136,6 +151,22 @@ def create_app(
         return response_contract(
             ExtractionResponse, request.app.state.language.extract(session_id, body)
         )
+
+    @application.post("/api/sessions/{session_id}/advisor", response_model=SessionView)
+    def advisor_message(session_id: str, body: ExtractProfileRequest, request: Request):
+        return response_contract(SessionView, request.app.state.advisor.send(session_id, body))
+
+    @application.post(
+        "/api/sessions/{session_id}/advisor/confirm", response_model=GenerationResponse
+    )
+    def advisor_confirm(session_id: str, body: AdvisorReplyRequest, request: Request):
+        return response_contract(
+            GenerationResponse, request.app.state.advisor.confirm_budget(session_id, body)
+        )
+
+    @application.post("/api/sessions/{session_id}/advisor/dismiss", response_model=SessionView)
+    def advisor_dismiss(session_id: str, body: AdvisorReplyRequest, request: Request):
+        return response_contract(SessionView, request.app.state.advisor.dismiss(session_id, body))
 
     @application.post("/api/sessions/{session_id}/profile/reject", response_model=SessionView)
     def reject_profile(session_id: str, body: RejectProposalRequest, request: Request):

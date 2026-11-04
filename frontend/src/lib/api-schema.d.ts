@@ -118,6 +118,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/advisor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advisor Message */
+        post: operations["advisor_message_api_sessions__session_id__advisor_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/advisor/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advisor Confirm */
+        post: operations["advisor_confirm_api_sessions__session_id__advisor_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/advisor/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advisor Dismiss */
+        post: operations["advisor_dismiss_api_sessions__session_id__advisor_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/profile/reject": {
         parameters: {
             query?: never;
@@ -331,6 +382,32 @@ export interface components {
             help_text: string;
             /** Clarification Number */
             clarification_number: number;
+        };
+        /** AdvisorReply */
+        AdvisorReply: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "explanation" | "budget" | "clarification" | "profile";
+            /** Message */
+            message: string;
+            /** Context Fingerprint */
+            context_fingerprint: string;
+            /** Run Id */
+            run_id?: string | null;
+            proposed_constraints?: components["schemas"]["PackConstraints"] | null;
+        };
+        /** AdvisorReplyRequest */
+        AdvisorReplyRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Reply Id */
+            reply_id: string;
         };
         /** AnswerRequest */
         AnswerRequest: {
@@ -588,7 +665,7 @@ export interface components {
              * Outcome
              * @enum {string}
              */
-            outcome: "in_progress" | "proposed" | "invalid_output" | "timeout" | "stale" | "mock_unmatched" | "provider_error" | "refused" | "incomplete" | "not_configured" | "empty" | "cancelled";
+            outcome: "in_progress" | "completed" | "proposed" | "invalid_output" | "timeout" | "stale" | "mock_unmatched" | "provider_error" | "refused" | "incomplete" | "not_configured" | "empty" | "cancelled";
             /** Requested Model */
             requested_model?: string | null;
             /** Prompt Sha256 */
@@ -924,6 +1001,7 @@ export interface components {
              */
             configuration_changed: boolean;
             input_review?: components["schemas"]["InputReview"] | null;
+            advisor_reply?: components["schemas"]["AdvisorReply"] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1377,6 +1455,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtractionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advisor_message_api_sessions__session_id__advisor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtractProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advisor_confirm_api_sessions__session_id__advisor_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advisor_dismiss_api_sessions__session_id__advisor_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
                 };
             };
             /** @description Validation Error */

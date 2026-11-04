@@ -1,4 +1,4 @@
-/* Stage A: presentation only; all decision states come from SessionView. */
+/* Advisor presentation; all decision states come from SessionView. */
 .app-shell:has(.advisor-workspace) { max-width: 1800px; padding: 0 32px; }
 .app-shell:has(.advisor-workspace) .site-header { height: 76px; }
 .advisor-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 2px; color: var(--muted); font-size: 12px; }
@@ -71,6 +71,9 @@
 .advisor-result .lifestyle { border: 0; background: #f3f6ec; border-radius: 12px; padding: 20px; margin-top: 24px; }
 .advisor-result .lifestyle .section-heading { flex-wrap: wrap; gap: 8px; }
 .advisor-result .lifestyle h2 { font-size: 16px; }
+.lifestyle-details { margin: 12px 0 24px; font-size: 13px; }
+.advisor-result .result-message { padding-bottom: 0; }
+.advisor-result .result-message .lead { margin-bottom: 4px; }
 .advisor-actions { margin: 6px 0 22px; }
 .advisor-actions > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .advisor-actions button { padding: 10px 15px; border: 1px solid #b8c8ac; border-radius: 30px; font-size: 12px; }
@@ -79,6 +82,36 @@
 .explanation-panel h2 { font-size: 18px; }
 .explanation-panel p { margin-top: 14px; font-size: 13px; line-height: 1.9; }
 .mobile-plan-link { display: none; }
+.advisor-layout.assessment-only { display: block; max-width: 920px; margin: 0 auto 32px; height: auto; min-height: 0; }
+.assessment-only .conversation-scroll { overflow: visible; }
+.toolbar-profile { position: relative; margin-left: auto; }
+.toolbar-profile > summary { cursor: pointer; color: var(--green); }
+.toolbar-profile > div { position: absolute; right: 0; top: 32px; z-index: 20; width: min(440px, 86vw); max-height: 70dvh; overflow: auto; padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: 0 14px 40px #193d341c; }
+.toolbar-profile .text-button { margin-top: 18px; }
+.compact-history { margin: 18px 0; color: var(--muted); font-size: 12px; }
+.compact-turn { padding: 12px 0; border-bottom: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.compact-turn > p:last-child { color: var(--ink); margin-top: 4px; }
+.advisor-composer { padding: 22px 0; }
+.advisor-composer h1 { font-size: 26px; line-height: 1.5; font-weight: 500; }
+.advisor-composer h2 { font-size: 19px; font-weight: 500; margin-bottom: 8px; }
+.advisor-composer label { display: block; margin: 22px 0 10px; font-size: 12px; }
+.advisor-composer textarea { width: 100%; resize: vertical; min-height: 100px; padding: 16px; border: 1px solid #b8c6ad; border-radius: 12px; background: #fbfcf7; font-size: 14px; line-height: 1.9; }
+.composer-submit { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.composer-submit > span { font-size: 11px; color: var(--muted); }
+.structured-alternative { padding: 18px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.structured-alternative .surface { border: none; padding: 20px 0; }
+.structured-alternative .surface h1 { font-size: 18px; }
+.advisor-response { border-left: 3px solid #849d68; padding: 14px 18px; margin: 24px 0; background: #f0f4e8; border-radius: 0 10px 10px 0; }
+.reply-text { white-space: pre-wrap; font-size: 14px; line-height: 1.9; }
+.budget-proposal { display: flex; flex-wrap: wrap; gap: 20px; margin: 20px 0; }
+.budget-proposal dt { font-size: 12px; color: var(--muted); }
+.budget-proposal dd { margin: 6px 0 0; font-size: 20px; }
+.confirmation .understanding-list { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.confirmation .understanding-row { padding: 15px 0; }
+.confirmation .understanding-row.has-conflict { grid-column: 1 / -1; padding: 20px; }
+.confirmation .understood-value { font-size: 16px; }
+.confirmation .quote-source { font-size: 11px; color: var(--muted); margin-top: 7px; }
+.confirmation .understanding-row > .text-button { font-size: 11px; margin-top: 6px; }
 @media (max-width: 999px) {
   .app-shell:has(.advisor-workspace) { padding: 0 20px; }
   .advisor-layout { grid-template-columns: 1fr; height: auto; min-height: 0; }
@@ -107,4 +140,6 @@
   .active-advisor-card .resolution-options { flex-direction: column; gap: 14px; }
   .advisor-result .budget-card, .advisor-result .explanation-panel { padding: 18px; }
   .advisor-sidebar .pack-section { padding: 18px; }
+  .confirmation .understanding-list { grid-template-columns: 1fr; }
+  .advisor-composer h1 { font-size: 23px; }
 }

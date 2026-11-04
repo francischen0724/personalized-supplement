@@ -115,6 +115,25 @@ class AssessmentService:
             current_run_id=state.current_run_id,
             configuration_changed=state.config_fingerprint != self.fingerprint,
             input_review=state.input_review,
+            advisor_reply=state.advisor_reply
+            if state.advisor_reply
+            and state.advisor_reply.context_fingerprint == self.advisor_binding(state)
+            else None,
+        )
+
+    @staticmethod
+    def advisor_binding(state: SessionRecord) -> str:
+        # A reply/proposal cannot outlive the facts, constraints or run it referred to.
+        return digest(
+            {
+                "profile_version": state.profile.version,
+                "constraints": state.constraints.model_dump(mode="json"),
+                "run_id": state.current_run_id,
+                "pending": state.pending.id if state.pending else None,
+                "input": state.input_review.call_id if state.input_review else None,
+                "stopped": state.stopped,
+                "config": state.config_fingerprint,
+            }
         )
 
     def refresh(self, work: Work, state: SessionRecord):

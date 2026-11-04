@@ -47,6 +47,15 @@ class InputReview(Contract):
     previous_question: ActiveQuestion | None = None
 
 
+class AdvisorReply(Contract):
+    id: str
+    kind: Literal["explanation", "budget", "clarification", "profile"]
+    message: str
+    context_fingerprint: str
+    run_id: str | None = None
+    proposed_constraints: PackConstraints | None = None
+
+
 class SessionRecord(BaseModel):
     """Mutable transaction-local aggregate. Client requests never deserialize into this model."""
 
@@ -64,6 +73,7 @@ class SessionRecord(BaseModel):
     current_run_id: str | None = None
     config_fingerprint: str
     llm_calls: list[LLMCallRef] = Field(default_factory=list)
+    advisor_reply: AdvisorReply | None = None
 
 
 class Command(Contract):
@@ -109,6 +119,10 @@ class DiscardInputRequest(Command):
     call_id: str
 
 
+class AdvisorReplyRequest(Command):
+    reply_id: str
+
+
 class ExtractProfileRequest(Command):
     text: str = Field(min_length=1, max_length=20000)
     question_instance_id: str | None = None
@@ -140,6 +154,7 @@ class SessionView(Contract):
     current_run_id: str | None
     configuration_changed: bool = False
     input_review: InputReview | None = None
+    advisor_reply: AdvisorReply | None = None
 
 
 class ExtractionResponse(Contract):

@@ -30,7 +30,7 @@ export function ConfirmationCard({ proposal, config, disabled, onConfirm, onReje
       return <article className={`understanding-row ${conflict ? "has-conflict" : ""}`} key={field.id}>
         <div className="understanding-top"><span className="field-label">{field.label}</span><span className={`pill ${value.status !== "known" ? "amber" : ""}`}>{value.status === "known" ? "待你确认" : "仍需了解"}</span></div>
         <strong className="understood-value">{observation(field, value)}</strong>
-        {proposal.quotes?.[field.id] && <blockquote>依据：“{proposal.quotes[field.id]}”</blockquote>}
+        {proposal.quotes?.[field.id] && <details className="quote-source"><summary>查看原文依据</summary><blockquote>“{proposal.quotes[field.id]}”</blockquote></details>}
         {conflict && <><div className="previous-value">之前的信息：{observation(field, conflict.previous)}</div><div className="resolution-options" role="radiogroup" aria-label={`${field.label}的信息处理`}>
           {([["use_proposed", "更新为新的情况"], ["keep_existing", "保留之前的信息"], ["edit", "我自己修改"]] as const).map(([key, label]) => <label key={key}><input type="radio" name={`resolve-${field.id}`} disabled={disabled} checked={choices[field.id] === key} onChange={() => { setChoices(s => ({ ...s, [field.id]: key })); if (key === "edit") setEdits(s => ({ ...s, [field.id]: value.status === "known" ? value.value as FormValue : undefined })); }} />{label}</label>)}
         </div></>}
@@ -39,7 +39,7 @@ export function ConfirmationCard({ proposal, config, disabled, onConfirm, onReje
       </article>;
     })}</div>
     {conflicts.length > 0 && <label className="select-label">这次修改属于<select value={kind} disabled={disabled} onChange={e => setKind(e.target.value as typeof kind)}><option value="correction">更正之前的描述</option><option value="life_change">最近生活发生了变化</option></select></label>}
-    <div className="notice subtle"><CheckCheck size={18}/><p>只有确认后的明确事实才会进入画像；模糊信息会保留为待确认。</p></div>
+    <div className="notice subtle"><CheckCheck size={18}/><p>确认后的明确事实才会用于评估；信息齐全时生成方案，模糊信息继续追问。</p></div>
     <div className="actions"><button className="button primary" disabled={disabled || !valid} onClick={submit}>确认并继续<Arrow /></button><button className="button ghost" disabled={disabled} onClick={onReject}>放弃这次整理</button></div>
     {!valid && conflicts.length > 0 && <p className="helper">请处理全部信息差异，并填写有效的修改值。</p>}
   </section>;

@@ -3,11 +3,12 @@
 ## Persona 参考 Demo 改造（2026-11-03）
 
 - [x] 实际走通 Persona 标准测评与 AI 评估到结果，验证 AI 结果后解释、组删除、数量调整和结账表单；保存公开前端参考，形成 [Demo 改造设计](PERSONA_DEMO_DESIGN.md)。
-- [x] 阶段 A 技术实现与检查：连续 Advisor、题目 / 确认卡、状态 / 方案侧栏、真实进度恢复；33 项前端、181 项后端回归及桌面 / 手机浏览器通过。见 [Stage A 验收](ADVISOR_STAGE_A.md)，待用户体验验收。
-- [ ] 完成结果后解释、预算调整及画像更新；受限意图解析按设计增加。
+- [x] 阶段 A 技术实现与检查；用户反馈为重复展示、仍像逐题问卷，未作为产品验收通过。历史证据见 [Stage A 验收](ADVISOR_STAGE_A.md)。
+- [x] 按用户授权精简展示，接入受限真实语言入口；多事实描述 → 必要确认与追问 → 自动方案 → 一句话修改 → 确认更新，6 次真实模型浏览器调用通过。见 [自由描述闭环](ADVISOR_CONVERSATION.md)。
+- [ ] 用户重新体验，验证是否比问卷更方便；工程通过不替代产品验证。
 - [ ] 单品数量偏好与英文/USD 如纳入演示，分别扩展契约并验收。
 
-用户本轮确定优先完成消费者 Demo；Scientific Evidence Extraction、Wearable Data Analysis 暂缓。当前 M3 后端仍为 0.6.0，阶段 A 已在 `codex/advisor-ui` 实现；此前调研设计保存在 `codex/persona-demo-design`。原有解释 / 预算 / 画像控件迁入对话，不代表阶段 B Intent Router 已完成。阶段 A 用户验收通过后再推进 B、C；不改后端契约。
+当前分支 `codex/advisor-conversation`。M3 推荐内核与 0.6.0 版本保留，小范围新增 Advisor API 和回复契约；商品、规则、Controller、优化器不变。用户授权将 A 体验整改与 B 最小语言入口一起实施。单品调整、英文/USD、完整聊天持久化暂缓；Scientific Evidence Extraction、RAG、Wearables 继续后置。
 
 ## V1 Foundation（2026-10-30 开始）
 

@@ -2,13 +2,13 @@
 
 基于已确认用户信息、显式规则和可追溯决策的个性化营养配置 Demo。
 
-**2026-11-03：Advisor Stage A 已实现，待用户体验验收。** ABL 连续对话与个人方案侧栏、对话内资料确认 / 冲突处理、刷新恢复真实进度。M3 后端契约未变；33 项前端、181 项后端回归与真实浏览器检查通过。见 [阶段 A 说明与验收](docs/ADVISOR_STAGE_A.md)。Intent Router、单品调整和英文 / USD 留到后续阶段。
+**2026-11-03：自由描述闭环已实现，待用户重新体验。** 按 Stage A 反馈去掉双栏重复资料与展开的逐题气泡，增加真实语言入口：一次描述多项信息 → 必要确认与追问 → 自动方案 → 一句话修改 → 确认更新。6 次真实 OpenAI 浏览器调用通过；推荐规则和优化器保留，新增受限 Advisor API。见 [本轮改造与验收](docs/ADVISOR_CONVERSATION.md)。单品调整、英文 / USD、RAG 和 Wearables 继续后置。
 
 **当前交付：M3 / 0.6.0，固定 SKU → 可追溯每日模拟方案。** 支持成分/标签口径、有限允许数量、30 天组合、快照、JSON/CSV 导出及独立重放；仍使用六件模拟商品。MVP 仅包含用户评估到个人方案，不含下单、工厂或履约。见 [M3 验收](docs/M3_VALIDATION.md)、[实施范围](docs/M3_PLAN.md) 和 [公司资料接入清单](docs/M3_DATA_HANDOFF.md)。
 
 **2026-10-30：V1 Foundation M1/M2 本地与远程 Linux 验收通过。** 已完成 A+ 设计包、PostgreSQL 适配、迁移/回退工具、本地数据库容器及自动检查；业务规则、问答和前端保持 V0 0.5.1。查看 [设计入口](docs/V1_FOUNDATION.md)、[本轮验收](docs/M2_VALIDATION.md) 和 [PostgreSQL 启动说明](docs/POSTGRES_GUIDE.md)。
 
-启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；完整复验继续使用 `.\scripts\validate-m2.ps1`（已包含 M3 检查）。原 SQLite 默认方式继续可用，原数据不自动搬迁。当前界面分支为 `codex/advisor-ui`；M3、M2 与 `v0.5.1` 基线保留。
+启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；真实语言模式在已有密钥时加 `-Provider openai`。完整复验继续使用 `.\scripts\validate-m2.ps1`。SQLite 方式继续可用，不自动搬迁数据。当前分支为 `codex/advisor-conversation`，Stage A、M3、M2 与 `v0.5.1` 基线保留。
 
 Stage 6 测试前修正版 **0.5.1** 已准备：修正蛋奶素分支和未选原因、补充安全分支测试，原业务规则数量与提问优先级不变。当前等待用户体验反馈，见 [修正说明](docs/STAGE6_PRECHECK.md) 和 [逐项测试](docs/STAGE6_USER_TEST.md)。
 “知养”已完成真实 Provider 浏览器闭环、主动故障恢复、案例回放和纯源码安装验证。默认 Mock 无需密钥；所有领域判断仍由后端负责。真实提取复测严格匹配 10/12，两个已知语义差异保留，不宣称语言质量全绿。
@@ -53,7 +53,7 @@ $env:LLM_MODEL = 'gpt-4.1-mini-2025-04-14'
 .\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-真实模式只调用 OpenAI Responses API 做结构化提取。密钥不写入数据库或报告。超时、拒答、非法输出或缺少密钥时返回结构化输入入口，不自动切换到 Mock。
+真实模式调用 OpenAI Responses API 做结构化意图识别及资料提取，推荐仍由确定性后端决定。密钥不写入数据库或报告。超时、拒答、非法输出或缺少密钥时返回结构化输入入口，不自动切换到 Mock。
 
 ## 一条命令验证完整 HTTP 流程
 

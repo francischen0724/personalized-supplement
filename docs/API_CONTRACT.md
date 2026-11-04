@@ -158,7 +158,7 @@
 
 ## 前端可依赖的返回内容
 
-会话接口返回 `SessionView`：`assessment`、`constraints`、`active_question`、`pending_proposal`、`input_review`、`current_run_id` 和 `configuration_changed`。`AssessmentSnapshot` 位于 `assessment`，包含 session_id、profile/version、status、next_action、未解决安全字段和范围外原因。问题实例带标准文本、字段选项和澄清次数；前端不重算选题或 READY。
+会话接口返回 `SessionView`：`assessment`、`constraints`、`active_question`、`pending_proposal`、`input_review`、`current_run_id`、`configuration_changed` 及可选 `advisor_reply`。`AssessmentSnapshot` 位于 `assessment`，包含 session_id、profile/version、status、next_action、未解决安全字段和范围外原因。问题实例带标准文本、字段选项和澄清次数；前端不重算选题或 READY。
 
 CONFIRM 对应候选确认、语言处理中或失败回退三种情况，由 next_action.reason_code 和 pending_proposal/input_review 区分。处理中的状态为 `LANGUAGE_INPUT_PROCESSING`；失败待处理为 `STRUCTURED_INPUT_REQUIRED`。界面应展示对应操作，不能把所有 CONFIRM 都呈现为接受候选按钮。
 
@@ -168,6 +168,8 @@ CONFIRM 对应候选确认、语言处理中或失败回退三种情况，由 ne
 
 ## M3 每日方案与演示导出
 
+另见文末 Advisor 增量；M3 生成、数量与导出语义不变。
+
 新 RecommendationRun 增加 daily_plan，包含 30 天固定每日组合、每行 SKU/价格/数量策略快照、每单位成分、明确覆盖的候选及规则/证据引用、每行周期成本和每日成分合计。合计只覆盖新增方案，不包含饮食或已有补剂。旧运行 daily_plan=null，保持可读，不回填数量。
 
 `GET /api/sessions/{session_id}/runs/{run_id}/plan?format=json|csv` 为只读下载。JSON 返回 PlanExport（purpose + run_view），包含本次历史状态与完整冻结运行；CSV 每行包含演示用途、run/profile/配置版本、是否当前、失效原因及 SKU 数量/成分/依据引用。空方案仍输出元数据。不是生产或下单接口。完整 JSON 含已确认画像，下载提示需可见。
@@ -175,3 +177,19 @@ CONFIRM 对应候选确认、语言处理中或失败回退三种情况，由 ne
 历史方案允许导出，但必须携带失效状态；状态是导出时的快照，不保证文件在今后仍然有效。旧版无每日明细返回 409 LEGACY_PLAN_UNAVAILABLE，其他会话/不存在的 run 返回 404 RUN_NOT_FOUND。下载不改变状态、事件或问答计数。前端名称与明细取自运行快照，不使用最新目录改写历史。
 
 配置接口中的 products 为 v2 SKU 契约：sku_version、ingredients、label_serving_units、source、quantity_policy、price 等。旧 monthly_cost_cents / daily_demo_units / candidate_id / ingredient_tags 不再是目录输入，服务内部的同名只读兼容属性由新模型计算；运行上的总费用和总单位数字段保持兼容。
+
+## Advisor 增量（2026-11-03）
+
+| 路径（均为 POST /api/sessions/{id} 下） | 请求 | 返回 |
+| --- | --- | --- |
+| /advisor | request_id、base_profile_version、text、可选 question_instance_id | SessionView；候选、解释、预算确认、澄清或原 input_review 回退 |
+| /advisor/confirm | request_id、base_profile_version、reply_id | GenerationResponse；确认预算并执行原生成服务 |
+| /advisor/dismiss | request_id、base_profile_version、reply_id | SessionView；清除回复，保留预算 |
+
+`advisor_reply` 包含 id、kind（profile / explanation / budget / clarification）、message、context_fingerprint、run_id 和 proposed_constraints。预算提案保存完整限制，只有 monthly_budget_cents 来自当前语言输入，其余继承现有限制。只支持 CNY / 30 天，月预算会在确认卡明确换成 30 天演示周期。USD 或币种 / 金额 / 周期不明时澄清，不变更约束。
+
+画像候选使用原 `/profile/confirm`、冲突选择及拒绝接口，不能用预算确认路由代替。解析失败沿用 `/extract-profile/discard` 或明确 resolve_input_id 的手动更新；重试该输入时调用 `/advisor`。
+
+回复绑定画像版本、约束、运行、候选和输入；绑定不匹配的旧回复不出现在 SessionView，不能继续确认。预算确认过期返回 409 `ADVISOR_PROPOSAL_STALE`。重复 request_id 取已缓存响应，进行中返回 `EXTRACTION_IN_PROGRESS`；前端随后 GET 最新状态。每次调用及确认进入原审计记录，不由客户端传入 intent 或模型结果执行写操作。
+
+解释读取当前有效运行中的冻结文本，不新增画像事实或运行。处理期间暂时关闭生成入口，失败输入仍需明确处理。GET 不推进状态或重放模型调用。新的可选 Session 字段不需要 SQL 迁移；旧代码严格模型的回退限制见 [交付说明](ADVISOR_CONVERSATION.md)。

@@ -38,6 +38,7 @@ class ExtractionContext:
     text: str
     profile: ProfileState
     question: ActiveQuestion | None
+    advisor_context: str | None = None
 
 
 @dataclass(frozen=True)
