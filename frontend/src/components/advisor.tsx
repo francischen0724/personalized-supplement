@@ -14,18 +14,22 @@ import { DataNotice, Eyebrow } from "./shared";
 import type { Conversation } from "@/lib/conversation";
 export type { Conversation } from "@/lib/conversation";
 
-export function AdvisorHistory({ conversation, sessionId, animatedReplyId }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string }) {
+export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string; live?: { replyId: string; text: string } }) {
   const active = conversation?.sessionId === sessionId ? conversation : undefined;
   return <div className="advisor-history" aria-label="聊天记录">
     <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>你好，我是 ABL Advisor。先聊聊你的日常，再一起看看你的模拟营养方案。</p></div>
-    {!active || active.origin === "restored" ? <div className="recovery-note"><RefreshCw size={16}/><div><strong>已恢复上次评估进度</strong><p>此标签页没有此前的聊天记录，从当前问题继续。</p></div></div>
+    {!active || active.origin === "restored" ? <div className="recovery-note"><RefreshCw size={16}/><div><strong>已恢复上次评估进度</strong><p>{active?.turns.length ? "已恢复保存的近期问答；更早的页面聊天可能未保留。" : "此标签页没有此前的聊天记录，从当前问题继续。"}</p></div></div>
       : active.origin === "cached" ? <p className="conversation-note">已恢复上次评估进度</p>
       : active.origin === "preset" ? <p className="recovery-note">已载入虚构演示资料，下面从当前进度继续。</p>
       : null}
     {active?.turns.map(turn => <article className="chat-turn" key={turn.id}>
       {turn.prompt && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><p>{turn.prompt}</p></div>}
       {turn.kind === "action" ? <p className="chat-action-record">{turn.text}</p> : <div className="chat-user-message">{turn.text}</div>}
-      {turn.reply && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><ProgressiveText text={turn.reply.text} animate={turn.reply.id === animatedReplyId}/></div>}
+      {(turn.reply || (live && live.replyId === turn.sourceReplyId)) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div>
+        {live && live.replyId === turn.sourceReplyId ? <p data-streaming="true">{live.text || "正在组织回答…"}<span className="typing-cursor"/></p>
+          : turn.reply?.status ? <><p>{turn.reply.text}</p>{turn.reply.status !== "completed" && <p className="helper">{turn.reply.status === "streaming" ? "回答尚未完成，正在同步状态…" : "此回答未完成，仅保留已收到的内容。"}</p>}</>
+          : turn.reply && <ProgressiveText text={turn.reply.text} animate={turn.reply.id === animatedReplyId}/>}
+      </div></div>}
     </article>)}
 
   </div>;
@@ -99,7 +103,7 @@ export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, bl
       <button className="composer-send" aria-label="发送" title="发送" disabled={disabled || Boolean(blockedReason) || !text.trim()} onClick={onSubmit}><Send size={21}/></button>
     </div>
     {error && <p className="composer-error" role="alert">{error}</p>}
-    {blockedReason ? <p className="composer-data-note">{blockedReason}</p> : health.language_provider === "openai" && <p className="composer-data-note">简单答案直接记录；其他描述会交给 AI 理解并请你确认。请勿输入不必要的敏感信息。</p>}
+    {blockedReason ? <p className="composer-data-note">{blockedReason}</p> : health.language_provider === "openai" && <p className="composer-data-note">消息、必要资料、当前方案与近期对话会交给 AI 理解；资料和预算修改需确认。请勿输入不必要的敏感信息。</p>}
     {health.language_provider === "mock" && <details className="mock-examples"><summary>Mock 仅支持预设描述，查看示例</summary><div>{demos.mockExamples.map(example => <button key={example.id} disabled={disabled} onClick={() => onChange(example.text)}>{example.text}</button>)}</div></details>}
   </div></section>;
 }

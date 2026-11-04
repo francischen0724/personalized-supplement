@@ -169,6 +169,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/advisor/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advisor Stream */
+        post: operations["advisor_stream_api_sessions__session_id__advisor_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/advisor/stream/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Answer */
+        post: operations["cancel_answer_api_sessions__session_id__advisor_stream_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/profile/reject": {
         parameters: {
             query?: never;
@@ -399,6 +433,11 @@ export interface components {
             /** Run Id */
             run_id?: string | null;
             proposed_constraints?: components["schemas"]["PackConstraints"] | null;
+            /**
+             * Can Stream
+             * @default false
+             */
+            can_stream: boolean;
         };
         /** AdvisorReplyRequest */
         AdvisorReplyRequest: {
@@ -408,6 +447,46 @@ export interface components {
             base_profile_version: number;
             /** Reply Id */
             reply_id: string;
+        };
+        /** AdvisorTurn */
+        AdvisorTurn: {
+            /** Id */
+            id: string;
+            /** Reply Id */
+            reply_id: string;
+            /** Request Id */
+            request_id: string;
+            /** User Text */
+            user_text: string;
+            /**
+             * Assistant Text
+             * @default
+             */
+            assistant_text: string;
+            /**
+             * Status
+             * @default streaming
+             * @enum {string}
+             */
+            status: "streaming" | "completed" | "interrupted";
+            /** Profile Version */
+            profile_version: number;
+            /** Run Id */
+            run_id: string | null;
+            /** Context Fingerprint */
+            context_fingerprint: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Reason Code */
+            reason_code?: string | null;
         };
         /** AnswerRequest */
         AnswerRequest: {
@@ -1002,6 +1081,8 @@ export interface components {
             configuration_changed: boolean;
             input_review?: components["schemas"]["InputReview"] | null;
             advisor_reply?: components["schemas"]["AdvisorReply"] | null;
+            /** Advisor Turns */
+            advisor_turns?: components["schemas"]["AdvisorTurn"][];
         };
         /** ValidationError */
         ValidationError: {
@@ -1539,6 +1620,76 @@ export interface operations {
         };
     };
     advisor_dismiss_api_sessions__session_id__advisor_dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advisor_stream_api_sessions__session_id__advisor_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_answer_api_sessions__session_id__advisor_stream_cancel_post: {
         parameters: {
             query?: never;
             header?: never;

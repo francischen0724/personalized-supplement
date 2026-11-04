@@ -39,6 +39,7 @@ class ExtractionContext:
     profile: ProfileState
     question: ActiveQuestion | None
     advisor_context: str | None = None
+    recent_dialogue: list[dict] | None = None
 
 
 @dataclass(frozen=True)

@@ -185,6 +185,8 @@ CONFIRM 对应候选确认、语言处理中或失败回退三种情况，由 ne
 | /advisor | request_id、base_profile_version、text、可选 question_instance_id | SessionView；候选、解释、预算确认、澄清或原 input_review 回退 |
 | /advisor/confirm | request_id、base_profile_version、reply_id | GenerationResponse；确认预算并执行原生成服务 |
 | /advisor/dismiss | request_id、base_profile_version、reply_id | SessionView；清除回复，保留预算 |
+| /advisor/stream | request_id、base_profile_version、reply_id | text/event-stream；只读自然回答的 start / delta / done 事件 |
+| /advisor/stream/cancel | request_id、base_profile_version、reply_id | SessionView；停止当前回答，不修改画像或方案 |
 
 `advisor_reply` 包含 id、kind（profile / explanation / budget / clarification）、message、context_fingerprint、run_id 和 proposed_constraints。预算提案保存完整限制，只有 monthly_budget_cents 来自当前语言输入，其余继承现有限制。只支持 CNY / 30 天，月预算会在确认卡明确换成 30 天演示周期。USD 或币种 / 金额 / 周期不明时澄清，不变更约束。
 
@@ -193,3 +195,13 @@ CONFIRM 对应候选确认、语言处理中或失败回退三种情况，由 ne
 回复绑定画像版本、约束、运行、候选和输入；绑定不匹配的旧回复不出现在 SessionView，不能继续确认。预算确认过期返回 409 `ADVISOR_PROPOSAL_STALE`。重复 request_id 取已缓存响应，进行中返回 `EXTRACTION_IN_PROGRESS`；前端随后 GET 最新状态。每次调用及确认进入原审计记录，不由客户端传入 intent 或模型结果执行写操作。
 
 解释读取当前有效运行中的冻结文本，不新增画像事实或运行。处理期间暂时关闭生成入口，失败输入仍需明确处理。GET 不推进状态或重放模型调用。新的可选 Session 字段不需要 SQL 迁移；旧代码严格模型的回退限制见 [交付说明](ADVISOR_CONVERSATION.md)。
+
+### 只读自然回答与流式恢复
+
+`advisor_reply.can_stream` 缺省为 false。只有解释和一般问答的回复可进入 `/advisor/stream`；预算、画像提案不能进入。服务端按 reply_id 查找真实用户输入，客户端不能传入自造的历史或方案上下文。网络调用在事务外执行，回答绑定配置、画像、约束和 Run；发生变化即中断，不能覆盖新的回复。
+
+SSE 每个事件是一条 `data: {JSON}\n\n`：`start` 包含 AdvisorTurn，`delta` 包含 text，`done` 包含最终 AdvisorTurn（重放另有 replay=true）。客户端必须收到 done 并检查 turn.status，不能把 HTTP 200 或连接结束当成回答完成。错误发生在流开始前时沿用普通 JSON 错误；开始后返回 interrupted 记录，不透出 Provider 错误正文。
+
+SessionView 新增缺省空数组 `advisor_turns`，最多保留6条近期问答；每条包含真实 user_text / assistant_text、request/reply ID、profile_version、run_id、context_fingerprint、created_at、expires_at、status（streaming / completed / interrupted）及 reason_code。完整开始/结束事件与模型使用量追加在审计记录。停止时已显示的部分文字不保证全部留存；中断记录不参与后续模型上下文。
+
+同一 request_id 只预留一次：处理中返回409 ANSWER_IN_PROGRESS，已结束则只重放 done，不再次调用模型；过期的进行中请求转为中断。主动重新生成必须使用新 request_id。取消接口同样校验版本和幂等键。刷新后的进行中记录可轮询读取或显式停止，GET 本身不修改状态。自然语言问答的最多4轮历史和长度边界见 [交互说明](GUIDED_ONBOARDING.md)。

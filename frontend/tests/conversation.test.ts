@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { readConversation, saveConversation, type Conversation } from "@/lib/conversation";
+import { mergeAnswers, readConversation, saveConversation, type Conversation } from "@/lib/conversation";
+import type { AnswerTurn } from "@/lib/answer-stream";
 
 const conversation: Conversation = { sessionId: "one", origin: "new", turns: [{ id: "t", prompt: "你的年龄？", text: "26 岁", profileVersion: 1, kind: "message", reply: { id: "r", text: "实际返回的回复" } }] };
 beforeEach(() => { vi.restoreAllMocks(); sessionStorage.clear(); });
@@ -24,4 +25,14 @@ it("does not block assessment when storage is unavailable", () => {
   expect(() => saveConversation(conversation)).not.toThrow();
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("unavailable"); });
   expect(readConversation("one")).toBeUndefined();
+});
+
+it("merges durable replies without duplicating the question or keeping an interrupted retry", () => {
+  const answer: AnswerTurn = { id: "a", request_id: "req", reply_id: "r", user_text: "26 岁", assistant_text: "部分", status: "interrupted", profile_version: 1, run_id: null, context_fingerprint: "f", created_at: "2026-11-04T00:00:00Z", expires_at: "2026-11-04T00:01:00Z" };
+  const merged = mergeAnswers(conversation, [answer, { ...answer, id: "b", status: "completed", assistant_text: "完整真实回答" }]);
+  expect(merged.turns).toHaveLength(1);
+  expect(merged.turns[0].reply).toEqual({ id: "r", status: "completed", text: "完整真实回答" });
+  const restored = mergeAnswers({ sessionId: "one", origin: "restored", turns: [] }, [answer]);
+  expect(restored.turns[0].reply?.status).toBe("interrupted");
+  expect(restored.turns[0].text).toBe(answer.user_text);
 });

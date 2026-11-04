@@ -1,12 +1,13 @@
 import json
 import os
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import Field
+from starlette.concurrency import run_in_threadpool
 
 from app import __version__
 from app.contracts import load_bundle
@@ -28,6 +29,7 @@ from app.domain.runtime import (
     SessionView,
 )
 from app.language.advisor import AdvisorPrompt, AdvisorService, MockAdvisorProvider
+from app.language.answers import AnswerProvider, AnswerService
 from app.language.prompt import ExtractionPrompt
 from app.language.providers import LanguageSettings, OpenAIProvider, build_provider
 from app.language.service import LanguageService
@@ -52,6 +54,7 @@ def create_app(
     settings=None,
     provider=None,
     advisor_provider=None,
+    answer_provider=None,
 ) -> FastAPI:
     """uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000"""
     default_db = Path(__file__).resolve().parents[1] / "artifacts" / "demo.sqlite"
@@ -68,7 +71,7 @@ def create_app(
             repository = PostgreSQLRepository(url)
         else:
             repository = SQLiteRepository(database)
-        adapter = advisor_adapter = None
+        adapter = advisor_adapter = answer_adapter = None
         try:
             application.state.service = AssessmentService(repository, load_bundle())
             service = application.state.service
@@ -83,12 +86,16 @@ def create_app(
                 else OpenAIProvider(configuration, advisor_prompt)
             )
             application.state.advisor = AdvisorService(service, advisor_adapter, advisor_prompt)
+            answer_adapter = answer_provider or AnswerProvider(configuration)
+            application.state.answers = AnswerService(service, answer_adapter)
             yield
         finally:
             if adapter is not None:
                 adapter.close()
             if advisor_adapter is not None:
                 advisor_adapter.close()
+            if answer_adapter is not None:
+                await answer_adapter.close()
             repository.close()
 
     application = FastAPI(
@@ -167,6 +174,28 @@ def create_app(
     @application.post("/api/sessions/{session_id}/advisor/dismiss", response_model=SessionView)
     def advisor_dismiss(session_id: str, body: AdvisorReplyRequest, request: Request):
         return response_contract(SessionView, request.app.state.advisor.dismiss(session_id, body))
+
+    @application.post("/api/sessions/{session_id}/advisor/stream")
+    async def advisor_stream(session_id: str, body: AdvisorReplyRequest, request: Request):
+        answers = request.app.state.answers
+        prepared = await run_in_threadpool(answers.prepare, session_id, body)
+
+        async def events():
+            async with aclosing(answers.events(session_id, prepared)) as stream:
+                async for event in stream:
+                    yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+        )
+
+    @application.post(
+        "/api/sessions/{session_id}/advisor/stream/cancel", response_model=SessionView
+    )
+    def cancel_answer(session_id: str, body: AdvisorReplyRequest, request: Request):
+        return response_contract(SessionView, request.app.state.answers.cancel(session_id, body))
 
     @application.post("/api/sessions/{session_id}/profile/reject", response_model=SessionView)
     def reject_profile(session_id: str, body: RejectProposalRequest, request: Request):

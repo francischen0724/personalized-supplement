@@ -54,6 +54,22 @@ class AdvisorReply(Contract):
     context_fingerprint: str
     run_id: str | None = None
     proposed_constraints: PackConstraints | None = None
+    can_stream: bool = False
+
+
+class AdvisorTurn(Contract):
+    id: str
+    reply_id: str
+    request_id: str
+    user_text: str
+    assistant_text: str = ""
+    status: Literal["streaming", "completed", "interrupted"] = "streaming"
+    profile_version: int
+    run_id: str | None
+    context_fingerprint: str
+    created_at: AwareDatetime
+    expires_at: AwareDatetime
+    reason_code: str | None = None
 
 
 class SessionRecord(BaseModel):
@@ -74,6 +90,7 @@ class SessionRecord(BaseModel):
     config_fingerprint: str
     llm_calls: list[LLMCallRef] = Field(default_factory=list)
     advisor_reply: AdvisorReply | None = None
+    advisor_turns: list[AdvisorTurn] = Field(default_factory=list)
 
 
 class Command(Contract):
@@ -155,6 +172,7 @@ class SessionView(Contract):
     configuration_changed: bool = False
     input_review: InputReview | None = None
     advisor_reply: AdvisorReply | None = None
+    advisor_turns: list[AdvisorTurn] = Field(default_factory=list)
 
 
 class ExtractionResponse(Contract):

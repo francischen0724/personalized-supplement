@@ -1,6 +1,18 @@
 // Presentation history only. Never use browser messages as confirmed profile data.
-export type AdvisorTurn = { id: string; prompt?: string; text: string; profileVersion: number; runId?: string; kind?: "message" | "action"; reply?: { id: string; text: string } };
+import type { AnswerTurn } from "./answer-stream";
+export type AdvisorTurn = { id: string; prompt?: string; text: string; profileVersion: number; runId?: string; kind?: "message" | "action"; sourceReplyId?: string; reply?: { id: string; text: string; status?: AnswerTurn["status"] } };
 export type Conversation = { sessionId: string; origin: "new" | "preset" | "restored" | "cached"; turns: AdvisorTurn[] };
+
+export function mergeAnswers(conversation: Conversation, answers: AnswerTurn[]) {
+  const turns = [...conversation.turns];
+  for (const answer of answers) {
+    const index = turns.findIndex(t => t.sourceReplyId === answer.reply_id || t.reply?.id === answer.reply_id);
+    const reply = { id: answer.reply_id, text: answer.assistant_text, status: answer.status };
+    if (index >= 0) turns[index] = { ...turns[index], reply };
+    else turns.push({ id: answer.id, text: answer.user_text, sourceReplyId: answer.reply_id, kind: "message", profileVersion: answer.profile_version, runId: answer.run_id || undefined, reply });
+  }
+  return { ...conversation, turns };
+}
 const key = (sessionId: string) => `abl-conversation-v1-${sessionId}`;
 
 export function readConversation(sessionId: string): Conversation | undefined {

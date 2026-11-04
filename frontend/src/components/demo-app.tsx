@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Check, ClipboardList, Leaf, MessageCircle, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { useDemo } from "@/lib/use-demo";
+import { useAnswer } from "@/lib/use-answer";
 import { chatAnswer } from "@/lib/chat-answer";
-import { readConversation, saveConversation } from "@/lib/conversation";
+import { mergeAnswers, readConversation, saveConversation } from "@/lib/conversation";
 import { assessmentScreen, currentRun } from "@/lib/view";
 import { fieldValue, reviewCopy, validInput } from "@/lib/display";
 import type { ActiveQuestion, Audit, Config, FormValue, Health, SessionView } from "@/lib/types";
@@ -38,6 +39,7 @@ function Fallback({ session, health, disabled, onManual, onRetry, onDiscard }: {
 
 export function DemoApp() {
   const demo = useDemo();
+  const answer = useAnswer(demo.refresh);
   const { session, config, health, busy, uncertain, error } = demo;
   const [mode, setMode] = useState<Mode>("home");
   const [text, setText] = useState("");
@@ -57,7 +59,8 @@ export function DemoApp() {
   const chatRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<HTMLDivElement>(null);
   const [conversation, setConversation] = useState<Conversation>();
-  const disabled = busy || uncertain || seeding || retryingInput;
+  const restoredStream = Boolean(session?.advisor_turns?.some(t => t.status === "streaming"));
+  const disabled = busy || uncertain || seeding || retryingInput || answer.busy || restoredStream;
   const screen = session ? assessmentScreen(session) : undefined;
   const run = session && !uncertain ? currentRun(session, demo.runs) : undefined;
   const prior = [...demo.runs].reverse().find(r => !r.is_current);
@@ -99,6 +102,11 @@ export function DemoApp() {
     setConversation(previous => previous?.sessionId === id ? previous : readConversation(id) || { sessionId: id, origin: "restored", turns: [] });
   }, [session?.assessment.session_id]);
   useEffect(() => { if (conversation) saveConversation(conversation); }, [conversation]);
+  useEffect(() => {
+    if (!session?.advisor_turns?.length) return;
+    const id = session.assessment.session_id;
+    setConversation(previous => mergeAnswers(previous?.sessionId === id ? previous : readConversation(id) || { sessionId: id, origin: "restored", turns: [] }, session.advisor_turns!));
+  }, [session?.assessment.session_id, session?.advisor_turns]);
 
   function rememberEntry(id: string, value: "ai" | "standard") {
     setEntryMode(value);
@@ -118,7 +126,7 @@ export function DemoApp() {
     setConversation(previous => ({
       sessionId, origin: previous?.sessionId === sessionId ? previous.origin : "restored",
       turns: [...(previous?.sessionId === sessionId ? previous.turns : []), {
-        id: crypto.randomUUID(), text: message, prompt, kind, ...(includeReply && fresh.advisor_reply ? { reply: { id: fresh.advisor_reply.id, text: fresh.advisor_reply.message } } : {}), profileVersion: fresh.assessment.profile.version, runId: fresh.current_run_id || undefined,
+        id: crypto.randomUUID(), text: message, prompt, kind, ...(includeReply && fresh.advisor_reply ? { sourceReplyId: fresh.advisor_reply.id, reply: { id: fresh.advisor_reply.id, text: fresh.advisor_reply.message } } : {}), profileVersion: fresh.assessment.profile.version, runId: fresh.current_run_id || undefined,
       }],
     }));
   }
@@ -134,10 +142,19 @@ export function DemoApp() {
   }
   function describe(question?: ActiveQuestion) { if (session) rememberEntry(session.assessment.session_id, "ai"); setQuestionContext(question); setText(""); go("describe"); }
   async function extract(question = questionContext) {
+    answer.clearError();
     setReadingMessage(true);
     try {
-      const fresh = await send("/advisor", { text, ...(question ? { question_instance_id: question.instance_id } : {}) }, "POST", text, question?.text);
-      if (fresh) { setText(""); setQuestionContext(undefined); go("assessment"); }
+      const message = text;
+      const fresh = await demo.command("/advisor", { text: message, ...(question ? { question_instance_id: question.instance_id } : {}) });
+      if (fresh) {
+        record(fresh, message, question?.text, "message", true);
+        setText(""); setQuestionContext(undefined); go("assessment");
+        if (fresh.advisor_reply?.can_stream) {
+          setAnimatedReplyId(undefined);
+          await answer.start(fresh);
+        }
+      }
     } finally { setReadingMessage(false); }
   }
   function answerQuestion(action: string, value?: FormValue, rawAnswer?: string) {
@@ -196,7 +213,7 @@ export function DemoApp() {
   }
   async function loadAudit() { try { setAudit(await demo.audit()); } catch (err) { setLocalError((err as Error).message); } }
 
-  return <div className="app-shell"><a className="skip-link" href="#main-content">跳转到主要内容</a><header className="site-header"><button className="brand" aria-label="ABL，返回首页" onClick={() => go("home")} disabled={busy || uncertain || seeding}><span className="brand-icon"><Leaf size={23}/></span><strong>ABL</strong><span className="brand-en">WELLNESS ADVISOR</span></button><div className="header-right"><span className="demo-badge"><span/>消费者体验 Demo</span><a href="#about-demo">关于演示<ArrowUpRight size={14}/></a></div></header>
+  return <div className="app-shell"><a className="skip-link" href="#main-content">跳转到主要内容</a><header className="site-header"><button className="brand" aria-label="ABL，返回首页" onClick={() => go("home")} disabled={disabled}><span className="brand-icon"><Leaf size={23}/></span><strong>ABL</strong><span className="brand-en">WELLNESS ADVISOR</span></button><div className="header-right"><span className="demo-badge"><span/>消费者体验 Demo</span><a href="#about-demo">关于演示<ArrowUpRight size={14}/></a></div></header>
     <main id="main-content" ref={mainRef} tabIndex={-1}>
       {(error || localError) && <div className="global-error" role="alert"><p>{error || localError}</p>{uncertain ? <><p className="helper">操作可能已到达服务端。重试将使用同一请求编号，避免重复执行。</p><button className="button secondary small" disabled={busy} onClick={async () => { const fresh = await demo.retry(); if (fresh) go("assessment"); }}>重试并确认操作</button></> : <button className="text-button" disabled={busy} onClick={() => { setLocalError(""); if (config && session) void demo.refresh(); else void demo.initialize(); }}><RefreshCw size={15}/>重新连接 / 同步进度</button>}</div>}
       {demo.loading ? <div className="loading-page"><Busy text="正在连接你的营养探索空间…"/></div> : !config || !health ? <section className="surface offline-card"><h1>暂时无法连接演示服务</h1><p className="lead">请确认后端服务已启动，然后重试。</p><button className="button primary" onClick={() => void demo.initialize()}>重新连接<RefreshCw size={17}/></button></section> : mode === "home" ? <>
@@ -208,7 +225,11 @@ export function DemoApp() {
         <div className={`advisor-layout ${showPlan ? "" : "assessment-only"} ${entryMode === "ai" ? "chat-layout" : ""}`}><section className="advisor-conversation" aria-label="Advisor 对话" id="advisor-dialog">
           <div className="conversation-heading"><MessageCircle size={20}/><h2>{entryMode === "ai" ? "ABL Advisor" : "标准测评"}</h2><span className="pill neutral">资料由你确认</span></div>
           <div className="conversation-scroll" ref={chatRef}><div className="conversation-content">
-            <AdvisorHistory animatedReplyId={animatedReplyId} conversation={conversation} sessionId={session.assessment.session_id}/>
+            <AdvisorHistory live={answer.live} animatedReplyId={animatedReplyId} conversation={conversation} sessionId={session.assessment.session_id}/>
+            {answer.error && <p role="alert" className="notice subtle">{answer.error}</p>}
+            {answer.busy ? <button className="text-button" onClick={() => void answer.stop()}>停止生成</button>
+              : restoredStream ? <button className="text-button" disabled={busy} onClick={() => void demo.command("/advisor/stream/cancel", { reply_id: session.advisor_turns!.find(t => t.status === "streaming")!.reply_id })}>停止未完成回答</button>
+              : session.advisor_reply?.can_stream && (answer.error || session.advisor_turns?.filter(t => t.reply_id === session.advisor_reply!.id).at(-1)?.status === "interrupted") && <button className="text-button" disabled={disabled} onClick={() => void answer.start(session)}>重新生成回答</button>}
             <div className="active-advisor-card" ref={activeRef} tabIndex={-1}>
               {busy || seeding ? <div className="working-indicator" aria-live="polite"><Busy text={seeding ? "正在载入虚构演示资料…" : readingMessage ? "正在理解你的消息…" : mode === "describe" ? "正在整理，请稍候。你的信息会先交给你确认。" : "正在同步你的选择…"}/></div> : null}
               <AdvisorResponseCard messageInHistory={conversation?.sessionId === session.assessment.session_id && conversation.turns.some(turn => turn.reply?.id === session.advisor_reply?.id)} session={session} disabled={disabled} onConfirm={id => void send("/advisor/confirm", { reply_id: id }, "POST", "确认预算修改并更新方案。")} onDismiss={id => void send("/advisor/dismiss", { reply_id: id }, "POST", "保留原预算。")}/>

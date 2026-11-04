@@ -9,7 +9,7 @@ export function Eyebrow({ children }: { children: React.ReactNode }) { return <d
 export function DataNotice({ health }: { health: Health }) {
   return <div className="data-notice"><ShieldCheck size={18} aria-hidden="true" /><p>{health.language_provider === "mock"
     ? <><strong>当前为 Mock 演示模式</strong>，仅支持下方预设示例描述，不调用外部模型。任意改写可能无法自动整理。</>
-    : <><strong>AI 数据提示：</strong>为了理解你的自由描述，文本及必要的已确认信息可能会发送给配置的 AI 服务商（{health.language_provider}）。请勿输入真实医疗报告、身份证明或其他不必要的敏感信息。</>}</p></div>;
+    : <><strong>AI 数据提示：</strong>为了理解和回答问题，消息、必要的已确认信息、当前方案和近期对话可能会发送给配置的 AI 服务商（{health.language_provider}）。请勿输入真实医疗报告、身份证明或其他不必要的敏感信息。</>}</p></div>;
 }
 export function ProfileSummary({ session, config, title = "已经了解的你" }: { session: SessionView; config: Config; title?: string }) {
   const values = session.assessment.profile.fields || {};

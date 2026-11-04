@@ -115,6 +115,7 @@ class AssessmentService:
             current_run_id=state.current_run_id,
             configuration_changed=state.config_fingerprint != self.fingerprint,
             input_review=state.input_review,
+            advisor_turns=state.advisor_turns,
             advisor_reply=state.advisor_reply
             if state.advisor_reply
             and state.advisor_reply.context_fingerprint == self.advisor_binding(state)

@@ -188,6 +188,8 @@ class AssessmentEvent(Contract):
         "extraction_finished",
         "advisor_finished",
         "advisor_reply_dismissed",
+        "advisor_answer_started",
+        "advisor_answer_finished",
         "input_discarded",
     ]
     profile_version: int = Field(ge=0)

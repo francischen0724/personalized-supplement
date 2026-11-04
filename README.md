@@ -1,8 +1,8 @@
 # Personalized Supplement — A+ Demo
 
-**当前体验：统一聊天页面与输入框。** 题目直接进入消息流，点选或在底部填写数字即可继续；复杂描述仍需 AI 理解与用户确认。历史直接展示，同标签页刷新恢复；自由回复支持校验完成后的逐字显示。见 [当前交互与验证](docs/GUIDED_ONBOARDING.md)。
+**当前体验：引导评估 + 基于当前方案的自然多轮回答。** 保留居中聊天 UI，点选直接继续；问题经意图识别后由只读回答层实时流式输出。近期问答在服务端保存，资料与预算修改仍须确认；没有接入 RAG。见 [当前交互与验证](docs/GUIDED_ONBOARDING.md)。
 
-**上一轮：固定 Chatbox + GPT-6 Luna。** AI 追问与选项在助手消息中，输入框持续可见；标准测评保留原表单。模型采用低成本 Luna、关闭额外推理，费用和实测延迟见 [本轮说明](docs/ADVISOR_CHATBOX_AND_MODEL.md)。当前分支 `codex/advisor-chatbox`。
+当前开发分支：`codex/advisor-streaming`。模型采用 GPT-6 Luna、关闭额外推理；自然问答的实际 token 和延迟见上述验证记录。早期 Chatbox / 模型选择记录保留在 [模型说明](docs/ADVISOR_CHATBOX_AND_MODEL.md)。
 
 基于已确认用户信息、显式规则和可追溯决策的个性化营养配置 Demo。
 

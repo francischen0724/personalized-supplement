@@ -94,11 +94,11 @@ export function useDemo() {
   };
   // GET is read-only, including when another tab owns an outstanding provider call.
   useEffect(() => {
-    if (session?.input_review?.status !== "processing" || busy) return;
+    if (!session || busy || (session.input_review?.status !== "processing" && !session.advisor_turns?.some(t => t.status === "streaming"))) return;
     const id = session.assessment.session_id;
     const timer = window.setInterval(() => { void sync(id).catch(() => setError("暂时无法刷新整理进度，请检查连接。")); }, 2500);
     return () => window.clearInterval(timer);
-  }, [session?.assessment.session_id, session?.input_review?.status, busy, sync]);
+  }, [session?.assessment.session_id, session?.input_review?.status, session?.advisor_turns, busy, sync]);
 
   const audit = () => api<Audit>(`/api/sessions/${session!.assessment.session_id}/audit`);
   return { config, health, session, runs, loading, busy, error, uncertain, linkedSession, initialize, create, command, refresh, audit,
