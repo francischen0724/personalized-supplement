@@ -181,6 +181,7 @@ class AssessmentEvent(Contract):
         "profile_updated",
         "question_selected",
         "answer_received",
+        "wellness_answered",
         "state_changed",
         "recommendation_generated",
         "constraints_changed",

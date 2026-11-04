@@ -1,8 +1,8 @@
 # Personalized Supplement — A+ Demo
 
-**当前体验：引导评估 + 基于当前方案的自然多轮回答。** 保留居中聊天 UI，点选直接继续；问题经意图识别后由只读回答层实时流式输出。近期问答在服务端保存，资料与预算修改仍须确认；没有接入 RAG。见 [当前交互与验证](docs/GUIDED_ONBOARDING.md)。
+**当前体验：分阶段标准问卷 + AI 引导对话 → 统一个人营养报告。** 标准问卷采用单题、大选项、进度和返回修改，覆盖研究中的 13 类目标与 29 道目标追问。报告包含自定义生活习惯演示分、BMI、目标、每日行动、提醒、饮食作息及原有模拟方案；20 种补剂参考类型可单独浏览。见 [本轮范围、验证与验收](docs/STANDARD_QUESTIONNAIRE_REPORT.md)。
 
-当前开发分支：`codex/advisor-streaming`。模型采用 GPT-6 Luna、关闭额外推理；自然问答的实际 token 和延迟见上述验证记录。早期 Chatbox / 模型选择记录保留在 [模型说明](docs/ADVISOR_CHATBOX_AND_MODEL.md)。
+当前开发分支：`codex/standard-questionnaire-report`，基于 `3bc3ec6`。标准问卷不调用 LLM；AI 模式继续支持自然多轮与真实流式回答，明确新事实可直接记录，歧义追问，已知事实冲突与预算仍需确认。模型配置沿用 GPT-6 Luna，本轮没有更换 Provider 或接入 RAG；历史流式与模型验证见 [语言交互](docs/GUIDED_ONBOARDING.md) 和 [模型说明](docs/ADVISOR_CHATBOX_AND_MODEL.md)。
 
 基于已确认用户信息、显式规则和可追溯决策的个性化营养配置 Demo。
 
@@ -12,7 +12,7 @@
 
 **2026-10-30：V1 Foundation M1/M2 本地与远程 Linux 验收通过。** 已完成 A+ 设计包、PostgreSQL 适配、迁移/回退工具、本地数据库容器及自动检查；业务规则、问答和前端保持 V0 0.5.1。查看 [设计入口](docs/V1_FOUNDATION.md)、[本轮验收](docs/M2_VALIDATION.md) 和 [PostgreSQL 启动说明](docs/POSTGRES_GUIDE.md)。
 
-启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；真实语言模式在已有密钥时加 `-Provider openai`。完整复验继续使用 `.\scripts\validate-m2.ps1`。SQLite 方式继续可用，不自动搬迁数据。当前分支为 `codex/guided-onboarding`，Stage A、M3、M2 与 `v0.5.1` 基线保留。
+启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；真实语言模式在已有密钥时加 `-Provider openai`。完整复验继续使用 `.\scripts\validate-m2.ps1`。SQLite 方式继续可用，不自动搬迁数据。引导评估、Stage A、M3、M2 与 `v0.5.1` 历史基线保留。
 
 Stage 6 测试前修正版 **0.5.1** 已准备：修正蛋奶素分支和未选原因、补充安全分支测试，原业务规则数量与提问优先级不变。当前等待用户体验反馈，见 [修正说明](docs/STAGE6_PRECHECK.md) 和 [逐项测试](docs/STAGE6_USER_TEST.md)。
 “知养”已完成真实 Provider 浏览器闭环、主动故障恢复、案例回放和纯源码安装验证。默认 Mock 无需密钥；所有领域判断仍由后端负责。真实提取复测严格匹配 10/12，两个已知语义差异保留，不宣称语言质量全绿。

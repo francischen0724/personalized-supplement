@@ -28,6 +28,7 @@ from app.domain.runtime import (
     RejectProposalRequest,
     RunView,
     SessionView,
+    WellnessAnswerRequest,
 )
 from app.language.advisor import AdvisorPrompt, AdvisorService, MockAdvisorProvider
 from app.language.answers import AnswerProvider, AnswerService
@@ -143,6 +144,12 @@ def create_app(
     @application.get("/api/sessions/{session_id}", response_model=SessionView)
     def get_session(session_id: str, request: Request):
         return response_contract(SessionView, request.app.state.service.get(session_id))
+
+    @application.post("/api/sessions/{session_id}/wellness/answers", response_model=SessionView)
+    def answer_wellness(session_id: str, body: WellnessAnswerRequest, request: Request):
+        return response_contract(
+            SessionView, request.app.state.service.answer_wellness(session_id, body)
+        )
 
     @application.patch("/api/sessions/{session_id}/profile", response_model=SessionView)
     def patch_profile(session_id: str, body: ProfilePatch, request: Request):

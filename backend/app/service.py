@@ -29,6 +29,7 @@ from app.domain.runtime import (
     RunView,
     SessionRecord,
     SessionView,
+    WellnessAnswerRequest,
 )
 from app.repository import Repository, ServiceError, Work
 from app.services.controller import AssessmentController
@@ -36,6 +37,13 @@ from app.services.optimizer import PackOptimizer, collect_candidates
 from app.services.plans import build_plan
 from app.services.profiles import ProfileService, identifier, now
 from app.services.rules import preview
+from app.services.wellness import (
+    eligible_questions,
+    profile_updates,
+    schema_for,
+    validate_answer,
+    wellness_view,
+)
 
 
 def digest(value) -> str:
@@ -116,6 +124,7 @@ class AssessmentService:
             configuration_changed=state.config_fingerprint != self.fingerprint,
             input_review=state.input_review,
             advisor_turns=state.advisor_turns,
+            wellness=wellness_view(state),
             advisor_reply=state.advisor_reply
             if state.advisor_reply
             and state.advisor_reply.context_fingerprint == self.advisor_binding(state)
@@ -267,6 +276,61 @@ class AssessmentService:
                 return response
         except ContractError as error:
             raise ServiceError(422, "INVALID_PROFILE_DATA", str(error)) from error
+
+    def answer_wellness(self, session_id: str, command: WellnessAnswerRequest) -> dict:
+        def execute(work, state):
+            if (
+                state.pending
+                or state.input_review
+                or (state.advisor_reply and state.advisor_reply.kind == "budget")
+            ):
+                raise ServiceError(409, "INPUT_PENDING", "请先处理正在确认或理解的资料。")
+            if command.base_wellness_revision != state.wellness_revision:
+                raise ServiceError(409, "STALE_WELLNESS_VERSION", "问卷已更新，请同步后再提交。")
+            schema = schema_for(state)
+            if command.schema_version != schema["version"]:
+                raise ServiceError(409, "WELLNESS_SCHEMA_CHANGED", "题库已变化，请同步进度。")
+            question = next(
+                (q for q in eligible_questions(state) if q["id"] == command.question_id), None
+            )
+            if question is None:
+                raise ServiceError(422, "QUESTION_NOT_APPLICABLE", "此题不属于当前所选目标。")
+            validate_answer(question, command.value)
+            state.wellness_schema = schema
+            before = state.wellness_answers.get(question["id"])
+            state.wellness_answers[question["id"]] = command.value
+            state.wellness_revision += 1
+            updates = profile_updates(state, question, command.value)
+            if updates:
+                self.profiles.commit(
+                    state,
+                    work,
+                    updates,
+                    source="questionnaire",
+                    raw_text=json.dumps(
+                        {
+                            "question": question["text"],
+                            "answer": command.value,
+                            "mapped_values": updates,
+                        },
+                        ensure_ascii=False,
+                    ),
+                )
+            self.event(
+                work,
+                state,
+                "wellness_answered",
+                question_id=question["id"],
+                question=question,
+                before=before,
+                answer=command.value,
+                revision=state.wellness_revision,
+                schema_version=schema["version"],
+                mapped_fields=updates,
+                request_id=command.request_id,
+            )
+
+        return self._command(session_id, "wellness_answer", command, execute)
 
     def patch(self, session_id: str, command: ProfilePatch) -> dict:
         def execute(work, state):

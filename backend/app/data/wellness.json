@@ -1,0 +1,1252 @@
+{
+  "version": "1.0.0",
+  "demo_only": true,
+  "stages": {
+    "basic": "基本信息",
+    "goals": "营养目标",
+    "lifestyle": "生活习惯",
+    "health": "身体状况"
+  },
+  "goals": {
+    "skin": "皮肤",
+    "body": "身材管理",
+    "energy": "精力 / 疲劳",
+    "sleep": "睡眠",
+    "immune": "免疫力",
+    "gut": "胃肠道功能",
+    "brain": "脑力 / 注意力",
+    "mood": "情绪 / 压力",
+    "hair": "头发 / 指甲",
+    "eye": "眼睛 / 视力",
+    "sport": "运动辅助",
+    "bone": "骨骼 / 关节",
+    "heart": "心血管"
+  },
+  "questions": [
+    {
+      "id": "age",
+      "stage": "basic",
+      "text": "你目前多少周岁？",
+      "kind": "number",
+      "options": {},
+      "minimum": 0,
+      "maximum": 120,
+      "step": 1,
+      "unit": "岁",
+      "core": "age"
+    },
+    {
+      "id": "sex",
+      "stage": "basic",
+      "text": "你的生理性别是？",
+      "kind": "single",
+      "options": {
+        "0": "男",
+        "1": "女",
+        "2": "不愿透露"
+      }
+    },
+    {
+      "id": "height",
+      "stage": "basic",
+      "text": "你的身高是多少？",
+      "kind": "number",
+      "options": {},
+      "minimum": 80,
+      "maximum": 250,
+      "step": 0.1,
+      "unit": "cm"
+    },
+    {
+      "id": "weight",
+      "stage": "basic",
+      "text": "你的体重是多少？",
+      "kind": "number",
+      "options": {},
+      "minimum": 20,
+      "maximum": 350,
+      "step": 0.1,
+      "unit": "kg"
+    },
+    {
+      "id": "pregnancy_lactation_status",
+      "stage": "basic",
+      "text": "目前是否处于孕期或哺乳期？",
+      "kind": "single",
+      "options": {
+        "none": "均无",
+        "pregnant": "孕期",
+        "breastfeeding": "哺乳期",
+        "not_applicable": "不适用"
+      },
+      "core": "pregnancy_lactation_status"
+    },
+    {
+      "id": "conceiving",
+      "stage": "basic",
+      "text": "近期是否有备孕计划？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      }
+    },
+    {
+      "id": "goals",
+      "stage": "goals",
+      "text": "这次你想重点关注哪些方面？",
+      "kind": "multi",
+      "options": {
+        "skin": "皮肤",
+        "body": "身材管理",
+        "energy": "精力 / 疲劳",
+        "sleep": "睡眠",
+        "immune": "免疫力",
+        "gut": "胃肠道功能",
+        "brain": "脑力 / 注意力",
+        "mood": "情绪 / 压力",
+        "hair": "头发 / 指甲",
+        "eye": "眼睛 / 视力",
+        "sport": "运动辅助",
+        "bone": "骨骼 / 关节",
+        "heart": "心血管"
+      },
+      "minimum_items": 1,
+      "maximum_items": 4,
+      "help": "选择 1–4 项。接下来只展开这些目标的相关问题。"
+    },
+    {
+      "id": "priority",
+      "stage": "goals",
+      "text": "其中，哪一项是你的首要目标？",
+      "kind": "single",
+      "options": {
+        "skin": "皮肤",
+        "body": "身材管理",
+        "energy": "精力 / 疲劳",
+        "sleep": "睡眠",
+        "immune": "免疫力",
+        "gut": "胃肠道功能",
+        "brain": "脑力 / 注意力",
+        "mood": "情绪 / 压力",
+        "hair": "头发 / 指甲",
+        "eye": "眼睛 / 视力",
+        "sport": "运动辅助",
+        "bone": "骨骼 / 关节",
+        "heart": "心血管"
+      },
+      "selected_from": "goals"
+    },
+    {
+      "id": "sleep_onset",
+      "stage": "goals",
+      "text": "近一个月，你是否常觉得难以入睡？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      },
+      "goal": "sleep",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "insomnia",
+      "stage": "goals",
+      "text": "近一个月，睡不着的情况出现得多频繁？",
+      "kind": "single",
+      "options": {
+        "never": "几乎没有",
+        "weekly": "大约每周 1 次",
+        "often": "每周 2 次及以上",
+        "daily": "几乎每天"
+      },
+      "goal": "sleep",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "waking",
+      "stage": "goals",
+      "text": "夜间醒来或过早醒来的频率是？",
+      "kind": "single",
+      "options": {
+        "never": "几乎没有",
+        "weekly": "大约每周 1 次",
+        "often": "每周 2 次及以上",
+        "daily": "几乎每天"
+      },
+      "goal": "sleep",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "skin_face",
+      "stage": "goals",
+      "text": "你想关注哪些面部皮肤表现？",
+      "kind": "multi",
+      "options": {
+        "0": "干燥",
+        "1": "暗沉 / 肤色不均",
+        "2": "皱纹 / 弹性下降",
+        "3": "屏障受损 / 敏感",
+        "4": "痘痘 / 出油",
+        "5": "色斑 / 痘印",
+        "6": "其他"
+      },
+      "goal": "skin",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "skin_body",
+      "stage": "goals",
+      "text": "身体皮肤有哪些情况？",
+      "kind": "multi",
+      "options": {
+        "dry": "干燥",
+        "eczema": "湿疹 / 皮炎",
+        "none": "以上均无"
+      },
+      "goal": "skin",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "sunscreen",
+      "stage": "goals",
+      "text": "外出时有采取防晒措施吗？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      },
+      "goal": "skin",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "body_goal",
+      "stage": "goals",
+      "text": "你希望怎样管理身材？",
+      "kind": "single",
+      "options": {
+        "0": "减重",
+        "1": "增肌",
+        "2": "维持现状"
+      },
+      "goal": "body",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "special_diet",
+      "stage": "goals",
+      "text": "近一个月有采用以下饮食方式吗？",
+      "kind": "single",
+      "options": {
+        "0": "低碳 / 无碳",
+        "1": "间歇性断食",
+        "2": "高蛋白 / 代餐",
+        "3": "素食 / 植物性",
+        "4": "都没有"
+      },
+      "goal": "body",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "energy_frequency",
+      "stage": "goals",
+      "text": "近一个月，感到精力不足的频率是？",
+      "kind": "single",
+      "options": {
+        "0": "几乎没有",
+        "1": "每周 1–2 次",
+        "2": "每周 3 次以上"
+      },
+      "goal": "energy",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "energy_cause",
+      "stage": "goals",
+      "text": "你觉得疲惫主要与什么有关？",
+      "kind": "multi",
+      "options": {
+        "0": "睡眠不足或质量差",
+        "1": "无明显原因的体力疲劳",
+        "2": "学习 / 工作过度",
+        "3": "其他"
+      },
+      "goal": "energy",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "colds",
+      "stage": "goals",
+      "text": "你平时感冒的频率如何？",
+      "kind": "single",
+      "options": {
+        "0": "经常",
+        "1": "偶尔",
+        "2": "很少"
+      },
+      "goal": "immune",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "recovery",
+      "stage": "goals",
+      "text": "感冒后通常需要多久恢复？",
+      "kind": "single",
+      "options": {
+        "0": "3 天以内",
+        "1": "1 周以内",
+        "2": "1–2 周",
+        "3": "超过 2 周"
+      },
+      "goal": "immune",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "travel",
+      "stage": "goals",
+      "text": "是否经常长途旅行或出差？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      },
+      "goal": "immune",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "respiratory",
+      "stage": "goals",
+      "text": "最近出现上呼吸道不适的频率是？",
+      "kind": "single",
+      "options": {
+        "0": "经常",
+        "1": "偶尔",
+        "2": "很少"
+      },
+      "goal": "immune",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "gut_symptoms",
+      "stage": "goals",
+      "text": "你希望关注哪些消化或排便困扰？",
+      "kind": "multi",
+      "options": {
+        "indigestion": "消化不良",
+        "bloat": "腹胀 / 打嗝",
+        "reflux": "反酸 / 烧心",
+        "pain": "腹痛 / 痉挛",
+        "gas": "排气较多",
+        "diarrhea": "腹泻",
+        "constipation": "便秘",
+        "other": "其他",
+        "none": "以上均无"
+      },
+      "goal": "gut",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "focus",
+      "stage": "goals",
+      "text": "最近是否难以集中注意力？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      },
+      "goal": "brain",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "memory",
+      "stage": "goals",
+      "text": "最近是否感觉记忆力下降？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      },
+      "goal": "brain",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "thought",
+      "stage": "goals",
+      "text": "最近是否常感觉思路被打断？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      },
+      "goal": "brain",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "mood_frequency",
+      "stage": "goals",
+      "text": "近一个月，焦虑或情绪低落的频率是？",
+      "kind": "single",
+      "options": {
+        "never": "几乎没有",
+        "weekly": "大约每周 1 次",
+        "often": "每周 2 次及以上",
+        "daily": "几乎每天"
+      },
+      "goal": "mood",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "stress",
+      "stage": "goals",
+      "text": "最近的压力程度更接近哪一种？",
+      "kind": "single",
+      "options": {
+        "0": "几乎没有",
+        "1": "轻度",
+        "2": "中等",
+        "3": "较大"
+      },
+      "goal": "mood",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "emotion_food",
+      "stage": "goals",
+      "text": "情绪波动时，你的饮食会怎样变化？",
+      "kind": "multi",
+      "options": {
+        "sweet": "更想吃甜食",
+        "more": "吃得更多",
+        "alcohol": "饮酒更多",
+        "none": "没有明显变化"
+      },
+      "goal": "mood",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "mood_help",
+      "stage": "goals",
+      "text": "你感觉哪些方式会影响情绪或精神状态？",
+      "kind": "multi",
+      "options": {
+        "sleep": "睡眠",
+        "caffeine": "咖啡因",
+        "none": "没有明显关联"
+      },
+      "goal": "mood",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "hair_family",
+      "stage": "goals",
+      "text": "家人是否有脱发情况？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      },
+      "goal": "hair",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "hair_symptoms",
+      "stage": "goals",
+      "text": "你希望关注头发或指甲的哪些表现？",
+      "kind": "multi",
+      "options": {
+        "break": "头发易断",
+        "loss": "头皮出油 / 脱发",
+        "nail": "指甲易脆裂",
+        "dry": "头发干枯毛躁",
+        "none": "没有这些情况"
+      },
+      "goal": "hair",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "screen_hours",
+      "stage": "goals",
+      "text": "每天使用手机、电脑等屏幕多久？",
+      "kind": "single",
+      "options": {
+        "0": "少于 4 小时",
+        "1": "4–6 小时",
+        "2": "6–10 小时",
+        "3": "超过 10 小时"
+      },
+      "goal": "eye",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "eye_symptoms",
+      "stage": "goals",
+      "text": "你希望关注哪些眼部情况？",
+      "kind": "multi",
+      "options": {
+        "0": "干涩 / 疲劳",
+        "1": "视力变化",
+        "2": "已知黄斑问题 / 炎症",
+        "3": "老花 / 白内障",
+        "4": "夜间视力困扰",
+        "5": "其他"
+      },
+      "goal": "eye",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "sport_goal",
+      "stage": "goals",
+      "text": "运动中你最关心哪些方面？",
+      "kind": "multi",
+      "options": {
+        "0": "肌肉酸痛",
+        "1": "关节不适",
+        "2": "耐力",
+        "3": "减脂",
+        "4": "其他"
+      },
+      "goal": "sport",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "bone_symptoms",
+      "stage": "goals",
+      "text": "骨骼或关节有哪些需要关注的情况？",
+      "kind": "multi",
+      "options": {
+        "osteoporosis": "已知骨质疏松",
+        "pain": "僵硬 / 疼痛",
+        "fracture": "骨折恢复",
+        "cramp": "抽筋",
+        "other": "其他",
+        "none": "以上均无"
+      },
+      "goal": "bone",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "heart_symptoms",
+      "stage": "goals",
+      "text": "心血管方面有哪些已知情况或关注点？",
+      "kind": "multi",
+      "options": {
+        "bp": "血压偏高",
+        "cholesterol": "胆固醇偏高",
+        "palpitation": "心悸",
+        "none": "没有以上情况，关注日常保养"
+      },
+      "goal": "heart",
+      "minimum_items": 1,
+      "maximum_items": 12
+    },
+    {
+      "id": "diet_habit",
+      "stage": "lifestyle",
+      "text": "你的日常饮食更接近哪一种？",
+      "kind": "single",
+      "options": {
+        "balanced": "荤素均衡",
+        "plant": "偏素食（仍吃肉鱼）",
+        "meat": "偏肉食",
+        "vegan": "纯素食",
+        "vegetarian": "蛋奶素食"
+      }
+    },
+    {
+      "id": "fruit",
+      "stage": "lifestyle",
+      "text": "平均每天吃多少份水果？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃",
+        "1": "1 份",
+        "2": "2–3 份",
+        "3": "4 份及以上"
+      },
+      "help": "以自己的常用食用份量估计，用于本次习惯记录。"
+    },
+    {
+      "id": "vegetables",
+      "stage": "lifestyle",
+      "text": "平均每天吃多少份蔬菜？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃",
+        "1": "1–2 份",
+        "2": "3–5 份",
+        "3": "6 份及以上"
+      }
+    },
+    {
+      "id": "dairy",
+      "stage": "lifestyle",
+      "text": "平均每天吃多少份乳制品？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃 / 不喝",
+        "1": "1 份",
+        "2": "2 份及以上"
+      }
+    },
+    {
+      "id": "legumes",
+      "stage": "lifestyle",
+      "text": "平均每天吃多少份豆类或豆制品？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃",
+        "1": "1–2 份",
+        "2": "3 份及以上"
+      }
+    },
+    {
+      "id": "eggs",
+      "stage": "lifestyle",
+      "text": "通常多久吃一次鸡蛋？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃",
+        "1": "每周 2–5 个",
+        "2": "每天 1–2 个",
+        "3": "每天 3 个及以上"
+      }
+    },
+    {
+      "id": "meat",
+      "stage": "lifestyle",
+      "text": "平均每天吃多少份肉类？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃",
+        "1": "1–2 份",
+        "2": "3 份",
+        "3": "4 份及以上"
+      }
+    },
+    {
+      "id": "offal",
+      "stage": "lifestyle",
+      "text": "吃动物肝脏或动物血制品的频率是？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃",
+        "1": "偶尔",
+        "2": "经常"
+      }
+    },
+    {
+      "id": "fish_frequency",
+      "stage": "lifestyle",
+      "text": "一周通常吃几次鱼？",
+      "kind": "single",
+      "options": {
+        "less_than_weekly": "每周不到一次",
+        "one_to_two": "每周 1–2 次",
+        "three_or_more": "每周 3 次及以上"
+      },
+      "core": "fish_frequency",
+      "when": {
+        "diet_habit": [
+          "balanced",
+          "plant",
+          "meat"
+        ]
+      }
+    },
+    {
+      "id": "water",
+      "stage": "lifestyle",
+      "text": "平均每天喝多少水？",
+      "kind": "single",
+      "options": {
+        "0": "0–500 mL",
+        "1": "500 mL–1 L",
+        "2": "1–1.5 L",
+        "3": "超过 1.5 L"
+      }
+    },
+    {
+      "id": "drinks",
+      "stage": "lifestyle",
+      "text": "平时常喝哪些饮品？",
+      "kind": "multi",
+      "options": {
+        "0": "白水",
+        "1": "气泡水",
+        "2": "咖啡",
+        "3": "茶",
+        "4": "可乐",
+        "5": "果汁",
+        "6": "奶茶",
+        "7": "运动饮料",
+        "8": "其他"
+      },
+      "minimum_items": 1
+    },
+    {
+      "id": "fermented",
+      "stage": "lifestyle",
+      "text": "吃发酵食物的频率如何？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃",
+        "1": "偶尔",
+        "2": "经常"
+      },
+      "help": "例如酸奶、纳豆、泡菜等；仅记录食物习惯。"
+    },
+    {
+      "id": "unsaturated",
+      "stage": "lifestyle",
+      "text": "吃坚果、种子或植物油等食物的频率是？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃",
+        "1": "偶尔",
+        "2": "经常"
+      }
+    },
+    {
+      "id": "grains",
+      "stage": "lifestyle",
+      "text": "平均每天吃多少份谷物类主食？",
+      "kind": "single",
+      "options": {
+        "0": "基本不吃",
+        "1": "1 份",
+        "2": "2 份",
+        "3": "3 份",
+        "4": "4 份及以上"
+      }
+    },
+    {
+      "id": "plant_food_frequency",
+      "stage": "lifestyle",
+      "text": "总体来看，蔬菜、水果和全谷物出现得多吗？",
+      "kind": "single",
+      "options": {
+        "low": "很少",
+        "mixed": "有时有",
+        "regular": "经常有"
+      },
+      "core": "plant_food_frequency"
+    },
+    {
+      "id": "diet_variety",
+      "stage": "lifestyle",
+      "text": "最近的食物种类是否多样？",
+      "kind": "single",
+      "options": {
+        "limited": "种类较单一",
+        "varied": "比较多样"
+      },
+      "core": "diet_variety"
+    },
+    {
+      "id": "alcohol",
+      "stage": "lifestyle",
+      "text": "近一个月饮酒的频率是？",
+      "kind": "single",
+      "options": {
+        "0": "几乎不喝",
+        "1": "每周 1–2 次",
+        "2": "每周 3–4 次",
+        "3": "几乎每天"
+      }
+    },
+    {
+      "id": "smoking",
+      "stage": "lifestyle",
+      "text": "近一个月吸烟的频率是？",
+      "kind": "single",
+      "options": {
+        "0": "不吸烟",
+        "1": "每周少于 1 包",
+        "2": "每周 1–2 包",
+        "3": "每天半包至 1 包",
+        "4": "每天超过 1 包"
+      }
+    },
+    {
+      "id": "secondhand",
+      "stage": "lifestyle",
+      "text": "是否经常接触二手烟？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      }
+    },
+    {
+      "id": "bedtime",
+      "stage": "lifestyle",
+      "text": "近一个月通常几点入睡？",
+      "kind": "single",
+      "options": {
+        "0": "22 点以前",
+        "1": "22–24 点",
+        "2": "凌晨 0–2 点",
+        "3": "凌晨 2 点以后"
+      }
+    },
+    {
+      "id": "sleep_hours",
+      "stage": "lifestyle",
+      "text": "平均每晚睡多少小时？",
+      "kind": "number",
+      "options": {},
+      "minimum": 0,
+      "maximum": 24,
+      "step": 0.5,
+      "unit": "小时",
+      "core": "sleep_hours",
+      "help": "填写大致时长，例如 7.5 小时。"
+    },
+    {
+      "id": "sleep_rating",
+      "stage": "lifestyle",
+      "text": "给最近的睡眠质量打个分吧",
+      "kind": "single",
+      "options": {
+        "0": "1 · 很差",
+        "1": "2 · 较差",
+        "2": "3 · 一般",
+        "3": "4 · 较好",
+        "4": "5 · 很好"
+      }
+    },
+    {
+      "id": "sleep_quality",
+      "stage": "lifestyle",
+      "text": "最近睡醒后的感受更接近哪一种？",
+      "kind": "single",
+      "options": {
+        "rested": "休息充分",
+        "unrested": "仍感疲惫",
+        "variable": "每天不同"
+      },
+      "core": "sleep_quality"
+    },
+    {
+      "id": "late_caffeine",
+      "stage": "lifestyle",
+      "text": "临近睡前会喝含咖啡因的饮品吗？",
+      "kind": "single",
+      "options": {
+        "true": "会",
+        "false": "不会"
+      },
+      "core": "late_caffeine",
+      "conversion": "boolean"
+    },
+    {
+      "id": "exercise_sessions_per_week",
+      "stage": "lifestyle",
+      "text": "通常每周运动几次？",
+      "kind": "number",
+      "options": {},
+      "minimum": 0,
+      "maximum": 21,
+      "step": 1,
+      "unit": "次 / 周",
+      "core": "exercise_sessions_per_week"
+    },
+    {
+      "id": "intensity",
+      "stage": "lifestyle",
+      "text": "通常的运动强度是？",
+      "kind": "single",
+      "options": {
+        "0": "低强度",
+        "1": "中等强度",
+        "2": "高强度",
+        "3": "目前不运动"
+      }
+    },
+    {
+      "id": "mood_rating",
+      "stage": "lifestyle",
+      "text": "给最近的心理状态打个分吧",
+      "kind": "single",
+      "options": {
+        "0": "1 · 很差",
+        "1": "2 · 较差",
+        "2": "3 · 一般",
+        "3": "4 · 较好",
+        "4": "5 · 很好"
+      }
+    },
+    {
+      "id": "bowel",
+      "stage": "lifestyle",
+      "text": "平时排便的频率是？",
+      "kind": "single",
+      "options": {
+        "0": "每天 1–2 次，规律",
+        "1": "每天超过 3 次",
+        "2": "每周少于 3 次",
+        "3": "每周 3–5 次，规律"
+      }
+    },
+    {
+      "id": "stool",
+      "stage": "lifestyle",
+      "text": "大部分时候，便便的形态更接近哪一种？",
+      "kind": "single",
+      "options": {
+        "0": "硬块、难排出",
+        "1": "长条、表面有裂痕",
+        "2": "均匀柔软的长条",
+        "3": "无固定外形的糊状",
+        "4": "水状",
+        "5": "不清楚"
+      }
+    },
+    {
+      "id": "sitting",
+      "stage": "lifestyle",
+      "text": "每天大约坐着多久？",
+      "kind": "single",
+      "options": {
+        "0": "少于 1 小时",
+        "1": "1–4 小时",
+        "2": "4–8 小时",
+        "3": "8 小时以上"
+      },
+      "help": "包含办公、看书、使用屏幕、驾车等。"
+    },
+    {
+      "id": "sun",
+      "stage": "lifestyle",
+      "text": "每天是否有至少 20 分钟户外日照时间？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      },
+      "help": "仅记录现状，不要求额外暴晒。"
+    },
+    {
+      "id": "winter",
+      "stage": "lifestyle",
+      "text": "目前是否处于冬季，或住在高纬度地区？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      }
+    },
+    {
+      "id": "prostate",
+      "stage": "health",
+      "text": "是否有前列腺疾病或相关病史？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否",
+        "na": "不适用"
+      }
+    },
+    {
+      "id": "uti",
+      "stage": "health",
+      "text": "过去半年是否有尿路感染困扰？",
+      "kind": "single",
+      "options": {
+        "yes": "是",
+        "no": "否"
+      }
+    },
+    {
+      "id": "medical_conditions",
+      "stage": "health",
+      "text": "目前有哪些已知健康状况？",
+      "kind": "multi",
+      "options": {
+        "血糖偏高": "血糖偏高",
+        "血压偏高": "血压偏高",
+        "血脂偏高": "血脂偏高",
+        "胆固醇偏高": "胆固醇偏高",
+        "心脏问题": "心脏问题",
+        "痛风 / 尿酸偏高": "痛风 / 尿酸偏高",
+        "肾结石": "肾结石",
+        "严重肾脏疾病": "严重肾脏疾病",
+        "甲状腺问题或病史": "甲状腺问题或病史",
+        "肠胃敏感": "肠胃敏感",
+        "消化道疾病": "消化道疾病",
+        "严重肝脏疾病": "严重肝脏疾病",
+        "血压偏低": "血压偏低",
+        "缺铁性贫血": "缺铁性贫血",
+        "轻度脂肪肝": "轻度脂肪肝",
+        "多囊卵巢综合征": "多囊卵巢综合征",
+        "高钙血症 / 高钙尿症": "高钙血症 / 高钙尿症",
+        "免疫系统疾病": "免疫系统疾病",
+        "哮喘等肺部疾病": "哮喘等肺部疾病",
+        "胆囊疾病": "胆囊疾病",
+        "血色素沉着病": "血色素沉着病",
+        "同型半胱氨酸偏高": "同型半胱氨酸偏高",
+        "其他已知情况": "其他已知情况",
+        "none": "以上均无"
+      },
+      "minimum_items": 1,
+      "core": "medical_conditions",
+      "conversion": "names",
+      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。"
+    },
+    {
+      "id": "medications",
+      "stage": "health",
+      "text": "目前正在使用哪些类别的药物？",
+      "kind": "multi",
+      "options": {
+        "抗凝血药": "抗凝血药",
+        "抗生素": "抗生素",
+        "抗抑郁药": "抗抑郁药",
+        "非典型抗精神病药": "非典型抗精神病药",
+        "激素避孕药": "激素避孕药",
+        "非甾体抗炎药": "非甾体抗炎药",
+        "利尿剂": "利尿剂",
+        "抗糖尿病药": "抗糖尿病药",
+        "抗结核药": "抗结核药",
+        "抗癌药": "抗癌药",
+        "哮喘治疗药": "哮喘治疗药",
+        "降血压药": "降血压药",
+        "甲状腺激素药": "甲状腺激素药",
+        "镇静安眠药": "镇静安眠药",
+        "溶栓药": "溶栓药",
+        "抗癫痫药": "抗癫痫药",
+        "水杨酸类药": "水杨酸类药",
+        "抗惊厥药": "抗惊厥药",
+        "降血脂药": "降血脂药",
+        "免疫抑制药": "免疫抑制药",
+        "抗酸药": "抗酸药",
+        "其他药物 / 不清楚类别": "其他药物 / 不清楚类别",
+        "none": "以上均无"
+      },
+      "minimum_items": 1,
+      "core": "medications",
+      "conversion": "names",
+      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。"
+    },
+    {
+      "id": "allergies",
+      "stage": "health",
+      "text": "你有哪些已知过敏情况？",
+      "kind": "multi",
+      "options": {
+        "牛奶": "牛奶",
+        "鸡蛋": "鸡蛋",
+        "鱼类": "鱼类",
+        "虾蟹贝类": "虾蟹贝类",
+        "坚果": "坚果",
+        "花生": "花生",
+        "大豆": "大豆",
+        "麦麸": "麦麸",
+        "紫外线": "紫外线",
+        "菊科植物": "菊科植物",
+        "芒果": "芒果",
+        "番茄": "番茄",
+        "芹菜": "芹菜",
+        "葡萄": "葡萄",
+        "柠檬 / 柑橘": "柠檬 / 柑橘",
+        "其他过敏原": "其他过敏原",
+        "none": "以上均无"
+      },
+      "minimum_items": 1,
+      "core": "allergies",
+      "conversion": "names",
+      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。"
+    },
+    {
+      "id": "diagnosed_deficiencies",
+      "stage": "health",
+      "text": "是否曾被专业人士诊断营养素缺乏？",
+      "kind": "multi",
+      "options": {
+        "维生素 A": "维生素 A",
+        "维生素 B 族": "维生素 B 族",
+        "维生素 C": "维生素 C",
+        "维生素 D": "维生素 D",
+        "维生素 E": "维生素 E",
+        "钙": "钙",
+        "铁": "铁",
+        "锌": "锌",
+        "其他营养素": "其他营养素",
+        "none": "以上均无"
+      },
+      "minimum_items": 1,
+      "core": "diagnosed_deficiencies",
+      "conversion": "names",
+      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。"
+    },
+    {
+      "id": "existing_supplements",
+      "stage": "health",
+      "text": "目前是否正在使用补剂？",
+      "kind": "multi",
+      "options": {
+        "none": "没有",
+        "other": "有真实补剂 / 成分不清楚",
+        "mock_omega3_fish": "鱼源 Omega-3（模拟）",
+        "mock_omega3_algae": "藻源 Omega-3（模拟）",
+        "mock_b12": "B12（模拟）",
+        "mock_fiber": "膳食纤维（模拟）",
+        "mock_multi_standard": "基础营养组合（模拟）",
+        "mock_multi_vegan": "纯素基础组合（模拟）"
+      },
+      "minimum_items": 1,
+      "core": "existing_supplements",
+      "conversion": "empty_none"
+    }
+  ],
+  "reference_catalog": [
+    {
+      "id": "ashwagandha",
+      "name": "南非醉茄",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "curcumin",
+      "name": "姜黄素",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "iron",
+      "name": "铁",
+      "category": "矿物质",
+      "status": "reference_only"
+    },
+    {
+      "id": "algae",
+      "name": "海藻油",
+      "category": "脂肪酸",
+      "status": "reference_only"
+    },
+    {
+      "id": "gaba",
+      "name": "GABA",
+      "category": "其他成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "vitamin_c",
+      "name": "维生素 C",
+      "category": "维生素",
+      "status": "reference_only"
+    },
+    {
+      "id": "carnitine",
+      "name": "左旋肉碱",
+      "category": "其他成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "astaxanthin",
+      "name": "虾青素",
+      "category": "类胡萝卜素",
+      "status": "reference_only"
+    },
+    {
+      "id": "flavonoid",
+      "name": "柠檬黄酮",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "hyaluronic",
+      "name": "透明质酸 / 神经酰胺",
+      "category": "复合成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "grapeseed",
+      "name": "葡萄籽提取物",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "selenium",
+      "name": "硒",
+      "category": "矿物质",
+      "status": "reference_only"
+    },
+    {
+      "id": "vitamin_d",
+      "name": "维生素 D3",
+      "category": "维生素",
+      "status": "reference_only"
+    },
+    {
+      "id": "probiotic",
+      "name": "益生菌复合配方",
+      "category": "微生物配方",
+      "status": "reference_only"
+    },
+    {
+      "id": "biotin",
+      "name": "生物素 / 锯棕榈",
+      "category": "复合成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "bacopa",
+      "name": "假马齿苋",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "fiber",
+      "name": "膳食纤维",
+      "category": "膳食成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "glucosamine",
+      "name": "氨糖 / 软骨素",
+      "category": "复合成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "calcium",
+      "name": "钙 / D3 / K2",
+      "category": "复合成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "lutein",
+      "name": "叶黄素复合配方",
+      "category": "类胡萝卜素",
+      "status": "reference_only"
+    }
+  ]
+}

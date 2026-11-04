@@ -67,6 +67,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/wellness/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer Wellness */
+        post: operations["answer_wellness_api_sessions__session_id__wellness_answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/profile": {
         parameters: {
             query?: never;
@@ -1100,6 +1117,10 @@ export interface components {
             advisor_reply?: components["schemas"]["AdvisorReply"] | null;
             /** Advisor Turns */
             advisor_turns?: components["schemas"]["AdvisorTurn"][];
+            /** Wellness */
+            wellness?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
         };
         /** ValidationError */
         ValidationError: {
@@ -1113,6 +1134,20 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WellnessAnswerRequest */
+        WellnessAnswerRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Base Wellness Revision */
+            base_wellness_revision: number;
+            /** Schema Version */
+            schema_version: string;
+            /** Question Id */
+            question_id: string;
+            value: components["schemas"]["JsonValue"];
         };
         /** AllOf */
         AllOf: {
@@ -1440,6 +1475,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_wellness_api_sessions__session_id__wellness_answers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WellnessAnswerRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

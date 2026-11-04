@@ -91,6 +91,9 @@ class SessionRecord(BaseModel):
     llm_calls: list[LLMCallRef] = Field(default_factory=list)
     advisor_reply: AdvisorReply | None = None
     advisor_turns: list[AdvisorTurn] = Field(default_factory=list)
+    wellness_answers: dict[str, JsonValue] = Field(default_factory=dict)
+    wellness_revision: int = 0
+    wellness_schema: dict[str, JsonValue] | None = None
 
 
 class Command(Contract):
@@ -102,6 +105,13 @@ class ProfilePatch(Command):
     updates: dict[str, JsonValue] = Field(min_length=1)
     kind: Literal["initial", "correction", "life_change"] = "correction"
     resolve_input_id: str | None = None
+
+
+class WellnessAnswerRequest(Command):
+    base_wellness_revision: int = Field(ge=0)
+    schema_version: str
+    question_id: str
+    value: JsonValue
 
 
 class AnswerRequest(Command):
@@ -177,6 +187,7 @@ class SessionView(Contract):
     input_review: InputReview | None = None
     advisor_reply: AdvisorReply | None = None
     advisor_turns: list[AdvisorTurn] = Field(default_factory=list)
+    wellness: dict[str, JsonValue] = Field(default_factory=dict)
 
 
 class ExtractionResponse(Contract):
