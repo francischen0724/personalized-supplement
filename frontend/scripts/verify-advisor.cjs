@@ -171,4 +171,3 @@ const checks = {}, errors = [];
     throw e;
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });
-
