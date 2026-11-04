@@ -137,6 +137,7 @@ class AssessmentService:
         return digest(
             {
                 "profile_version": state.profile.version,
+                "wellness_revision": state.wellness_revision,
                 "constraints": state.constraints.model_dump(mode="json"),
                 "run_id": state.current_run_id,
                 "pending": state.pending.id if state.pending else None,
@@ -296,41 +297,55 @@ class AssessmentService:
             if question is None:
                 raise ServiceError(422, "QUESTION_NOT_APPLICABLE", "此题不属于当前所选目标。")
             validate_answer(question, command.value)
-            state.wellness_schema = schema
-            before = state.wellness_answers.get(question["id"])
-            state.wellness_answers[question["id"]] = command.value
-            state.wellness_revision += 1
-            updates = profile_updates(state, question, command.value)
-            if updates:
-                self.profiles.commit(
-                    state,
-                    work,
-                    updates,
-                    source="questionnaire",
-                    raw_text=json.dumps(
-                        {
-                            "question": question["text"],
-                            "answer": command.value,
-                            "mapped_values": updates,
-                        },
-                        ensure_ascii=False,
-                    ),
-                )
-            self.event(
-                work,
-                state,
-                "wellness_answered",
-                question_id=question["id"],
-                question=question,
-                before=before,
-                answer=command.value,
-                revision=state.wellness_revision,
-                schema_version=schema["version"],
-                mapped_fields=updates,
-                request_id=command.request_id,
-            )
+            reply = self.view(state).advisor_reply
+            if (
+                reply
+                and reply.proposed_wellness_value is not None
+                and reply.wellness_question_id != question["id"]
+            ):
+                raise ServiceError(409, "INPUT_PENDING", "请先处理这次回答的差异。")
+            self.apply_wellness_answer(work, state, question, command.value, command.request_id)
 
         return self._command(session_id, "wellness_answer", command, execute)
+
+    def apply_wellness_answer(
+        self, work, state, question, value, request_id, *, source="questionnaire", raw_text=None
+    ):
+        """Shared transactional write after question, value and revision validation."""
+        schema = schema_for(state)
+        state.wellness_schema = schema
+        before = state.wellness_answers.get(question["id"])
+        state.wellness_answers[question["id"]] = value
+        state.wellness_revision += 1
+        updates = profile_updates(state, question, value)
+        if updates:
+            self.profiles.commit(
+                state,
+                work,
+                updates,
+                source=source,
+                raw_text=raw_text
+                or json.dumps(
+                    {"question": question["text"], "answer": value, "mapped_values": updates},
+                    ensure_ascii=False,
+                ),
+            )
+        self.event(
+            work,
+            state,
+            "wellness_answered",
+            question_id=question["id"],
+            question=question,
+            before=before,
+            answer=value,
+            revision=state.wellness_revision,
+            schema_version=schema["version"],
+            mapped_fields=updates,
+            request_id=request_id,
+            source=source,
+            raw_text=raw_text,
+        )
+        state.advisor_reply = None
 
     def patch(self, session_id: str, command: ProfilePatch) -> dict:
         def execute(work, state):
@@ -653,6 +668,9 @@ class AssessmentService:
         return self._command(session_id, "discard_input", command, execute)
 
     def _generate(self, work: Work, state: SessionRecord) -> RecommendationRun:
+        reply = self.view(state).advisor_reply
+        if reply and reply.proposed_wellness_value is not None:
+            raise ServiceError(409, "INPUT_PENDING", "请先处理待确认的问卷回答。")
         assessment = self.controller.decide(state)
         if assessment.status != "READY_FOR_DEMO":
             raise ServiceError(

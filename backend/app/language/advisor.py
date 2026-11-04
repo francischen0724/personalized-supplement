@@ -20,6 +20,7 @@ from app.language.service import OUTCOMES, LanguageService, unique_object
 from app.repository import ServiceError
 from app.service import digest
 from app.services.profiles import identifier, now
+from app.services.wellness import effective_answers, eligible_questions, validate_answer
 
 
 class BudgetInput(Contract):
@@ -29,22 +30,32 @@ class BudgetInput(Contract):
     quote: str
 
 
+class WellnessInput(Contract):
+    question_id: str
+    status: Literal["known", "ambiguous"]
+    value: str | int | float | list[str] | None
+    quote: str
+
+
 class AdvisorOutput(Contract):
     intent: Literal["UPDATE_PROFILE", "EXPLAIN_PLAN", "ADJUST_BUDGET", "UNKNOWN"]
     fields: list[ExtractedField] = Field(max_length=17)
     budget: BudgetInput | None
+    wellness_answer: WellnessInput | None = None
 
 
 class AdvisorPrompt(ExtractionPrompt):
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.version = "advisor-intent-v1.2"
+        self.version = "advisor-intent-v1.3"
         self.schema = AdvisorOutput.model_json_schema()
+        self.schema["required"].append("wellness_answer")
+        self.schema["properties"]["wellness_answer"].pop("default", None)
         self.schema["$defs"]["ExtractedField"]["properties"]["field_id"]["enum"] = [
             f.id for f in bundle.registry.fields
         ]
         self.instructions += """
-本入口同时识别意图，返回 intent、fields、budget 三个键。
+本入口同时识别意图，返回 intent、fields、budget、wellness_answer 四个键。
 UPDATE_PROFILE：用户回答问题或陈述/纠正生活情况。一次提取所有明确字段，
 即使它们不属于当前题；不要重复提取本次未提到的旧事实。只问解释时绝不提取画像。
 EXPLAIN_PLAN：询问当前组合为什么选择、数量依据或使用方式；fields=[]，budget=null。
@@ -67,6 +78,14 @@ sleep_hours使用ambiguous和null，等待用户明确实际时长。“作息�
 recent_dialogue 是真实历史对话的有限摘录，只用于理解指代，不是已确认事实。
 只从 current user text 提取有逐字依据的新事实；不能从历史回复或假设中补全字段。
 一般功能问答、中文支持、闲聊以及范围外问题保持 UNKNOWN，交给只读回答层回应。
+当提供 wellness_question 时，使用统一问卷模式，覆盖以上画像字段提取方式：
+fields 必须为 []。只解析当前 wellness_question 的回答，不能猜测下一题、改变题序，
+不能把当前题的“没有”推广到其他题。wellness_answer 含 question_id、status、value、quote。
+value 必须是该题 options 中的键（多选为键数组），或题目单位下的数字；quote 必须逐字来自本次输入。
+对于含糊、极端口语、无法精确对应选项或缺少单位的回答，status=ambiguous，value=null。
+已明确回答当前题时 intent=UPDATE_PROFILE；询问为什么问、概念含义、假设情景等不是回答，
+intent=UNKNOWN，wellness_answer=null。仅处理当前题，不把提前提及的其他话题算作已回答。
+未提供 wellness_question 时，wellness_answer=null，沿用上述画像与预算方式。
 """
         self.sha256 = hashlib.sha256(
             json.dumps(
@@ -79,10 +98,11 @@ recent_dialogue 是真实历史对话的有限摘录，只用于理解指代，�
     def messages(self, context):
         messages = super().messages(context)
         extra = getattr(context, "advisor_context", None)
-        if extra or context.recent_dialogue:
+        if extra or context.recent_dialogue or context.wellness_question:
             data = json.loads(messages[1]["content"])
             data["last_advisor_reply"] = extra
             data["recent_dialogue"] = context.recent_dialogue or []
+            data["wellness_question"] = context.wellness_question
             messages[1]["content"] = json.dumps(data, ensure_ascii=False)
         return messages
 
@@ -92,14 +112,28 @@ class MockAdvisorProvider(MockProvider):
 
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.prompt_version = f"advisor-mock-v1/{self.prompt_version}"
+        self.prompt_version = f"advisor-mock-v1.1/{self.prompt_version}"
         self.prompt_sha256 = hashlib.sha256(
             (self.prompt_sha256 + self.prompt_version).encode()
         ).hexdigest()
 
     def extract(self, context):
         text = context.text.strip()
-        if text in {"你支持中文吗？", "那你刚才说的是什么？"}:
+        sample = {"age": ("我26岁", 26), "goals": ("我想改善睡眠", ["sleep"])}
+        question_id = (context.wellness_question or {}).get("id")
+        if question_id in sample and text == sample[question_id][0]:
+            output = AdvisorOutput(
+                intent="UPDATE_PROFILE",
+                fields=[],
+                budget=None,
+                wellness_answer=WellnessInput(
+                    question_id=question_id,
+                    status="known",
+                    value=sample[question_id][1],
+                    quote=text,
+                ),
+            )
+        elif text in {"你支持中文吗？", "那你刚才说的是什么？", "这道题是什么意思？"}:
             output = AdvisorOutput(intent="UNKNOWN", fields=[], budget=None)
         elif text == "为什么推荐这些？":
             output = AdvisorOutput(intent="EXPLAIN_PLAN", fields=[], budget=None)
@@ -160,6 +194,9 @@ class AdvisorService:
                     raise ServiceError(409, "STALE_PROFILE_VERSION", "请同步最新资料。")
                 if state.pending or state.input_review:
                     raise ServiceError(409, "INPUT_REVIEW_REQUIRED", "请先确认或放弃上一段输入。")
+                current_reply = self.service.view(state).advisor_reply
+                if current_reply and current_reply.proposed_wellness_value is not None:
+                    raise ServiceError(409, "INPUT_REVIEW_REQUIRED", "请先处理问卷回答的差异。")
                 if state.stopped:
                     raise ServiceError(409, "ASSESSMENT_STOPPED", "请先继续评估。")
                 question = state.active_question if command.question_instance_id else None
@@ -167,6 +204,28 @@ class AdvisorService:
                     question is None or question.instance_id != command.question_instance_id
                 ):
                     raise ServiceError(409, "STALE_QUESTION_INSTANCE", "请使用当前问题。")
+                wellness_question = None
+                if getattr(command, "wellness_question_id", None):
+                    if command.base_wellness_revision != state.wellness_revision:
+                        raise ServiceError(
+                            409, "STALE_WELLNESS_VERSION", "问卷已更新，请同步进度。"
+                        )
+                    wellness_question = next(
+                        (
+                            q
+                            for q in eligible_questions(state)
+                            if q["id"] == command.wellness_question_id
+                        ),
+                        None,
+                    )
+                    if wellness_question is None:
+                        raise ServiceError(
+                            422, "QUESTION_NOT_APPLICABLE", "这道题已不适用于当前资料。"
+                        )
+                    if command.question_instance_id:
+                        raise ServiceError(
+                            422, "INVALID_QUESTION_CONTEXT", "请只提交一套问题上下文。"
+                        )
                 # Only the current server-authored reply, not a reconstructed transcript.
                 reply = self.service.view(state).advisor_reply
                 context = ExtractionContext(
@@ -175,6 +234,7 @@ class AdvisorService:
                     question,
                     reply.message if reply else None,
                     recent_dialogue(state),
+                    wellness_question,
                 )
                 binding = self.service.advisor_binding(state)
                 call = LLMCallRef(
@@ -206,6 +266,8 @@ class AdvisorService:
                     question_instance_id=command.question_instance_id,
                     entry="advisor",
                     interaction_mode=getattr(command, "interaction_mode", "review"),
+                    wellness_question_id=getattr(command, "wellness_question_id", None),
+                    base_wellness_revision=state.wellness_revision,
                 )
                 self.service.refresh(work, state)
                 work.save(state)
@@ -258,8 +320,20 @@ class AdvisorService:
         )
         if output.intent != "UPDATE_PROFILE" and extraction.fields:
             raise ValueError("non-profile intent cannot change facts")
-        if output.intent == "UPDATE_PROFILE" and not extraction.fields:
+        if (
+            output.intent == "UPDATE_PROFILE"
+            and not extraction.fields
+            and not output.wellness_answer
+        ):
             raise ValueError("empty update")
+        if output.wellness_answer:
+            candidate = output.wellness_answer
+            if output.intent != "UPDATE_PROFILE" or output.fields or output.budget:
+                raise ValueError("mixed questionnaire operation")
+            if not candidate.quote.strip() or candidate.quote not in text:
+                raise ValueError("invalid questionnaire quote")
+            if candidate.status == "ambiguous" and candidate.value is not None:
+                raise ValueError("ambiguous answer must not contain a value")
         if output.budget:
             if output.intent not in {"ADJUST_BUDGET", "UPDATE_PROFILE"}:
                 raise ValueError("unexpected budget")
@@ -300,7 +374,20 @@ class AdvisorService:
                 elif reason is None:
                     try:
                         output = self._validate(result, command.text)
-                    except (ValueError, TypeError, RecursionError):
+                        wellness_id = getattr(command, "wellness_question_id", None)
+                        if wellness_id and output.fields:
+                            raise ValueError("questionnaire answers must use shared schema")
+                        if output.wellness_answer:
+                            candidate = output.wellness_answer
+                            question = next(
+                                (q for q in eligible_questions(state) if q["id"] == wellness_id),
+                                None,
+                            )
+                            if question is None or candidate.question_id != wellness_id:
+                                raise ValueError("wrong question")
+                            if candidate.status == "known":
+                                validate_answer(question, candidate.value)
+                    except (ValueError, TypeError, RecursionError, ServiceError):
                         reason = "INVALID_OUTPUT"
                 if reason is None:
                     state.active_question = review.previous_question
@@ -312,6 +399,8 @@ class AdvisorService:
                         command.text,
                         conversation=getattr(command, "interaction_mode", "review")
                         == "conversation",
+                        wellness_question_id=getattr(command, "wellness_question_id", None),
+                        request_id=command.request_id,
                     )
                     reason = (
                         "PROPOSED"
@@ -356,7 +445,18 @@ class AdvisorService:
             )
             state.current_run_id = None
 
-    def _apply(self, work, state, call, output, text, *, conversation=False):
+    def _apply(
+        self,
+        work,
+        state,
+        call,
+        output,
+        text,
+        *,
+        conversation=False,
+        wellness_question_id=None,
+        request_id=None,
+    ):
         kind, message, constraints = (
             "clarification",
             "我可以整理个人资料、解释当前方案或调整预算。请具体描述其中一项；也可以使用选项填写。",
@@ -368,7 +468,50 @@ class AdvisorService:
                 "直接使用下方选项或填写答案即可。若选项不合适，可以补充说明，"
                 "整理后会请你确认。"
             )
-        if output.intent == "UPDATE_PROFILE":
+        if wellness_question_id:
+            current = next(q for q in eligible_questions(state) if q["id"] == wellness_question_id)
+            message = f"现在我们在了解：{current['text']} 可以使用上方选项，或具体描述这项情况。"
+        proposed_value = None
+        if output.wellness_answer:
+            candidate = output.wellness_answer
+            question = next(q for q in eligible_questions(state) if q["id"] == wellness_question_id)
+            previous = effective_answers(state).get(wellness_question_id)
+            if candidate.status == "ambiguous":
+                message = f"这项还不够明确：{question['text']} 可以选择上面的选项，或再具体说一下。"
+            elif (previous is not None and previous != candidate.value) or not conversation:
+                proposed_value = candidate.value
+                self._invalidate(work, state, "PENDING_CONFIRMATION")
+                message = (
+                    "这次回答与已保存的资料不同。是否使用新的回答？"
+                    if previous is not None
+                    else "请确认是否使用这次回答。"
+                )
+            elif previous == candidate.value:
+                message = "这项已经记录过了，可以继续下一题。"
+            else:
+                previous_profile_version = state.profile.version
+                self.service.apply_wellness_answer(
+                    work,
+                    state,
+                    question,
+                    candidate.value,
+                    request_id,
+                    source="free_text",
+                    raw_text=text,
+                )
+                self.service.event(
+                    work,
+                    state,
+                    "conversation_input_applied",
+                    policy="shared-questionnaire-v1",
+                    question_id=wellness_question_id,
+                    accepted_value=candidate.value,
+                    quotes={wellness_question_id: candidate.quote},
+                )
+                if state.profile.version != previous_profile_version:
+                    self._invalidate(work, state, "CONVERSATION_INPUT")
+                kind, message = "profile", "这项已记下，接着了解下一项。"
+        elif output.intent == "UPDATE_PROFILE":
             if conversation:
                 message = self._apply_conversation(work, state, output.fields, text)
                 kind = "profile"
@@ -439,6 +582,8 @@ class AdvisorService:
             run_id=state.current_run_id,
             proposed_constraints=constraints,
             can_stream=output.intent in {"EXPLAIN_PLAN", "UNKNOWN"},
+            wellness_question_id=wellness_question_id,
+            proposed_wellness_value=proposed_value,
         )
 
     def _apply_conversation(self, work, state, fields, text):

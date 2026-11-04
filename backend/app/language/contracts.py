@@ -40,6 +40,7 @@ class ExtractionContext:
     question: ActiveQuestion | None
     advisor_context: str | None = None
     recent_dialogue: list[dict] | None = None
+    wellness_question: dict | None = None
 
 
 @dataclass(frozen=True)

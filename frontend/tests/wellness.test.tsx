@@ -54,9 +54,49 @@ describe("standard questionnaire interaction", () => {
     expect(toggleChoice(["none"], "drug")).toEqual(["drug"]);
     expect(toggleChoice(["drug"], "none")).toEqual(["none"]);
   });
+  it("shares questions, progress and unsent selections when switching entry modes", () => {
+    const props = { session: session({ answers: { age: 26, pregnancy: "none" }, next_question_id: "goals" }), disabled: false, onAnswer: vi.fn(), onFinish: vi.fn() };
+    const { rerender } = render(<StandardQuestionnaire {...props}/>);
+    fireEvent.click(screen.getByRole("button", { name: "睡眠" }));
+    rerender(<StandardQuestionnaire {...props} assistant={q => <p>AI 解释：{q?.text}</p>}/>);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("选择本次目标");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "67");
+    expect(screen.getByRole("button", { name: "睡眠" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "上一题" }));
+    rerender(<StandardQuestionnaire {...props}/>);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(questions[1].text);
+    expect(screen.getByRole("button", { name: "均无" })).toHaveAttribute("aria-pressed", "true");
+  });
+  it("follows new backend branches after an AI answer and restores a pending conflict", () => {
+    const props = { disabled: false, onAnswer: vi.fn(), onFinish: vi.fn(), assistant: () => <p>AI 辅助</p> };
+    const { rerender } = render(<StandardQuestionnaire {...props} session={session()} advanceKey={0}/>);
+    const followup = { id: "sleep_onset", stage: "goals", kind: "single" as const, text: "入睡是否困难？", options: { yes: "是", no: "否" } };
+    const progressed = session({ answers: { age: 26, pregnancy: "none", goals: ["sleep"] }, questions: [...questions, followup], next_question_id: followup.id });
+    rerender(<StandardQuestionnaire {...props} session={progressed} advanceKey={1}/>);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(followup.text);
+    const pending = { ...progressed, advisor_reply: { wellness_question_id: "age", proposed_wellness_value: 27 } } as SessionView;
+    rerender(<StandardQuestionnaire {...props} session={pending} advanceKey={1}/>);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(questions[0].text);
+  });
 });
 
 describe("shared nutrition report", () => {
+  it("finishes the shared assessment before offering pack generation", () => {
+    const ready = session();
+    ready.assessment.status = "READY_FOR_DEMO";
+    ready.assessment.next_action.action = "GENERATE";
+    const onQuestionnaire = vi.fn();
+    const onGenerate = vi.fn();
+    const props = { config: { fields: { fields: [] } } as unknown as Config, disabled: false, onChat: vi.fn(), onQuestionnaire, onEdit: vi.fn(), onGenerate, onOptimize: vi.fn() };
+    const { rerender } = render(<NutritionReport {...props} session={ready}/>);
+    expect(screen.queryByRole("button", { name: "生成模拟组合" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "继续完成评估" }));
+    expect(onQuestionnaire).toHaveBeenCalledOnce();
+    expect(onGenerate).not.toHaveBeenCalled();
+    rerender(<NutritionReport {...props} session={{ ...ready, wellness: { ...survey, complete: true } } as SessionView}/>);
+    fireEvent.click(screen.getByRole("button", { name: "生成模拟组合" }));
+    expect(onGenerate).toHaveBeenCalledOnce();
+  });
   it("does not invent missing scores or a pack, and reference details never add a product", () => {
     render(<NutritionReport session={session()} config={{ fields: { fields: [] } } as unknown as Config} disabled={false} onChat={vi.fn()} onQuestionnaire={vi.fn()} onEdit={vi.fn()} onGenerate={vi.fn()} onOptimize={vi.fn()}/>);
     expect(screen.getAllByText("尚未填写")).toHaveLength(4);

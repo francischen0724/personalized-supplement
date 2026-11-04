@@ -29,6 +29,9 @@ ANSWER_INSTRUCTIONS = """你是 ABL Wellness Advisor，用自然、简洁、友�
 当前支持：确定性引导评估、模拟方案、人民币30天预算确认、资料纠正。
 引导对话中明确的新资料由独立输入流程记录，不重复核对；有歧义继续追问，旧资料冲突需选择。
 药物题可搜索NLM英文药名或手动录入；这是名称录入，不是药物相互作用检查。
+如果有 wellness_question，正在进行四阶段统一问卷，解释该题文字、选项和单位即可。
+不要用旧的核心问题替代当前题，不预测下一题或承诺跳过未知追问。当前界面只提供该题列出的选项。
+当前题以外的提前描述尚未记录；请说明会在相应阶段了解，不声称已经保存。
 单品增删/数量调整、USD、订单、订阅、真人营养师、RAG、穿戴设备暂未实现。
 不声称已经修改任何东西。不把假设、聊天记录或你以前的回复当成已确认画像。
 current_context 是服务端提供的当前快照；recent_dialogue仅是历史摘录，可能来自已失效方案。
@@ -37,7 +40,7 @@ current_context 是服务端提供的当前快照；recent_dialogue仅是历史�
 如果当前没有有效方案，不能使用历史方案作为当前推荐，只解释已有信息或当前问题。
 这是只读自然回答层，实际更改通过独立的结构化输入流程完成；冲突和预算仍需确认。
 """
-PROMPT_VERSION = "advisor-answer-v1.1"
+PROMPT_VERSION = "advisor-answer-v1.2"
 PROMPT_HASH = hashlib.sha256(ANSWER_INSTRUCTIONS.encode()).hexdigest()
 MAX_TURNS = 6  # State is a small working window; append-only events retain the audit trail.
 
@@ -161,6 +164,16 @@ class AnswerService:
         self.service, self.provider = service, provider
 
     def _context(self, work, state, text):
+        from app.services.wellness import eligible_questions, schema_for
+
+        question = next(
+            (
+                q
+                for q in eligible_questions(state)
+                if q["id"] == state.advisor_reply.wellness_question_id
+            ),
+            None,
+        )
         run = next((r for r in work.runs(state.id) if r.id == state.current_run_id), None)
         if self.service.controller.decide(state).status != "READY_FOR_DEMO":
             run = None
@@ -171,7 +184,15 @@ class AnswerService:
                 if value.confirmed and value.status == "known"
             },
             "status": state.assessment.status,
-            "active_question": state.active_question.text if state.active_question else None,
+            "active_question": question["text"]
+            if question
+            else state.active_question.text
+            if state.active_question
+            else None,
+            "wellness_question": question,
+            "assessment_stage": schema_for(state)["stages"].get(question["stage"])
+            if question
+            else None,
             "constraints": state.constraints.model_dump(mode="json"),
             "saved_reply": state.advisor_reply.message,
             "daily_plan": {

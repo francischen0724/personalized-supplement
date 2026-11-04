@@ -55,6 +55,8 @@ class AdvisorReply(Contract):
     run_id: str | None = None
     proposed_constraints: PackConstraints | None = None
     can_stream: bool = False
+    wellness_question_id: str | None = None
+    proposed_wellness_value: JsonValue = None
 
 
 class AdvisorTurn(Contract):
@@ -163,6 +165,8 @@ class ExtractProfileRequest(Command):
 
 class AdvisorMessageRequest(ExtractProfileRequest):
     interaction_mode: Literal["review", "conversation"] = "review"
+    wellness_question_id: str | None = None
+    base_wellness_revision: int | None = Field(default=None, ge=0)
 
 
 class ProposalRequest(Command):

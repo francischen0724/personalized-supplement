@@ -450,6 +450,10 @@ export interface components {
              * @enum {string}
              */
             interaction_mode: "review" | "conversation";
+            /** Wellness Question Id */
+            wellness_question_id?: string | null;
+            /** Base Wellness Revision */
+            base_wellness_revision?: number | null;
         };
         /** AdvisorReply */
         AdvisorReply: {
@@ -472,6 +476,9 @@ export interface components {
              * @default false
              */
             can_stream: boolean;
+            /** Wellness Question Id */
+            wellness_question_id?: string | null;
+            proposed_wellness_value?: components["schemas"]["JsonValue"];
         };
         /** AdvisorReplyRequest */
         AdvisorReplyRequest: {
