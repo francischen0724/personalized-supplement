@@ -56,7 +56,6 @@ describe("sidebar respects the server gate", () => {
 it("keeps explanations read-only and budget changes an explicit callback", () => {
   const optimize = vi.fn(), edit = vi.fn(), describe = vi.fn();
   render(<AdvisorResult run={run} session={session} disabled={false} onOptimize={optimize} onEdit={edit} onDescribe={describe}/>);
-  fireEvent.click(screen.getByText("也可以使用快捷操作"));
   fireEvent.click(screen.getByRole("button", { name: "为什么推荐这些？" }));
   expect(screen.getByText("这份方案的依据")).toBeVisible();
   expect(optimize).not.toHaveBeenCalled(); expect(edit).not.toHaveBeenCalled(); expect(describe).not.toHaveBeenCalled();
@@ -109,30 +108,23 @@ it("does not send a Chinese IME Enter event", () => {
   expect(submit).toHaveBeenCalledOnce();
 });
 
-it("accepts numeric answers without interpreting text", () => {
-  const answer = vi.fn();
-  const question = { feature_id: "age", text: "你的年龄？", help_text: "填写周岁。", options: {} } as ActiveQuestion;
-  render(<AdvisorQuestion question={question} field={{ id: "age", label: "年龄", value_type: "integer", minimum: 0, maximum: 120 } as FieldSpec} disabled={false} onAnswer={answer}/>);
-  const submit = screen.getByRole("button", { name: "发送回答" });
-  expect(submit).toBeDisabled();
-  fireEvent.change(screen.getByRole("spinbutton", { name: "年龄" }), { target: { value: "25.5" } });
-  expect(submit).toBeDisabled();
-  fireEvent.change(screen.getByRole("spinbutton", { name: "年龄" }), { target: { value: "25" } });
-  fireEvent.click(submit);
-  expect(answer).toHaveBeenCalledWith("answer", 25);
+it("shows numeric questions as messages with only the shared composer", () => {
+  const question = { feature_id: "age", text: "你的年龄？", options: {} } as ActiveQuestion;
+  const field = { id: "age", label: "年龄", value_type: "integer" } as FieldSpec;
+  render(<><AdvisorQuestion question={question} field={field} disabled={false} onAnswer={vi.fn()}/><AdvisorComposer health={{ language_provider: "openai" } as Health} text="" field={field} onChange={vi.fn()} onSubmit={vi.fn()} disabled={false}/></>);
+  expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "发送回答" })).not.toBeInTheDocument();
+  expect(screen.getByPlaceholderText("输入你的年龄，例如 26…")).toBeVisible();
 });
 
-it("allows explicit named safety answers without auxiliary actions or assuming none", () => {
-  const answer = vi.fn();
-  const question = { feature_id: "medications", text: "正在使用什么药物？", help_text: "请填写名称。", options: {} } as ActiveQuestion;
-  render(<AdvisorQuestion question={question} field={{ id: "medications", label: "药物", value_type: "string_list" } as FieldSpec} disabled={false} onAnswer={answer}/>);
+it("routes named safety answers into the shared composer without assuming none", () => {
+  const answer = vi.fn(), enterNames = vi.fn();
+  const question = { feature_id: "medications", text: "正在使用什么药物？", options: {} } as ActiveQuestion;
+  render(<AdvisorQuestion question={question} field={{ id: "medications", label: "药物", value_type: "string_list" } as FieldSpec} disabled={false} onAnswer={answer} onEnterNames={enterNames}/>);
   for (const text of ["这一步怎么回答？", "也可以一起补充的事项", "不确定", "暂不回答", "保留进度"]) expect(screen.queryByText(text)).not.toBeInTheDocument();
-  expect(answer).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "填写名称" }));
-  expect(screen.getByRole("button", { name: "发送回答" })).toBeDisabled();
-  fireEvent.change(screen.getByRole("textbox", { name: "药物" }), { target: { value: "Demo " } });
-  expect(screen.getByRole("textbox", { name: "药物" })).toHaveValue("Demo ");
-  fireEvent.change(screen.getByRole("textbox", { name: "药物" }), { target: { value: "演示药物甲，演示药物乙" } });
-  fireEvent.click(screen.getByRole("button", { name: "发送回答" }));
-  expect(answer).toHaveBeenCalledWith("answer", ["演示药物甲", "演示药物乙"]);
+  expect(enterNames).toHaveBeenCalledOnce();
+  expect(answer).not.toHaveBeenCalled();
+  expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 });

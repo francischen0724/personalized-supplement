@@ -30,7 +30,7 @@ const checks = {}, errors = [];
     await tools.getByRole('button', { name, exact: true }).click(); await stable();
   }
   async function describe(text) { await page.locator('#advisor-message').fill(text); await page.getByRole('button', { name: '发送', exact: true }).click(); await stable(); }
-  async function quick() { const panel = active.locator('.advisor-actions'); if (await panel.getAttribute('open') === null) await panel.locator('summary').click(); }
+  async function quick() { await active.locator('.advisor-actions').waitFor(); }
   async function generate() { await page.getByRole('button', { name: '查看我的演示方案', exact: true }).click(); await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor(); }
   async function download(scope, name) {
     const pending = page.waitForEvent('download');

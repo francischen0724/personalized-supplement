@@ -31,8 +31,8 @@ fs.mkdirSync(out, { recursive: true });
   async function reply(q, field, value) {
     await bubble.getByRole('heading', { name: q.text, exact: true }).waitFor();
     if (typeof value === 'number') {
-      await bubble.getByRole('spinbutton', { name: field.label, exact: true }).fill(String(value));
-      await bubble.getByRole('button', { name: '发送回答', exact: true }).click();
+      await page.locator('#advisor-message').fill(String(value));
+      await page.getByRole('button', { name: '发送', exact: true }).click();
     } else if (Array.isArray(value)) {
       for (const label of value.length ? value.map(v => q.options[v]) : ['没有']) await bubble.getByRole('button', { name: label, exact: true }).click();
       if (value.length) await bubble.getByRole('button', { name: '发送选择', exact: true }).click();
@@ -53,10 +53,19 @@ fs.mkdirSync(out, { recursive: true });
     const answers = { ...demos.presets.find(p => p.id === 'P07').updates, selected_goals: ['basic_nutrition', 'sleep_energy'], primary_goal: 'sleep_energy', sleep_hours: 6.5, sleep_quality: 'unrested', late_caffeine: false };
     await start();
     assert.equal((await state()).active_question.feature_id, 'age');
+    assert.equal(await page.getByRole('textbox').count(), 1);
+    assert.equal(await page.getByRole('spinbutton').count(), 0);
+    const style = await bubble.evaluate(el => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor }));
+    assert.equal(style.border, '0px'); assert.equal(style.background, 'rgba(0, 0, 0, 0)');
     assert.equal(await page.locator('#advisor-message').isVisible(), true);
     for (const text of ['这一步怎么回答？', '也可以一起补充的事项', '不确定', '暂不回答', '保留进度']) assert.equal(await bubble.getByText(text, { exact: true }).count(), 0);
     assert.equal((await audit()).llm_calls.length, 0);
     await page.screenshot({ path: path.join(out, 'guided-desktop.png') });
+    await page.locator('#advisor-message').fill('25.5');
+    await page.getByRole('button', { name: '发送', exact: true }).click();
+    await page.getByRole('alert').getByText(/整数/).waitFor();
+    assert.equal((await state()).assessment.profile.version, 0);
+    assert.equal(languageRequests.length, 0);
     while ((await state()).active_question) {
       const q = (await state()).active_question;
       const field = config.fields.fields.find(f => f.id === q.feature_id);
@@ -69,7 +78,7 @@ fs.mkdirSync(out, { recursive: true });
         assert.equal(sid(), id); assert.equal((await state()).active_question.instance_id, q.instance_id);
         await page.locator('.chat-turn').first().waitFor();
         assert.equal(await page.locator('.chat-turn').count(), 1);
-        assert.equal(await page.locator('.chat-user-message').getByText('26 岁', { exact: true }).count(), 1);
+        assert.equal(await page.locator('.chat-user-message').getByText('26', { exact: true }).count(), 1);
         assert.equal(await page.locator('#advisor-message').isVisible(), true);
         await page.waitForFunction(() => [...document.querySelectorAll('.chat-options button')].at(-1).getBoundingClientRect().bottom < document.querySelector('.advisor-composer').getBoundingClientRect().top);
         await page.screenshot({ path: path.join(out, 'guided-mobile.png') });
@@ -102,8 +111,8 @@ fs.mkdirSync(out, { recursive: true });
       await reply(q, config.fields.fields.find(f => f.id === q.feature_id), answers[q.feature_id]);
     }
     await bubble.getByRole('button', { name: '填写名称', exact: true }).click();
-    await bubble.getByRole('textbox').fill('虚构测试药物');
-    await bubble.getByRole('button', { name: '发送回答', exact: true }).click(); await stable();
+    await page.locator('#advisor-message').fill('虚构测试药物');
+    await page.getByRole('button', { name: '发送', exact: true }).click(); await stable();
     assert.equal((await state()).assessment.status, 'REVIEW_REQUIRED');
     assert.equal((await audit()).llm_calls.length, 0);
     assert.equal(await page.getByRole('complementary', { name: '个人方案侧栏' }).count(), 0);

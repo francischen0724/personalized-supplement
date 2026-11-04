@@ -88,6 +88,16 @@ const safety = '补充一下：孕期和哺乳期对我不适用；我没有使�
     assert.equal(explained.advisor_reply.kind, 'explanation');
     assert.deepEqual(explained.assessment.profile, before.assessment.profile);
     assert.equal(explained.current_run_id, before.current_run_id);
+    const replyText = page.locator('.progressive-text').last();
+    assert.equal(await replyText.getAttribute('data-revealing'), 'true');
+    assert((await replyText.innerText()).length < explained.advisor_reply.message.length);
+    await shot('reply-revealing');
+    await page.waitForFunction(message => [...document.querySelectorAll('.progressive-text')].at(-1).textContent === message, explained.advisor_reply.message);
+    await shot('reply-complete');
+    await page.reload(); await page.getByText('已恢复上次评估进度', { exact: true }).waitFor();
+    assert.equal(await page.locator('.progressive-text').last().innerText(), explained.advisor_reply.message);
+    assert.equal(await page.locator('[data-revealing="true"]').count(), 0);
+    checks.progressive_reply_and_instant_history = true;
     checks.readonly_explanation = true;
     const proposed = await say(real ? '这个组合有点贵，我希望每个月最多花200元，帮我调整一下。' : '把每月预算控制在200元。');
     assert.equal(proposed.advisor_reply.kind, 'budget');

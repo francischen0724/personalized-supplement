@@ -173,3 +173,61 @@
   .chat-assistant-message { padding: 16px; }
   .chat-assistant-message h2 { font-size: 18px; }
 }
+
+/* A single conversation canvas; structured forms remain in Standard Assessment. */
+.app-shell:has(.chat-layout) { max-width: none; padding: 0; background: #fff; }
+.app-shell:has(.chat-layout) .site-header { height: 66px; padding: 0 28px; background: #fff; }
+.app-shell:has(.chat-layout) .advisor-toolbar { height: 42px; padding: 8px 28px; justify-content: flex-start; gap: 22px; }
+.app-shell:has(.chat-layout) .advisor-toolbar > span { display: none; }
+.app-shell:has(.chat-layout) .toolbar-profile { margin-left: auto; }
+.chat-layout, .chat-layout.assessment-only { width: 100%; max-width: none; height: calc(100dvh - 108px); min-height: 460px; border: 0; border-top: 1px solid #e8e9e3; border-radius: 0; margin: 0; background: #fff; }
+.chat-layout { grid-template-columns: minmax(0, 1fr) minmax(340px, 29%); }
+.chat-layout.assessment-only { grid-template-columns: minmax(0, 1fr); }
+.chat-layout .advisor-conversation { background: #fff; }
+.chat-layout .conversation-heading { display: none; }
+.chat-layout .conversation-scroll { padding: 30px 32px 20px; }
+.conversation-content { max-width: 800px; margin: 0 auto; }
+.chat-layout .advisor-intro, .chat-layout .chat-assistant-history, .chat-layout .chat-assistant-message { display: grid; grid-template-columns: 25px minmax(0, 1fr); gap: 14px; align-items: start; padding: 0; margin: 0 0 24px; background: none; border: 0; border-radius: 0; }
+.message-avatar { display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 29px; color: #7b8b6c; flex-shrink: 0; }
+.chat-layout .advisor-intro p, .chat-layout .chat-assistant-history p, .chat-layout .chat-assistant-message h2, .chat-layout .chat-assistant-message p { font-size: 17px; line-height: 1.85; font-weight: 400; margin: 0; letter-spacing: 0; }
+.chat-layout .chat-turn { margin-top: 0; }
+.chat-layout .chat-user-message { font-size: 16px; line-height: 1.75; margin: 12px 0 28px auto; padding: 10px 18px; max-width: 85%; border-radius: 24px 24px 4px 24px; }
+.chat-layout .chat-options { gap: 9px; margin: 18px 0 8px; }
+.chat-layout .chat-options button { font-size: 14px; padding: 8px 17px; background: #fff; border-color: #aebca2; }
+.chat-layout .chat-options button:hover:not(:disabled), .chat-layout .chat-options button[aria-pressed=true] { background: #edf4dc; }
+.chat-layout .advisor-composer { border-top: 1px solid #ecece6; padding: 18px 32px 8px; background: #fff; }
+.composer-inner { max-width: 800px; margin: auto; }
+.composer-input-row { display: flex; align-items: flex-end; gap: 12px; border: 1px solid #d9ded3; border-radius: 29px; padding: 9px 10px 9px 22px; box-shadow: 0 0 0 1px #f0f1eb; }
+.composer-input-row:focus-within { border-color: #8ca379; box-shadow: 0 0 0 2px #e9efdf; }
+.chat-layout .composer-input-row textarea { flex: 1; min-width: 0; height: 38px; min-height: 38px; max-height: 120px; border: 0; border-radius: 0; outline: none; padding: 5px 0; background: transparent; line-height: 28px; font-size: 16px; resize: none; }
+.composer-send { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #244b3c; color: #fff; flex-shrink: 0; }
+.composer-context { display: flex; align-items: center; gap: 10px; margin: 0 14px 9px; font-size: 12px; color: var(--muted); }
+.composer-context button { font-size: 19px; line-height: 1; }
+.composer-error { margin: 8px 14px 0; font-size: 12px; color: #9a4f32; }
+.chat-layout .composer-data-note { margin: 9px 14px 0; font-size: 10px; color: #7c8378; }
+.chat-layout .advisor-mode-notice { padding: 6px max(32px, calc((100% - 800px) / 2)) 10px; font-size: 10px; border: 0; background: #fff; }
+.chat-layout .working-indicator { background: none; border: 0; padding: 0 0 16px 39px; }
+.chat-layout .advisor-response { font-size: 16px; margin-left: 39px; }
+.chat-layout .advisor-actions { margin-left: 39px; padding-top: 14px; }
+.chat-layout .advisor-actions > p { color: var(--muted); font-size: 12px; }
+.chat-layout .advisor-sidebar { background: #f8f8f3; border-color: #e8e9e3; padding: 26px 22px; }
+.chat-layout .advisor-sidebar .pack-section { background: #fff; }
+.chat-layout .active-advisor-card > .surface h1, .chat-layout .advisor-result > .surface h1 { font-size: 22px; }
+.typing-cursor { display: inline-block; width: 2px; height: 1em; background: #6f8b57; margin-left: 3px; vertical-align: -2px; animation: blink .7s step-end infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .typing-cursor { animation: none; } }
+@media (max-width: 999px) {
+  .chat-layout, .chat-layout.assessment-only { display: block; height: auto; min-height: 0; }
+  .chat-layout .advisor-conversation { height: calc(100dvh - 108px); min-height: 430px; }
+}
+@media (max-width: 520px) {
+  .app-shell:has(.chat-layout) .site-header { height: 60px; padding: 0 17px; }
+  .app-shell:has(.chat-layout) .advisor-toolbar { height: 40px; padding: 7px 17px; gap: 14px; }
+  .chat-layout .advisor-conversation { height: calc(100dvh - 100px); }
+  .chat-layout .conversation-scroll { padding: 26px 17px 16px; }
+  .chat-layout .advisor-intro, .chat-layout .chat-assistant-history, .chat-layout .chat-assistant-message { grid-template-columns: 22px minmax(0, 1fr); gap: 10px; }
+  .chat-layout .advisor-intro p, .chat-layout .chat-assistant-history p, .chat-layout .chat-assistant-message h2, .chat-layout .chat-assistant-message p { font-size: 16px; }
+  .chat-layout .advisor-composer { padding: 12px 16px 5px; }
+  .chat-layout .advisor-mode-notice { padding: 5px 26px 8px; }
+  .chat-layout .advisor-response { margin-left: 32px; }
+}
