@@ -1,5 +1,14 @@
 # 实施进度
 
+## Persona 参考 Demo 改造（2026-11-03）
+
+- [x] 实际走通 Persona 标准测评与 AI 评估到结果，验证 AI 结果后解释、组删除、数量调整和结账表单；保存公开前端参考，形成 [Demo 改造设计](PERSONA_DEMO_DESIGN.md)。
+- [ ] 将现有评估与确认呈现在连续 Advisor 中，增加同步方案侧栏。
+- [ ] 完成结果后解释、预算调整及画像更新；受限意图解析按设计增加。
+- [ ] 单品数量偏好与英文/USD 如纳入演示，分别扩展契约并验收。
+
+用户本轮确定优先完成消费者 Demo；Scientific Evidence Extraction、Wearable Data Analysis 暂缓。当前应用仍为 M3 0.6.0，本轮完成调研与设计，不代表界面改造已上线。设计分支 `codex/persona-demo-design`。
+
 ## V1 Foundation（2026-10-30 开始）
 
 - [x] M3：固定 SKU + 每日模拟方案 MVP 完成；SQLite 181 项、PostgreSQL 196 项、前端 23 项、浏览器与远程 Linux 验收通过。另用一条虚构描述实际调用 OpenAI 验证连接到每日方案。见 [M3 实施计划](M3_PLAN.md) 与 [验收记录](M3_VALIDATION.md)。专业规则未提供，继续模拟；不做工厂、订单或履约。开发分支 `codex/m3-daily-plans`，以 `foundation-m2-20261030` 为基线。
