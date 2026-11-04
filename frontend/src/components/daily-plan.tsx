@@ -44,7 +44,7 @@ export function DailyPlanDetails({ run }: { run: RecommendationRun }) {
   return <>
     <p className="muted">以下模拟组合每天相同，展示 {plan.days} 天的方案。</p>
     <div className="product-list">{plan.lines.map((line, index) => <article className="daily-product" key={line.sku_id}>
-      <div className="product"><div className={`product-art tone-${index % 3}`} aria-hidden="true"><span>知养</span><Leaf size={25}/><small>DEMO</small></div>
+      <div className="product"><div className={`product-art tone-${index % 3}`} aria-hidden="true"><span>ABL</span><Leaf size={25}/><small>DEMO</small></div>
         <div className="product-info"><h3>{line.name}</h3><p className="daily-quantity">每日 {line.units_per_day} {units[line.form]} · {plan.days} 天共 {line.total_units} {units[line.form]}</p>
           {line.explanations.map((explanation, i) => <p key={i}>{explanation}</p>)}</div>
         <div className="product-price"><strong>{money(line.period_cost_cents)}</strong><span>/ {plan.days} 天</span></div></div>

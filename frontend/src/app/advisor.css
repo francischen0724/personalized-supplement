@@ -1,0 +1,110 @@
+/* Stage A: presentation only; all decision states come from SessionView. */
+.app-shell:has(.advisor-workspace) { max-width: 1800px; padding: 0 32px; }
+.app-shell:has(.advisor-workspace) .site-header { height: 76px; }
+.advisor-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 2px; color: var(--muted); font-size: 12px; }
+.advisor-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 36%); border: 1px solid var(--line); border-radius: 18px; background: #fffefa; overflow: hidden; height: calc(100dvh - 155px); min-height: 520px; margin-bottom: 32px; }
+.advisor-conversation { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: #fffefa; }
+.conversation-heading { display: flex; align-items: center; gap: 12px; padding: 20px 28px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.conversation-heading h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.conversation-heading .pill { margin-left: auto; }
+.conversation-scroll { overflow-y: auto; position: relative; overscroll-behavior: contain; padding: 30px clamp(22px, 3vw, 58px); scrollbar-gutter: stable; flex: 1; min-height: 0; }
+.advisor-intro { display: flex; gap: 14px; align-items: flex-start; }
+.advisor-avatar { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; background: var(--sage); }
+.advisor-intro strong { font-size: 14px; }
+.advisor-intro p { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.conversation-note { font-size: 12px; color: var(--muted); margin: 18px 0 26px 52px; }
+.recovery-note { display: flex; align-items: flex-start; gap: 10px; border: 1px dashed #cbd3c3; background: #f5f7ef; border-radius: 10px; padding: 14px; margin: 22px 0; font-size: 12px; color: #55654e; }
+.recovery-note svg { flex-shrink: 0; margin-top: 3px; }
+.recovery-note p { margin-top: 4px; color: var(--muted); }
+.advisor-turn { padding: 16px 0 24px; border-top: 1px solid #eef0e7; }
+.turn-prompt { font-size: 14px; margin-bottom: 16px; white-space: pre-wrap; }
+.turn-answer { max-width: 85%; margin-left: auto; background: #23483d; color: #fffefa; border-radius: 16px 16px 3px 16px; padding: 14px 18px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.turn-speaker { font-size: 10px; color: #d3dfc7; }
+.turn-answer p { margin-top: 4px; }
+.turn-receipt { display: flex; justify-content: flex-end; align-items: center; gap: 5px; font-size: 10px; color: var(--muted); margin-top: 7px; }
+.active-advisor-card { outline: none; scroll-margin-top: 20px; }
+.active-advisor-card > .surface, .advisor-result > .surface { padding: 26px 0; border: 0; border-radius: 0; background: transparent; }
+.active-advisor-card .surface h1 { font-size: clamp(23px, 2.1vw, 30px); line-height: 1.55; }
+.active-advisor-card .question-card { min-height: 0; }
+.active-advisor-card .lead { font-size: 14px; line-height: 1.9; margin-bottom: 24px; }
+.active-advisor-card .choices { grid-template-columns: 1fr; }
+.active-advisor-card .mock-examples > div { grid-template-columns: 1fr; }
+.active-advisor-card .mock-examples button { font-size: 12px; }
+.active-advisor-card .question-options { flex-wrap: wrap; }
+.advisor-mode-notice { border-top: 1px solid var(--line); padding: 13px 28px; color: var(--muted); font-size: 11px; flex-shrink: 0; background: #fcfcf6; }
+.advisor-mode-notice .data-notice { margin: 10px 0 0; }
+.advisor-sidebar { overflow-y: auto; overscroll-behavior: contain; padding: 26px; background: #f4f5ee; border-left: 1px solid var(--line); min-width: 0; scrollbar-gutter: stable; }
+.sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sidebar-heading .eyebrow { margin: 0; font-size: 11px; letter-spacing: 1.5px; }
+.sidebar-status { padding: 26px 0; }
+.sidebar-status h2 { font-size: 26px; font-weight: 500; }
+.sidebar-status p { color: var(--muted); font-size: 13px; line-height: 1.9; margin: 8px 0 14px; }
+.sidebar-symbol { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #e4ead8; margin-bottom: 22px; }
+.sidebar-next { padding: 16px; background: #e9eedf; border-radius: 10px; margin-bottom: 22px; }
+.sidebar-next p { font-size: 13px; margin-top: 5px; }
+.sidebar-pending { background: #fbf8ee; border: 1px solid #e9e0c9; padding: 16px; border-radius: 10px; margin-bottom: 24px; font-size: 12px; }
+.sidebar-pending dl > div { padding-top: 14px; }
+.sidebar-pending dt { color: var(--muted); }
+.sidebar-pending dd { margin: 5px 0 0; }
+.sidebar-pending blockquote { color: #7a806e; font-size: 11px; margin: 6px 0 0; }
+.sidebar-pending .pill { margin-left: 8px; }
+.sidebar-profile { padding-top: 22px; margin-top: 12px; border-top: 1px solid var(--line); }
+.sidebar-profile > summary { font-weight: 600; font-size: 14px; }
+.sidebar-profile .profile-summary { margin-top: 20px; }
+.sidebar-profile .profile-summary .section-heading { display: none; }
+.sidebar-profile .profile-summary dl > div { grid-template-columns: 105px 1fr; font-size: 12px; }
+.sidebar-profile .text-button { margin-top: 16px; }
+.advisor-sidebar .pack-section { padding: 20px; border-radius: 12px; }
+.advisor-sidebar .pack-section .section-heading { flex-wrap: wrap; gap: 8px; }
+.advisor-sidebar .pack-section h2 { font-size: 16px; }
+.advisor-sidebar .product { flex-wrap: wrap; gap: 12px; padding: 18px 0; }
+.advisor-sidebar .product-art { display: none; }
+.advisor-sidebar .product-info { flex: 1 1 180px; min-width: 0; }
+.advisor-sidebar .product-info h3 { font-size: 14px; }
+.advisor-sidebar .product-info p { font-size: 12px; }
+.advisor-sidebar .product-price { margin-left: auto; }
+.advisor-sidebar .product-price strong { font-size: 21px; }
+.advisor-sidebar .ingredient-detail summary, .advisor-sidebar .ingredient-totals summary { font-size: 12px; }
+.advisor-sidebar .pack-total { flex-wrap: wrap; gap: 10px; }
+.advisor-sidebar .pack-total strong { font-size: 25px; }
+.advisor-sidebar .plan-downloads .actions { gap: 10px; }
+.advisor-result .lifestyle { border: 0; background: #f3f6ec; border-radius: 12px; padding: 20px; margin-top: 24px; }
+.advisor-result .lifestyle .section-heading { flex-wrap: wrap; gap: 8px; }
+.advisor-result .lifestyle h2 { font-size: 16px; }
+.advisor-actions { margin: 6px 0 22px; }
+.advisor-actions > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.advisor-actions button { padding: 10px 15px; border: 1px solid #b8c8ac; border-radius: 30px; font-size: 12px; }
+.advisor-actions button:hover:not(:disabled), .advisor-actions button[aria-pressed=true] { background: #e7eddf; border-color: #688559; }
+.advisor-result .budget-card, .advisor-result .explanation-panel, .advisor-result .alternatives { padding: 24px; border: 1px solid var(--line); border-radius: 12px; margin: 20px 0; }
+.explanation-panel h2 { font-size: 18px; }
+.explanation-panel p { margin-top: 14px; font-size: 13px; line-height: 1.9; }
+.mobile-plan-link { display: none; }
+@media (max-width: 999px) {
+  .app-shell:has(.advisor-workspace) { padding: 0 20px; }
+  .advisor-layout { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .conversation-scroll { overflow: visible; padding: 24px; }
+  .advisor-sidebar { overflow: visible; border-left: 0; border-top: 1px solid var(--line); }
+  .mobile-plan-link { display: inline-flex; }
+  .advisor-toolbar > span { display: none; }
+  .advisor-sidebar .pack-section { padding: 24px; }
+  #personal-plan { scroll-margin-top: 16px; }
+}
+@media (max-width: 520px) {
+  .app-shell:has(.advisor-workspace) { padding: 0 12px; }
+  .app-shell:has(.advisor-workspace) .site-header { height: 70px; }
+  .app-shell:has(.advisor-workspace) .brand-en { display: none; }
+  .conversation-heading { padding: 18px; gap: 8px; }
+  .conversation-heading h2 { font-size: 14px; }
+  .conversation-heading .pill { font-size: 9px; padding: 3px 7px; }
+  .conversation-scroll { padding: 20px 18px; }
+  .advisor-sidebar { padding: 24px 18px; }
+  .advisor-mode-notice { padding: 13px 18px; }
+  .conversation-note { margin-left: 0; }
+  .turn-answer { max-width: 93%; font-size: 13px; }
+  .active-advisor-card .surface h1 { font-size: 24px; }
+  .active-advisor-card .lead { font-size: 13px; }
+  .active-advisor-card .button { font-size: 12px; }
+  .active-advisor-card .resolution-options { flex-direction: column; gap: 14px; }
+  .advisor-result .budget-card, .advisor-result .explanation-panel { padding: 18px; }
+  .advisor-sidebar .pack-section { padding: 18px; }
+}

@@ -36,7 +36,7 @@ export function useDemo() {
       let savedId: string | null = null;
       try { savedId = localStorage.getItem(STORAGE_KEY); } catch { /* Session still works without browser storage. */ }
       if (queryId || savedId) {
-        try { await sync(queryId || savedId!); setLinkedSession(Boolean(queryId)); }
+        try { await sync(queryId || savedId!); setLinkedSession(true); }
         catch (err) {
           if (err instanceof ApiError && err.status === 404) {
             try { localStorage.removeItem(STORAGE_KEY); } catch { /* Optional persistence. */ }

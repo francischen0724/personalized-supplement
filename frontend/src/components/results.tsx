@@ -21,19 +21,31 @@ export function BudgetEditor({ constraints, disabled, onOptimize }: { constraint
 }
 
 export function Results({ run, session, config, disabled, onOptimize, onEdit, onDescribe }: { run: RecommendationRun; session: SessionView; config: Config; disabled: boolean; onOptimize: (constraints: Constraints) => void; onEdit: () => void; onDescribe: () => void }) {
-  const names = frozenProductNames(run);
   return <div className="results"><div className="result-title"><Eyebrow>从你的信息，找到适合的选择</Eyebrow><h1>你的营养探索方案</h1><p className="lead">基于你已确认的日常信息，生成这一份 Demo 组合。</p><span className="pill"><Check size={13}/> 与当前信息一致</span></div>
     <div className="result-grid"><div className="result-main">
       <div className="surface"><ProfileSummary session={session} config={config} title="你的情况"/><div className="actions"><button className="button secondary small" disabled={disabled} onClick={onEdit}>修改我的信息</button><button className="text-button" disabled={disabled} onClick={onDescribe}>用一句话更新<ArrowUpRight size={15}/></button></div></div>
-      <section className="surface lifestyle"><div className="section-heading"><h2><Leaf size={22}/> 先从日常做起</h2><span className="small-label">生活方式提示</span></div>
+      <LifestyleInsights run={run}/>
+      <PlanContents run={run} disabled={disabled}/>
+      <PlanExclusions run={run}/>
+    </div><aside className="result-aside"><BudgetEditor key={run.id} constraints={session.constraints} disabled={disabled} onOptimize={onOptimize}/><div className="aside-note"><Leaf size={20}/><h3>适合，比更多重要。</h3><p>组合可以随你的预算和日常变化而调整。每次修改，都会重新评估。</p></div></aside></div>
+  </div>;
+}
+
+export function LifestyleInsights({ run }: { run: RecommendationRun }) {
+  return <section className="surface lifestyle"><div className="section-heading"><h2><Leaf size={22}/> 先从日常做起</h2><span className="small-label">生活方式提示</span></div>
         {(run.insight_ids || []).length ? (run.insight_ids || []).map(id => <article className="insight" key={id}><h3>{insightTitles[id] || "日常观察"}</h3><p>{run.explanations?.[id] || "当前记录没有提供此项解释。"}</p></article>) : <p className="muted">当前已确认的信息未触发额外的生活方式提示。</p>}
-      </section>
-      <section className="surface pack-section"><div className="section-heading"><h2>已选 Demo 营养组合</h2><span className="pill neutral">{run.selected_product_ids.length} 种模拟商品</span></div>
+      </section>;
+}
+
+export function PlanContents({ run, disabled }: { run: RecommendationRun; disabled: boolean }) {
+  return <section className="surface pack-section"><div className="section-heading"><h2>已选 Demo 营养组合</h2><span className="pill neutral">{run.selected_product_ids.length} 种模拟商品</span></div>
         {!run.selected_product_ids.length ? <div className="empty-pack"><div className="icon-bubble"><Leaf size={28}/></div><h3>这一次，可以不添加。</h3><p>根据当前演示规则，没有需要加入的新增模拟补充剂。</p><small>这是当前信息与组合限制下的演示结果，不代表对营养状况的诊断。</small></div> : <DailyPlanDetails run={run}/>}
         <div className="pack-total"><span>30 天模拟总价</span><strong>{money(run.total_monthly_cost_cents)}<small> / 30 天</small></strong></div><p className="fine-print">价格、成分与数量均为模拟资料，不提供实际服用建议。报价仅含商品，不含税费、包装和运费。</p>
         <PlanDownloads run={run} disabled={disabled}/>
-      </section>
-      <details className="surface alternatives"><summary>其他候选为什么未选<span>{Object.keys(run.exclusions || {}).length} 项</span></summary><div>{Object.entries(run.exclusions || {}).map(([id, codes]) => <article key={id}><h3>{names[id] || id}</h3><ul>{codes.map(code => <li key={code}>{exclusionCopy[code] || "后端未选入此项，详见演示记录。"}</li>)}</ul></article>)}</div></details>
-    </div><aside className="result-aside"><BudgetEditor key={run.id} constraints={session.constraints} disabled={disabled} onOptimize={onOptimize}/><div className="aside-note"><Leaf size={20}/><h3>适合，比更多重要。</h3><p>组合可以随你的预算和日常变化而调整。每次修改，都会重新评估。</p></div></aside></div>
-  </div>;
+      </section>;
+}
+
+export function PlanExclusions({ run, open }: { run: RecommendationRun; open?: boolean }) {
+  const names = frozenProductNames(run);
+  return <details className="surface alternatives" open={open}><summary>其他候选为什么未选<span>{Object.keys(run.exclusions || {}).length} 项</span></summary><div>{Object.entries(run.exclusions || {}).map(([id, codes]) => <article key={id}><h3>{names[id] || id}</h3><ul>{codes.map(code => <li key={code}>{exclusionCopy[code] || "后端未选入此项，详见演示记录。"}</li>)}</ul></article>)}</div></details>;
 }

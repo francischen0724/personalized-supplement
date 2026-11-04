@@ -2,11 +2,13 @@
 
 基于已确认用户信息、显式规则和可追溯决策的个性化营养配置 Demo。
 
+**2026-11-03：Advisor Stage A 已实现，待用户体验验收。** ABL 连续对话与个人方案侧栏、对话内资料确认 / 冲突处理、刷新恢复真实进度。M3 后端契约未变；33 项前端、181 项后端回归与真实浏览器检查通过。见 [阶段 A 说明与验收](docs/ADVISOR_STAGE_A.md)。Intent Router、单品调整和英文 / USD 留到后续阶段。
+
 **当前交付：M3 / 0.6.0，固定 SKU → 可追溯每日模拟方案。** 支持成分/标签口径、有限允许数量、30 天组合、快照、JSON/CSV 导出及独立重放；仍使用六件模拟商品。MVP 仅包含用户评估到个人方案，不含下单、工厂或履约。见 [M3 验收](docs/M3_VALIDATION.md)、[实施范围](docs/M3_PLAN.md) 和 [公司资料接入清单](docs/M3_DATA_HANDOFF.md)。
 
 **2026-10-30：V1 Foundation M1/M2 本地与远程 Linux 验收通过。** 已完成 A+ 设计包、PostgreSQL 适配、迁移/回退工具、本地数据库容器及自动检查；业务规则、问答和前端保持 V0 0.5.1。查看 [设计入口](docs/V1_FOUNDATION.md)、[本轮验收](docs/M2_VALIDATION.md) 和 [PostgreSQL 启动说明](docs/POSTGRES_GUIDE.md)。
 
-启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；完整复验继续使用 `.\scripts\validate-m2.ps1`（已包含 M3 检查）。原 SQLite 默认方式继续可用，原数据不自动搬迁。当前开发分支为 `codex/m3-daily-plans`，M2 基线 `foundation-m2-20261030` 和 `v0.5.1` 保留。
+启动 PostgreSQL 版：`.\scripts\start-postgres-demo.ps1`；完整复验继续使用 `.\scripts\validate-m2.ps1`（已包含 M3 检查）。原 SQLite 默认方式继续可用，原数据不自动搬迁。当前界面分支为 `codex/advisor-ui`；M3、M2 与 `v0.5.1` 基线保留。
 
 Stage 6 测试前修正版 **0.5.1** 已准备：修正蛋奶素分支和未选原因、补充安全分支测试，原业务规则数量与提问优先级不变。当前等待用户体验反馈，见 [修正说明](docs/STAGE6_PRECHECK.md) 和 [逐项测试](docs/STAGE6_USER_TEST.md)。
 “知养”已完成真实 Provider 浏览器闭环、主动故障恢复、案例回放和纯源码安装验证。默认 Mock 无需密钥；所有领域判断仍由后端负责。真实提取复测严格匹配 10/12，两个已知语义差异保留，不宣称语言质量全绿。
