@@ -12,7 +12,7 @@ describe("honest conversation restoration", () => {
   it("restores progress without synthesizing messages from profile data", () => {
     render(<AdvisorHistory sessionId="s"/>);
     expect(screen.getByText("已恢复上次评估进度")).toBeVisible();
-    expect(screen.getByText(/此前的聊天文字暂不恢复/)).toBeVisible();
+    expect(screen.getByText(/此标签页没有此前的聊天记录/)).toBeVisible();
     expect(screen.queryByText("你的输入或操作")).not.toBeInTheDocument();
   });
   it("never shows another session's transcript", () => {
@@ -21,10 +21,10 @@ describe("honest conversation restoration", () => {
   });
   it("retains the actual earlier question and answer, labeled as historical interactions", () => {
     render(<AdvisorHistory sessionId="s" conversation={{ sessionId: "s", origin: "new", turns: [{ id: "t", prompt: "这次关注什么？", text: "睡眠与精力", profileVersion: 1 }] }}/>);
-    expect(screen.getByText("这次关注什么？")).not.toBeVisible();
-    fireEvent.click(screen.getByText("查看本页已完成的交流（1）"));
     expect(screen.getByText("这次关注什么？")).toBeVisible();
     expect(screen.getByText("睡眠与精力")).toBeVisible();
+    expect(screen.getAllByText("睡眠与精力")).toHaveLength(1);
+    expect(screen.queryByText(/查看本页已完成/)).not.toBeInTheDocument();
     expect(screen.queryByText(/画像版本/)).not.toBeInTheDocument();
     expect(screen.queryByText("已恢复上次评估进度")).not.toBeInTheDocument();
   });
@@ -71,9 +71,11 @@ it("keeps explanations read-only and budget changes an explicit callback", () =>
 it("shows a budget proposal without applying it until explicit confirmation", () => {
   const confirm = vi.fn(), dismiss = vi.fn();
   const proposal = { ...session, advisor_reply: { id: "p", kind: "budget", message: "请确认预算", context_fingerprint: "test", proposed_constraints: { monthly_budget_cents: 20000, max_products: 4 } } } as SessionView;
-  render(<AdvisorResponseCard session={proposal} disabled={false} onConfirm={confirm} onDismiss={dismiss}/>);
+  const { rerender } = render(<AdvisorResponseCard session={proposal} disabled={false} onConfirm={confirm} onDismiss={dismiss}/>);
   expect(screen.getByText("修改为")).toBeVisible();
   expect(confirm).not.toHaveBeenCalled();
+  rerender(<AdvisorResponseCard session={proposal} disabled={false} onConfirm={confirm} onDismiss={dismiss} messageInHistory/>);
+  expect(screen.queryByText("请确认预算")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "确认预算并更新方案" }));
   expect(confirm).toHaveBeenCalledWith("p");
   expect(dismiss).not.toHaveBeenCalled();
@@ -82,7 +84,7 @@ it("shows a budget proposal without applying it until explicit confirmation", ()
 it("submits an explicit chat option while preserving free-text input", () => {
   const answer = vi.fn(), submit = vi.fn();
   const question: ActiveQuestion = { instance_id: "q1", question_id: "pregnancy", action: "ASK", clarification_number: 0, feature_id: "pregnancy_lactation_status", text: "目前是否处于孕期或哺乳期？", help_text: "请按实际情况回答。", options: { not_applicable: "不适用", pregnant: "孕期" } };
-  render(<><AdvisorQuestion question={question} field={{ id: question.feature_id, label: "孕哺状态", value_type: "enum" } as FieldSpec} disabled={false} onAnswer={answer} onStop={vi.fn()}/><AdvisorComposer health={{ language_provider: "openai" } as Health} text="也可以自由回答" onChange={vi.fn()} onSubmit={submit} disabled={false}/></>);
+  render(<><AdvisorQuestion question={question} field={{ id: question.feature_id, label: "孕哺状态", value_type: "enum" } as FieldSpec} disabled={false} onAnswer={answer}/><AdvisorComposer health={{ language_provider: "openai" } as Health} text="也可以自由回答" onChange={vi.fn()} onSubmit={submit} disabled={false}/></>);
   fireEvent.click(screen.getByRole("button", { name: "不适用" }));
   expect(answer).toHaveBeenCalledWith("answer", "not_applicable");
   expect(submit).not.toHaveBeenCalled();
@@ -107,10 +109,10 @@ it("does not send a Chinese IME Enter event", () => {
   expect(submit).toHaveBeenCalledOnce();
 });
 
-it("accepts numeric answers without interpreting text and retains unknown", () => {
+it("accepts numeric answers without interpreting text", () => {
   const answer = vi.fn();
   const question = { feature_id: "age", text: "你的年龄？", help_text: "填写周岁。", options: {} } as ActiveQuestion;
-  render(<AdvisorQuestion question={question} field={{ id: "age", label: "年龄", value_type: "integer", minimum: 0, maximum: 120 } as FieldSpec} disabled={false} onAnswer={answer} onStop={vi.fn()}/>);
+  render(<AdvisorQuestion question={question} field={{ id: "age", label: "年龄", value_type: "integer", minimum: 0, maximum: 120 } as FieldSpec} disabled={false} onAnswer={answer}/>);
   const submit = screen.getByRole("button", { name: "发送回答" });
   expect(submit).toBeDisabled();
   fireEvent.change(screen.getByRole("spinbutton", { name: "年龄" }), { target: { value: "25.5" } });
@@ -118,16 +120,13 @@ it("accepts numeric answers without interpreting text and retains unknown", () =
   fireEvent.change(screen.getByRole("spinbutton", { name: "年龄" }), { target: { value: "25" } });
   fireEvent.click(submit);
   expect(answer).toHaveBeenCalledWith("answer", 25);
-  fireEvent.click(screen.getByRole("button", { name: "不确定" }));
-  expect(answer).toHaveBeenLastCalledWith("unknown");
 });
 
-it("allows explicit named safety answers and help without assuming none", () => {
+it("allows explicit named safety answers without auxiliary actions or assuming none", () => {
   const answer = vi.fn();
   const question = { feature_id: "medications", text: "正在使用什么药物？", help_text: "请填写名称。", options: {} } as ActiveQuestion;
-  render(<AdvisorQuestion question={question} field={{ id: "medications", label: "药物", value_type: "string_list" } as FieldSpec} disabled={false} onAnswer={answer} onStop={vi.fn()}/>);
-  fireEvent.click(screen.getByText("这一步怎么回答？"));
-  expect(screen.getByText("请填写名称。")).toBeVisible();
+  render(<AdvisorQuestion question={question} field={{ id: "medications", label: "药物", value_type: "string_list" } as FieldSpec} disabled={false} onAnswer={answer}/>);
+  for (const text of ["这一步怎么回答？", "也可以一起补充的事项", "不确定", "暂不回答", "保留进度"]) expect(screen.queryByText(text)).not.toBeInTheDocument();
   expect(answer).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "填写名称" }));
   expect(screen.getByRole("button", { name: "发送回答" })).toBeDisabled();

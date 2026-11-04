@@ -2,6 +2,8 @@
 
 ## Persona 参考 Demo 改造（2026-11-03）
 
+- [x] 同日交互精简：移除题下辅助操作，历史问答连续展示、同标签页刷新恢复，不重复显示答案；42 项前端检查及三组浏览器流程通过。后端契约与推荐规则不变。见 [引导与连续聊天](GUIDED_ONBOARDING.md)。
+
 - [x] 用户批准引导优先：默认进入确定性聊天提问，点选/数字/名称直接回答，输入框用于补充说明。真实 Provider 配置下完整 16 题到方案 0 次模型调用；见 [本轮说明与定位](GUIDED_ONBOARDING.md)，当前分支 `codex/guided-onboarding`。
 
 - [x] 第二轮交互反馈：追问与选项放在助手消息内，输入框固定在底部；明确区分标准测评，选项回答不调用 LLM。切换低成本 GPT-6 Luna，真实对照及完整浏览器流程通过。见 [Chatbox 与模型](ADVISOR_CHATBOX_AND_MODEL.md)，历史分支 `codex/advisor-chatbox`。

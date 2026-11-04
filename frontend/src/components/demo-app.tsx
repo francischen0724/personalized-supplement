@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Check, ClipboardList, Leaf, MessageCircle, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { useDemo } from "@/lib/use-demo";
+import { readConversation, saveConversation } from "@/lib/conversation";
 import { assessmentScreen, currentRun } from "@/lib/view";
 import { fieldValue, reviewCopy, validInput } from "@/lib/display";
 import type { ActiveQuestion, Audit, Config, FormValue, Health, SessionView } from "@/lib/types";
@@ -14,16 +15,15 @@ import { AdvisorComposer, AdvisorHistory, AdvisorModeNotice, AdvisorQuestion, Ad
 
 type Mode = "home" | "describe" | "assessment" | "edit" | "fallback-edit";
 
-function Question({ question, config, disabled, onAnswer, onStop, onDescribe }: { question: ActiveQuestion; config: Config; disabled: boolean; onAnswer: (action: string, value?: FormValue) => void; onStop: () => void; onDescribe: () => void }) {
+function Question({ question, config, disabled, onAnswer, onDescribe }: { question: ActiveQuestion; config: Config; disabled: boolean; onAnswer: (action: string, value?: FormValue) => void; onDescribe: () => void }) {
   const [value, setValue] = useState<FormValue>(undefined);
   const spec = config.fields.fields.find(f => f.id === question.feature_id);
   if (!spec) return <div className="surface">问题配置已变化，请同步进度或重新开始评估。</div>;
   const field = { ...spec, options: question.options };
   return <section className="surface question-card"><Eyebrow>{field.safety_critical ? "先确认演示适用范围" : question.action === "CLARIFY" ? "再了解具体一点" : "更了解你的日常"}</Eyebrow><h1>{question.text}</h1><p className="lead">{question.help_text}</p>
-    {question.action === "CLARIFY" && <div className="notice amber">这项信息还不够明确，可以补充，也可以选择暂不回答。</div>}
+    {question.action === "CLARIFY" && <div className="notice amber">这项信息还不够明确，请补充具体情况。</div>}
     <FieldInput field={field} value={value} onChange={setValue} disabled={disabled}/>
     <div className="actions"><button className="button primary" disabled={disabled || !validInput(field, value)} onClick={() => onAnswer("answer", value)}>确认，继续<Arrow/></button><button className="text-button" disabled={disabled} onClick={onDescribe}><MessageCircle size={16}/>用一句话回答</button></div>
-    <div className="question-options"><button disabled={disabled} onClick={() => onAnswer("unknown")}>不确定</button><span>·</span><button disabled={disabled} onClick={() => onAnswer("decline")}>暂不回答</button><button className="stop-button" disabled={disabled} onClick={onStop}>先到这里，保留进度</button></div>
   </section>;
 }
 
@@ -73,14 +73,24 @@ export function DemoApp() {
     active.focus({ preventScroll: true });
     if (chatRef.current && (entryMode === "ai" || window.matchMedia("(min-width: 1000px)").matches)) {
       window.scrollTo({ top: 0, behavior: "instant" });
-      chatRef.current.scrollTo({ top: conversation?.turns.length || (window.innerWidth < 1000 && screen === "question") ? active.offsetTop - (window.innerWidth < 1000 ? 16 : 100) : 0, behavior: "instant" });
+      const lastReply = conversation?.turns.at(-1)?.reply;
+      const target = lastReply && lastReply.id === session?.advisor_reply?.id
+        ? chatRef.current.querySelector<HTMLElement>(".chat-turn:last-child .chat-assistant-history:last-child") || active : active;
+      chatRef.current.scrollTo({ top: conversation?.turns.length || (window.innerWidth < 1000 && screen === "question") ? target.offsetTop - (window.innerWidth < 1000 ? 16 : 100) : 0, behavior: "instant" });
     } else if (conversation?.turns.length) active.scrollIntoView({ block: "start", behavior: "instant" });
-  }, [route, mode]);
+  }, [route, mode, conversation?.sessionId, conversation?.turns.length]);
   useEffect(() => { setAudit(undefined); }, [session]);
   useEffect(() => {
     if (!session) return;
     try { setEntryMode(localStorage.getItem(`abl-entry-${session.assessment.session_id}`) === "standard" ? "standard" : "ai"); } catch { /* Default to the AI entry. */ }
   }, [session?.assessment.session_id]);
+
+  useEffect(() => {
+    if (!session) return;
+    const id = session.assessment.session_id;
+    setConversation(previous => previous?.sessionId === id ? previous : readConversation(id) || { sessionId: id, origin: "restored", turns: [] });
+  }, [session?.assessment.session_id]);
+  useEffect(() => { if (conversation) saveConversation(conversation); }, [conversation]);
 
   function rememberEntry(id: string, value: "ai" | "standard") {
     setEntryMode(value);
@@ -94,18 +104,18 @@ export function DemoApp() {
     }
   }
 
-  function record(fresh: SessionView, message: string, prompt?: string, kind: "message" | "action" = "action") {
+  function record(fresh: SessionView, message: string, prompt?: string, kind: "message" | "action" = "action", includeReply = false) {
     const sessionId = fresh.assessment.session_id;
     setConversation(previous => ({
       sessionId, origin: previous?.sessionId === sessionId ? previous.origin : "restored",
       turns: [...(previous?.sessionId === sessionId ? previous.turns : []), {
-        id: crypto.randomUUID(), text: message, prompt, kind, profileVersion: fresh.assessment.profile.version, runId: fresh.current_run_id || undefined,
+        id: crypto.randomUUID(), text: message, prompt, kind, ...(includeReply && fresh.advisor_reply ? { reply: { id: fresh.advisor_reply.id, text: fresh.advisor_reply.message } } : {}), profileVersion: fresh.assessment.profile.version, runId: fresh.current_run_id || undefined,
       }],
     }));
   }
   async function send(suffix: string, payload: object = {}, method = "POST", message: string, prompt?: string) {
     const fresh = await demo.command(suffix, payload, method);
-    if (fresh) { record(fresh, message, prompt, suffix === "/advisor" || suffix === "/answers" ? "message" : "action"); if (suffix === "/answers" && entryMode === "ai") await continueAfterConfirmation(fresh); }
+    if (fresh) { record(fresh, message, prompt, suffix === "/advisor" || suffix === "/answers" ? "message" : "action", suffix === "/advisor"); if (suffix === "/answers" && entryMode === "ai") await continueAfterConfirmation(fresh); }
     return fresh;
   }
   function go(next: Mode) { demo.clearError(); setLocalError(""); setMode(next); }
@@ -167,16 +177,16 @@ export function DemoApp() {
         <div className={`advisor-layout ${showPlan ? "" : "assessment-only"} ${entryMode === "ai" ? "chat-layout" : ""}`}><section className="advisor-conversation" aria-label="Advisor 对话" id="advisor-dialog">
           <div className="conversation-heading"><MessageCircle size={20}/><h2>{entryMode === "ai" ? "ABL Advisor" : "标准测评"}</h2><span className="pill neutral">资料由你确认</span></div>
           <div className="conversation-scroll" ref={chatRef}>
-            <AdvisorHistory conversation={conversation} sessionId={session.assessment.session_id} chat={entryMode === "ai"}/>
+            <AdvisorHistory conversation={conversation} sessionId={session.assessment.session_id}/>
             <div className="active-advisor-card" ref={activeRef} tabIndex={-1}>
               {busy || seeding ? <div className="working-indicator" aria-live="polite"><Busy text={seeding ? "正在载入虚构演示资料…" : mode === "describe" ? "正在整理，请稍候。你的信息会先交给你确认。" : "正在同步你的选择…"}/></div> : null}
-              <AdvisorResponseCard session={session} disabled={disabled} onConfirm={id => void send("/advisor/confirm", { reply_id: id }, "POST", "确认预算修改并更新方案。")} onDismiss={id => void send("/advisor/dismiss", { reply_id: id }, "POST", "保留原预算。")}/>
+              <AdvisorResponseCard messageInHistory={conversation?.sessionId === session.assessment.session_id && conversation.turns.some(turn => turn.reply?.id === session.advisor_reply?.id)} session={session} disabled={disabled} onConfirm={id => void send("/advisor/confirm", { reply_id: id }, "POST", "确认预算修改并更新方案。")} onDismiss={id => void send("/advisor/dismiss", { reply_id: id }, "POST", "保留原预算。")}/>
               {mode === "describe" ? <section className="chat-assistant-message"><span className="chat-speaker"><Leaf size={17}/>ABL Advisor</span><h2>{questionContext?.text || "你希望先关注什么？"}</h2><p>{questionContext?.help_text || "可以在下方说说饮食、作息和目标，一次告诉我多项信息。我会先整理，再请你确认。"}</p><DataNotice health={health}/><button className="text-button" disabled={disabled} onClick={() => go("assessment")}>跟着问题逐步回答</button></section>
         : mode === "edit" || mode === "fallback-edit" ? <ProfileEditor key={`${mode}-${session.assessment.profile.version}`} session={session} config={config} disabled={disabled} fallback={mode === "fallback-edit"} onCancel={() => go("assessment")} onSave={async (updates, kind) => { const fresh = await send("/profile", { updates, kind, ...(mode === "fallback-edit" ? { resolve_input_id: session.input_review?.call_id } : {}) }, "PATCH", describeUpdates(updates, config), "修改个人资料"); await continueAfterConfirmation(fresh); }}/>
         : screen === "confirmation" ? <ConfirmationCard key={session.pending_proposal!.id} proposal={session.pending_proposal!} config={config} disabled={disabled} onConfirm={async payload => { const fresh = await send("/profile/confirm", payload, "POST", "确认这次整理的信息。"); await continueAfterConfirmation(fresh); }} onReject={() => void send("/profile/reject", { proposal_id: session.pending_proposal!.id }, "POST", "放弃这次候选资料。")}/>
         : screen === "fallback" ? <Fallback session={session} health={health} disabled={disabled} onManual={() => go("fallback-edit")} onRetry={() => void retryExtraction()} onDiscard={() => void send("/extract-profile/discard", { call_id: session.input_review!.call_id }, "POST", "放弃这段描述，继续评估。")}/>
         : screen === "processing" ? <section className="surface state-card"><Busy text="正在理解你的描述…"/><h1>整理好后，请你来确认。</h1><p className="lead">页面会自动同步进度。你也可以放弃这次整理，再继续测评。</p><button className="button secondary" disabled={disabled} onClick={() => void send("/extract-profile/discard", { call_id: session.input_review!.call_id }, "POST", "放弃这段描述，继续评估。")}>放弃这次整理</button></section>
-        : screen === "question" ? entryMode === "ai" ? <AdvisorQuestion key={session.active_question!.instance_id} question={session.active_question!} field={config.fields.fields.find(f => f.id === session.active_question!.feature_id)!} disabled={disabled} onAnswer={(action, value) => void answerQuestion(action, value)} onStop={() => void send("/stop", {}, "POST", "先到这里，保留进度。")} pendingSafety={(session.assessment.unresolved_safety_fields || []).map(id => config.fields.fields.find(f => f.id === id)?.label || id)}/> : <Question key={session.active_question!.instance_id} question={session.active_question!} config={config} disabled={disabled} onAnswer={(action, value) => void answerQuestion(action, value)} onStop={() => void send("/stop", {}, "POST", "先到这里，保留进度。")} onDescribe={() => describe(session.active_question!)}/>
+        : screen === "question" ? entryMode === "ai" ? <AdvisorQuestion key={session.active_question!.instance_id} question={session.active_question!} field={config.fields.fields.find(f => f.id === session.active_question!.feature_id)!} disabled={disabled} onAnswer={(action, value) => void answerQuestion(action, value)}/> : <Question key={session.active_question!.instance_id} question={session.active_question!} config={config} disabled={disabled} onAnswer={(action, value) => void answerQuestion(action, value)} onDescribe={() => describe(session.active_question!)}/>
         : screen === "ready" && run ? <AdvisorResult key={run.id} run={run} session={session} disabled={disabled} onOptimize={constraints => void send("/optimize", { constraints }, "POST", `调整组合限制：预算 ${constraints.monthly_budget_cents == null ? "不限" : `¥${constraints.monthly_budget_cents / 100} / 30 天`}，最多 ${constraints.max_products} 种商品，每日单位上限 ${constraints.max_daily_demo_units ?? "不限"}。`)} onEdit={() => go("edit")}>
         </AdvisorResult>
         : screen === "ready" ? <section className="surface state-card"><div className="icon-bubble"><Check size={30}/></div><Eyebrow>准备好了</Eyebrow><h1>已了解这次配置所需的信息。</h1><p className="lead">现在可以生成你的生活方式提示和 Demo 营养组合。</p><div className="actions"><button className="button primary" disabled={disabled} onClick={() => void send("/recommendations", {}, "POST", "生成我的演示方案。")}>查看我的演示方案<Arrow/></button><button className="button ghost" disabled={disabled} onClick={() => go("edit")}>再检查一下信息</button></div></section>

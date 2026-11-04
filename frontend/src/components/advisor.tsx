@@ -10,24 +10,22 @@ import { BudgetEditor, LifestyleInsights, PlanContents, PlanExclusions } from ".
 import { frozenProductNames, PlanDownloads } from "./daily-plan";
 import { DataNotice, Eyebrow } from "./shared";
 
-// Only acknowledged interactions from this mounted page. Never rebuild speech from a profile.
-export type AdvisorTurn = { id: string; prompt?: string; text: string; profileVersion: number; runId?: string; kind?: "message" | "action" };
-export type Conversation = { sessionId: string; origin: "new" | "preset" | "restored"; turns: AdvisorTurn[] };
+import type { Conversation } from "@/lib/conversation";
+export type { Conversation } from "@/lib/conversation";
 
-export function AdvisorHistory({ conversation, sessionId, chat = false }: { conversation?: Conversation; sessionId: string; chat?: boolean }) {
+export function AdvisorHistory({ conversation, sessionId }: { conversation?: Conversation; sessionId: string }) {
   const active = conversation?.sessionId === sessionId ? conversation : undefined;
-  const latest = chat ? [...(active?.turns || [])].reverse().find(t => t.kind === "message") : undefined;
-  return <div className="advisor-history" aria-label="本页对话记录">
+  return <div className="advisor-history" aria-label="聊天记录">
     <div className="advisor-intro"><span className="advisor-avatar"><Leaf size={20}/></span><div><strong>ABL Wellness Advisor</strong><p>一起了解你的日常，确认信息后，再探索你的每日方案。</p></div></div>
-    {!active || active.origin === "restored" ? <div className="recovery-note"><RefreshCw size={16}/><div><strong>已恢复上次评估进度</strong><p>已恢复资料、当前步骤与方案。此前的聊天文字暂不恢复；下方只展示本页已成功同步的交互。</p></div></div>
+    {!active || active.origin === "restored" ? <div className="recovery-note"><RefreshCw size={16}/><div><strong>已恢复上次评估进度</strong><p>此标签页没有此前的聊天记录，从当前问题继续。</p></div></div>
+      : active.origin === "cached" ? <p className="conversation-note">已恢复上次评估进度</p>
       : active.origin === "preset" ? <p className="recovery-note">已载入虚构演示资料，下面从当前进度继续。</p>
       : <p className="conversation-note">不用先想问什么，跟着下面的问题回答即可。有选项就点选，有其他情况再补充。</p>}
-    {Boolean(active?.turns.length) && <details className="compact-history"><summary>查看本页已完成的交流（{active!.turns.length}）</summary>
-      {active!.turns.map(turn => <article className="compact-turn" key={turn.id}>
-        {turn.prompt && <p className="muted">{turn.prompt}</p>}<p>{turn.text}</p>
-      </article>)}
-    </details>}
-    {latest && <div className="chat-user-message" aria-label="最近一条已发送的消息">{latest.text}</div>}
+    {active?.turns.map(turn => <article className="chat-turn" key={turn.id}>
+      {turn.prompt && <div className="chat-assistant-history"><span className="chat-speaker"><Leaf size={17}/>ABL Advisor</span><p>{turn.prompt}</p></div>}
+      {turn.kind === "action" ? <p className="chat-action-record">{turn.text}</p> : <div className="chat-user-message">{turn.text}</div>}
+      {turn.reply && <div className="chat-assistant-history"><span className="chat-speaker"><Leaf size={17}/>ABL Advisor</span><p>{turn.reply.text}</p></div>}
+    </article>)}
 
   </div>;
 }
@@ -99,9 +97,9 @@ export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, bl
   </section>;
 }
 
-export function AdvisorQuestion({ question, field, disabled, onAnswer, onStop, pendingSafety = [] }: {
+export function AdvisorQuestion({ question, field, disabled, onAnswer }: {
   question: ActiveQuestion; field: FieldSpec; disabled: boolean;
-  onAnswer: (action: string, value?: FormValue) => void; onStop: () => void; pendingSafety?: string[];
+  onAnswer: (action: string, value?: FormValue) => void;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [value, setValue] = useState<FormValue>(undefined);
@@ -115,7 +113,6 @@ export function AdvisorQuestion({ question, field, disabled, onAnswer, onStop, p
   return <section className="chat-assistant-message" aria-label="Advisor 问题">
     <span className="chat-speaker"><Leaf size={17}/>ABL Advisor</span>
     <h2>{question.text}</h2>
-    <p className="chat-answer-hint">{numeric ? "填写数字后发送即可；不确定时也可以告诉我。" : multiple ? "请选择符合你的选项，再点发送选择。" : names ? "没有就点选「没有」；有的话可以填写名称。" : "请选择符合你的选项，我会接着引导下一步。"}</p>
     {!numeric && <div className="chat-options" role="group" aria-label={field.label}>
       {choices.map(([value, label]) => <button key={value} disabled={disabled} aria-pressed={multiple ? selected.includes(value) : undefined} onClick={() => multiple ? setSelected(previous => previous.includes(value) ? previous.filter(v => v !== value) : [...previous, value]) : onAnswer("answer", field.value_type === "boolean" ? value === "true" : value)}>{label}</button>)}
       {(field.value_type === "string_list" || (multiple && (field.min_items || 0) === 0)) && <button disabled={disabled} onClick={() => onAnswer("answer", [])}>没有</button>}
@@ -127,19 +124,16 @@ export function AdvisorQuestion({ question, field, disabled, onAnswer, onStop, p
       <button className="button secondary small" type="submit" disabled={disabled || !validInput(field, answerValue)}>发送回答<Send size={14}/></button>
     </form>}
     {multiple && <button className="text-button" disabled={disabled || selected.length < (field.min_items || 1) || Boolean(field.max_items && selected.length > field.max_items)} onClick={() => onAnswer("answer", selected)}>发送选择<Send size={14}/></button>}
-    <details className="chat-additional"><summary>这一步怎么回答？</summary><p>{question.help_text || "按自己的实际情况回答。不确定的内容可以选择「不确定」，不会默认当作没有。"}</p><p>按上方提示填写或点选即可。若选项不能表达你的情况，可在下方输入框补充，整理后会请你确认。</p></details>
-    {pendingSafety.length > 1 && <details className="chat-additional"><summary>也可以一起补充的事项</summary><p>{pendingSafety.join("、")}。请逐项说明哪些没有；未提到的内容仍会继续确认。</p></details>}
-    <div className="chat-question-actions"><button disabled={disabled} onClick={() => onAnswer("unknown")}>不确定</button><button disabled={disabled} onClick={() => onAnswer("decline")}>暂不回答</button><button disabled={disabled} onClick={onStop}>保留进度</button></div>
   </section>;
 }
 
-export function AdvisorResponseCard({ session, disabled, onConfirm, onDismiss }: {
-  session: SessionView; disabled: boolean; onConfirm: (id: string) => void; onDismiss: (id: string) => void;
+export function AdvisorResponseCard({ session, disabled, onConfirm, onDismiss, messageInHistory = false }: {
+  session: SessionView; disabled: boolean; onConfirm: (id: string) => void; onDismiss: (id: string) => void; messageInHistory?: boolean;
 }) {
   const reply = session.advisor_reply;
-  if (!reply) return null;
+  if (!reply || (messageInHistory && reply.kind !== "budget")) return null;
   return <section className={`advisor-response ${reply.kind}`} aria-label="Advisor 回复">
-    <p className="reply-text">{reply.message}</p>
+    {!messageInHistory && <p className="reply-text">{reply.message}</p>}
     {reply.kind === "budget" && reply.proposed_constraints && <>
       <dl className="budget-proposal"><div><dt>目前预算上限</dt><dd>{session.constraints.monthly_budget_cents == null ? "不限预算" : money(session.constraints.monthly_budget_cents)} / 30 天</dd></div><div><dt>修改为</dt><dd>{money(reply.proposed_constraints.monthly_budget_cents!)} / 30 天</dd></div></dl>
       <p className="fine-print">这是预算上限，并非最终报价。保留现有商品数和每日单位上限，确认后重新计算。</p>

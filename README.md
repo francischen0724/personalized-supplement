@@ -1,6 +1,6 @@
 # Personalized Supplement — A+ Demo
 
-**当前体验：引导优先，补充说明可选。** 首页「开始引导评估」主动提问，问题内点选、数字与名称填写不调用 LLM；底部输入框继续支持 AI 理解和确认更新。真实 Provider 配置下 16 题到模拟方案全程 0 次模型调用通过，见 [本轮说明与产品定位](docs/GUIDED_ONBOARDING.md)。
+**当前体验：引导优先，连续聊天。** 历史问答直接展示，同一标签页刷新后可恢复已保存的聊天；问题下方辅助操作已精简。 首页「开始引导评估」主动提问，问题内点选、数字与名称填写不调用 LLM；底部输入框继续支持 AI 理解和确认更新。真实 Provider 配置下 16 题到模拟方案全程 0 次模型调用通过，见 [本轮说明与产品定位](docs/GUIDED_ONBOARDING.md)。
 
 **上一轮：固定 Chatbox + GPT-6 Luna。** AI 追问与选项在助手消息中，输入框持续可见；标准测评保留原表单。模型采用低成本 Luna、关闭额外推理，费用和实测延迟见 [本轮说明](docs/ADVISOR_CHATBOX_AND_MODEL.md)。当前分支 `codex/advisor-chatbox`。
 

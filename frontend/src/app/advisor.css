@@ -88,9 +88,10 @@
 .toolbar-profile > summary { cursor: pointer; color: var(--green); }
 .toolbar-profile > div { position: absolute; right: 0; top: 32px; z-index: 20; width: min(440px, 86vw); max-height: 70dvh; overflow: auto; padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); box-shadow: 0 14px 40px #193d341c; }
 .toolbar-profile .text-button { margin-top: 18px; }
-.compact-history { margin: 18px 0; color: var(--muted); font-size: 12px; }
-.compact-turn { padding: 12px 0; border-bottom: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
-.compact-turn > p:last-child { color: var(--ink); margin-top: 4px; }
+.chat-turn { margin-top: 24px; }
+.chat-assistant-history { padding: 8px 0; }
+.chat-assistant-history p { font-size: 15px; line-height: 1.9; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-action-record { color: var(--muted); font-size: 12px; text-align: center; margin: 16px 0; }
 .advisor-composer { padding: 22px 0; }
 .advisor-composer h1 { font-size: 26px; line-height: 1.5; font-weight: 500; }
 .advisor-composer h2 { font-size: 19px; font-weight: 500; margin-bottom: 8px; }
@@ -124,7 +125,6 @@
 .chat-speaker { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 12px; }
 .chat-assistant-message h2 { font-size: 20px; line-height: 1.6; font-weight: 500; }
 .chat-assistant-message > p { font-size: 13px; line-height: 1.9; margin-top: 10px; }
-.chat-answer-hint { color: var(--muted); }
 .chat-direct-answer { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
 .chat-direct-answer .number-field { margin: 0; gap: 12px; }
 .chat-direct-answer .number-field input { width: 108px; font-size: 18px; }
@@ -134,9 +134,6 @@
 .chat-options { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 12px; }
 .chat-options button { border: 1px solid #bdcdb2; border-radius: 22px; padding: 9px 17px; background: #fffefa; font-size: 13px; }
 .chat-options button:hover:not(:disabled), .chat-options button[aria-pressed=true] { background: #dfe9d5; border-color: #698653; }
-.chat-question-actions { display: flex; gap: 18px; flex-wrap: wrap; color: var(--muted); font-size: 11px; margin-top: 18px; }
-.chat-additional { font-size: 12px; color: var(--muted); margin-top: 18px; line-height: 1.8; }
-.chat-additional p { margin-top: 8px; }
 .chat-user-message { margin: 20px 0 24px auto; max-width: 85%; width: fit-content; border-radius: 16px 16px 3px 16px; padding: 12px 18px; background: #254b3e; color: #fffefa; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.9; }
 @media (max-width: 999px) {
   .app-shell:has(.advisor-workspace) { padding: 0 20px; }
