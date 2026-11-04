@@ -151,6 +151,10 @@ class ExtractProfileRequest(Command):
         return self
 
 
+class AdvisorMessageRequest(ExtractProfileRequest):
+    interaction_mode: Literal["review", "conversation"] = "review"
+
+
 class ProposalRequest(Command):
     """Offline provider boundary; no model is called in stage 2."""
 

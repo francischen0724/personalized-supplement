@@ -205,6 +205,7 @@ class AdvisorService:
                     raw_text=command.text,
                     question_instance_id=command.question_instance_id,
                     entry="advisor",
+                    interaction_mode=getattr(command, "interaction_mode", "review"),
                 )
                 self.service.refresh(work, state)
                 work.save(state)
@@ -303,7 +304,15 @@ class AdvisorService:
                         reason = "INVALID_OUTPUT"
                 if reason is None:
                     state.active_question = review.previous_question
-                    self._apply(work, state, call, output, command.text)
+                    self._apply(
+                        work,
+                        state,
+                        call,
+                        output,
+                        command.text,
+                        conversation=getattr(command, "interaction_mode", "review")
+                        == "conversation",
+                    )
                     reason = (
                         "PROPOSED"
                         if state.pending or state.advisor_reply.kind == "budget"
@@ -347,7 +356,7 @@ class AdvisorService:
             )
             state.current_run_id = None
 
-    def _apply(self, work, state, call, output, text):
+    def _apply(self, work, state, call, output, text, *, conversation=False):
         kind, message, constraints = (
             "clarification",
             "我可以整理个人资料、解释当前方案或调整预算。请具体描述其中一项；也可以使用选项填写。",
@@ -360,17 +369,21 @@ class AdvisorService:
                 "整理后会请你确认。"
             )
         if output.intent == "UPDATE_PROFILE":
-            self.service.stage_proposal(
-                work,
-                state,
-                {f.field_id: f for f in output.fields},
-                text,
-                quotes={f.field_id: f.quote for f in output.fields},
-            )
-            self._invalidate(work, state, "PENDING_CONFIRMATION")
-            kind, message = "profile", "请核对下面的信息。确认后，已明确的内容不会重复询问。"
+            if conversation:
+                message = self._apply_conversation(work, state, output.fields, text)
+                kind = "profile"
+            else:
+                self.service.stage_proposal(
+                    work,
+                    state,
+                    {f.field_id: f for f in output.fields},
+                    text,
+                    quotes={f.field_id: f.quote for f in output.fields},
+                )
+                self._invalidate(work, state, "PENDING_CONFIRMATION")
+                kind, message = "profile", "请核对下面的信息。确认后，已明确的内容不会重复询问。"
             if output.budget:
-                message += "这段还提到了预算；本次只确认个人资料，预算尚未应用，请之后单独提出。"
+                message += "这段还提到了预算；预算尚未应用，请之后单独提出。"
         elif output.intent == "EXPLAIN_PLAN":
             run = next((r for r in work.runs(state.id) if r.id == state.current_run_id), None)
             if run and self.service.controller.decide(state).status == "READY_FOR_DEMO":
@@ -427,6 +440,79 @@ class AdvisorService:
             proposed_constraints=constraints,
             can_stream=output.intent in {"EXPLAIN_PLAN", "UNKNOWN"},
         )
+
+    def _apply_conversation(self, work, state, fields, text):
+        """Accept explicit new statements, retain ambiguity, ask before replacing known facts.
+
+        This application policy runs only after full payload/quote validation. The model
+        still cannot set confirmed, change constraints, or authorize a recommendation.
+        """
+        proposal = self.service.stage_proposal(
+            work,
+            state,
+            {f.field_id: f for f in fields},
+            text,
+            quotes={f.field_id: f.quote for f in fields},
+        )
+        accepted, unresolved = {}, {}
+        for key, value in proposal.update.fields.items():
+            if key in proposal.conflicts:
+                continue
+            previous = state.profile.get(key)
+            if value.status == "known":
+                if not (previous.confirmed and previous.status == "known"):
+                    accepted[key] = value.value
+            else:
+                unresolved[key] = value.status
+        if accepted or unresolved:
+            self.service.profiles.commit(
+                state,
+                work,
+                accepted,
+                unresolved=unresolved,
+                source="free_text",
+                kind="initial" if state.profile.version == 0 else "life_change",
+                raw_text=text,
+                original_evidence_ids=[proposal.update.evidence_id],
+            )
+        if proposal.conflicts:
+            state.pending = proposal.model_copy(
+                update={
+                    "update": proposal.update.model_copy(
+                        update={
+                            "base_profile_version": state.profile.version,
+                            "fields": {
+                                key: proposal.update.fields[key] for key in proposal.conflicts
+                            },
+                        }
+                    ),
+                    "quotes": {key: proposal.quotes[key] for key in proposal.conflicts},
+                }
+            )
+        else:
+            state.pending = None
+        if accepted or unresolved or proposal.conflicts:
+            self._invalidate(work, state, "CONVERSATION_INPUT")
+        self.service.event(
+            work,
+            state,
+            "conversation_input_applied",
+            policy="explicit-statement-v1",
+            proposal_id=proposal.id,
+            accepted_fields=sorted(accepted),
+            unresolved_fields=sorted(unresolved),
+            conflicting_fields=sorted(proposal.conflicts),
+            quotes=proposal.quotes,
+        )
+        if proposal.conflicts:
+            return "这次描述和之前的资料有些不同，我们先理清这一点。"
+        if unresolved:
+            return (
+                "明确的部分已记下。有些描述还不够具体，我会接着问。"
+                if accepted
+                else "这项信息还不够具体，我们再明确一点。"
+            )
+        return "明白，已经记下了。"
 
     def confirm_budget(self, session_id, command):
         def execute(work, state):

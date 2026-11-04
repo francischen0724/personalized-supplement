@@ -177,6 +177,7 @@ class AssessmentEvent(Contract):
         "proposal_created",
         "proposal_rejected",
         "profile_confirmed",
+        "conversation_input_applied",
         "profile_updated",
         "question_selected",
         "answer_received",

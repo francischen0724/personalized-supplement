@@ -217,3 +217,67 @@
   .chat-layout .advisor-mode-notice { padding: 5px 26px 8px; }
   .chat-layout .advisor-response { margin-left: 32px; }
 }
+
+/* Persona-inspired intake: a centered opening, then one continuous conversation. */
+body:has(.persona-intake) { background: #fff; }
+.app-shell:has(.persona-intake) { max-width: none; padding: 0; }
+.app-shell:has(.persona-intake) .site-header { height: 74px; padding: 0 26px; background: #fff; }
+.persona-intake .advisor-toolbar { height: 36px; min-height: 36px; padding: 0 28px; margin: 0; border-bottom: 1px solid #e8e7e1; font-size: 11px; }
+.persona-intake .advisor-toolbar > span { display: none; }
+.persona-intake .advisor-layout, .persona-intake .advisor-layout.assessment-only { max-width: none; height: calc(100dvh - 110px); min-height: 480px; border: 0; border-radius: 0; background: #fff; margin: 0; grid-template-columns: minmax(0, 1fr) minmax(350px, 26%); }
+.persona-intake .advisor-layout.assessment-only { grid-template-columns: minmax(0, 1fr); }
+.persona-intake .advisor-conversation { min-height: 0; background: #fff; }
+.persona-intake .conversation-heading { display: none; }
+.persona-intake .conversation-scroll { padding: 30px 36px 24px; scroll-behavior: smooth; }
+.persona-intake .conversation-content { width: 100%; max-width: 850px; }
+.persona-intake .opening-conversation { display: flex; align-items: center; }
+.persona-intake .opening-conversation .conversation-content { padding-bottom: 30px; }
+.persona-intake .advisor-intro p, .persona-intake .chat-assistant-history p, .persona-intake .chat-assistant-message h2, .persona-intake .chat-assistant-message p { font-size: 17px; line-height: 1.85; white-space: pre-wrap; }
+.persona-intake .opening-conversation .revealed-question { font-size: 23px; line-height: 1.8; }
+.persona-intake .chat-user-message { width: fit-content; font-size: 16px; line-height: 1.65; background: #293f22; color: #fff; padding: 11px 20px; margin-bottom: 26px; }
+.persona-intake .chat-options { gap: 12px; margin-top: 20px; }
+.persona-intake .chat-options button { border: 1px solid #e3e1dc; background: #eeece7; padding: 11px 21px; color: #293f22; font-size: 15px; border-radius: 28px; }
+.persona-intake .chat-options button:hover:not(:disabled), .persona-intake .chat-options button[aria-pressed=true] { background: #dfe8d2; border-color: #a1b68c; }
+.persona-intake .advisor-composer { background: #fff; padding: 14px 32px 4px; }
+.persona-intake .composer-inner { max-width: 880px; }
+.persona-intake .composer-input-row { padding: 10px 12px 10px 24px; border-radius: 40px; }
+.persona-intake .composer-send { background: #293f22; }
+.persona-intake .advisor-mode-notice { background: #fff; padding: 4px max(32px, calc((100% - 850px) / 2)) 8px; }
+.persona-intake .advisor-sidebar { background: #f8f7f2; }
+.app-shell:has(.persona-intake) > footer { padding: 24px 32px; }
+.medication-dialog { position: fixed; inset: 0; margin: auto; width: min(600px, calc(100vw - 28px)); max-height: min(820px, 88dvh); border: 0; border-radius: 22px; padding: 0; color: #293f22; background: white; box-shadow: 0 18px 70px #0002; }
+.medication-dialog[open] { display: flex; flex-direction: column; }
+.medication-dialog > :not(.medication-results) { flex-shrink: 0; }
+.medication-dialog::backdrop { background: #23302266; backdrop-filter: blur(4px); }
+.medication-dialog > header { padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e8e7e1; }
+.medication-dialog h2 { font-size: 20px; margin: 0; }
+.medication-dialog > header button { display: grid; place-items: center; border: 1px solid #ddd; border-radius: 10px; width: 36px; height: 36px; }
+.medication-search { margin: 18px 20px 10px; border: 1px solid #849775; border-radius: 12px; padding: 12px; display: flex; gap: 10px; align-items: center; }
+.medication-search input { flex: 1; min-width: 0; border: 0; outline: 0; font-size: 16px; background: transparent; }
+.medication-source { font-size: 11px; color: #777; line-height: 1.6; margin: 0 22px 14px; }
+.medication-results { overflow-y: auto; min-height: 150px; flex: 1; }
+.medication-results > p { margin: 20px 24px; font-size: 14px; }
+.medication-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.medication-grid label { padding: 16px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #e8e7e1; font-size: 15px; cursor: pointer; overflow-wrap: anywhere; }
+.medication-grid input { width: 18px; height: 18px; accent-color: #293f22; flex-shrink: 0; }
+.selected-medications { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 20px 12px; max-height: 100px; overflow: auto; }
+.selected-medications button { display: inline-flex; align-items: center; gap: 8px; background: #eef2e7; border-radius: 20px; font-size: 12px; padding: 7px 12px; }
+.manual-medication { text-align: left; margin: 12px 24px; font-size: 13px; color: #42613b; overflow-wrap: anywhere; }
+.medication-dialog > footer { padding: 16px 24px; margin: 0; border-top: 1px solid #e8e7e1; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+@media (max-width: 999px) {
+  .persona-intake .advisor-layout, .persona-intake .advisor-layout.assessment-only { display: block; height: auto; min-height: 0; }
+  .persona-intake .advisor-conversation { height: calc(100dvh - 110px); min-height: 400px; }
+}
+@media (max-width: 520px) {
+  .app-shell:has(.persona-intake) { padding: 0; }
+  .app-shell:has(.persona-intake) .site-header { height: 64px; padding: 0 16px; }
+  .persona-intake .advisor-toolbar { padding: 0 16px; height: 36px; gap: 12px; }
+  .persona-intake .advisor-conversation { height: calc(100dvh - 100px); }
+  .persona-intake .conversation-scroll { padding: 24px 18px; }
+  .persona-intake .opening-conversation .revealed-question { font-size: 20px; }
+  .persona-intake .chat-options { gap: 9px; }
+  .persona-intake .chat-options button { padding: 10px 15px; }
+  .persona-intake .advisor-composer { padding: 12px 16px 3px; }
+  .persona-intake .advisor-mode-notice { padding: 4px 28px 8px; }
+  .medication-grid { grid-template-columns: minmax(0, 1fr); }
+}

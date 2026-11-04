@@ -10,14 +10,16 @@ import { ProgressiveText } from "./progressive-text";
 import { BudgetEditor, LifestyleInsights, PlanContents, PlanExclusions } from "./results";
 import { frozenProductNames, PlanDownloads } from "./daily-plan";
 import { DataNotice, Eyebrow } from "./shared";
+import { INTAKE_INTRO, RevealedQuestion } from "./intake-message";
+import { MedicationPicker } from "./medication-picker";
 
 import type { Conversation } from "@/lib/conversation";
 export type { Conversation } from "@/lib/conversation";
 
-export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string; live?: { replyId: string; text: string } }) {
+export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live, opening = false, outgoing }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string; live?: { replyId: string; text: string }; opening?: boolean; outgoing?: { text: string; prompt?: string } }) {
   const active = conversation?.sessionId === sessionId ? conversation : undefined;
   return <div className="advisor-history" aria-label="聊天记录">
-    <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>你好，我是 ABL Advisor。先聊聊你的日常，再一起看看你的模拟营养方案。</p></div>
+    {!opening && <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>{INTAKE_INTRO}</p></div>}
     {!active || active.origin === "restored" ? <div className="recovery-note"><RefreshCw size={16}/><div><strong>已恢复上次评估进度</strong><p>{active?.turns.length ? "已恢复保存的近期问答；更早的页面聊天可能未保留。" : "此标签页没有此前的聊天记录，从当前问题继续。"}</p></div></div>
       : active.origin === "cached" ? <p className="conversation-note">已恢复上次评估进度</p>
       : active.origin === "preset" ? <p className="recovery-note">已载入虚构演示资料，下面从当前进度继续。</p>
@@ -31,7 +33,10 @@ export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live 
           : turn.reply && <ProgressiveText text={turn.reply.text} animate={turn.reply.id === animatedReplyId}/>}
       </div></div>}
     </article>)}
-
+    {outgoing && <article className="chat-turn" data-pending="true">
+      {outgoing.prompt && <div className="chat-assistant-history"><span className="message-avatar"><Leaf size={21}/></span><p>{outgoing.prompt}</p></div>}
+      <div className="chat-user-message">{outgoing.text}</div>
+    </article>}
   </div>;
 }
 
@@ -69,7 +74,7 @@ export function AdvisorResult({ run, session, disabled, onOptimize, onEdit, chil
 }) {
   const [panel, setPanel] = useState<"why" | "budget" | "alternatives">();
   const reasons = [...new Set(run.daily_plan?.lines.flatMap(line => line.explanations) || Object.values(run.explanations || {}))];
-  return <div className="advisor-result">{!session.advisor_reply && <section className="surface result-message"><Eyebrow>方案已记录</Eyebrow><h1>你的方案准备好了。</h1><p className="lead">组合明细在个人方案栏。继续说说你想了解或调整的地方。</p><a className="mobile-plan-link text-button" href="#personal-plan">查看个人方案 ↓</a></section>}
+  return <div className="advisor-result">{(!session.advisor_reply || session.advisor_reply.kind === "profile") && <section className="surface result-message"><Eyebrow>方案已记录</Eyebrow><h1>你的方案准备好了。</h1><p className="lead">组合明细在个人方案栏。继续说说你想了解或调整的地方。</p><a className="mobile-plan-link text-button" href="#personal-plan">查看个人方案 ↓</a></section>}
     {children}
     <details className="lifestyle-details"><summary>生活方式提示 · 先从日常做起</summary><LifestyleInsights run={run}/></details>
     <div className="advisor-actions"><p>接下来想聊什么？</p><div>
@@ -103,30 +108,33 @@ export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, bl
       <button className="composer-send" aria-label="发送" title="发送" disabled={disabled || Boolean(blockedReason) || !text.trim()} onClick={onSubmit}><Send size={21}/></button>
     </div>
     {error && <p className="composer-error" role="alert">{error}</p>}
-    {blockedReason ? <p className="composer-data-note">{blockedReason}</p> : health.language_provider === "openai" && <p className="composer-data-note">消息、必要资料、当前方案与近期对话会交给 AI 理解；资料和预算修改需确认。请勿输入不必要的敏感信息。</p>}
+    {blockedReason ? <p className="composer-data-note">{blockedReason}</p> : health.language_provider === "openai" && <p className="composer-data-note">文字理解会使用 AI 服务。明确回答直接记录，有歧义会继续询问；请勿输入不必要的敏感信息。</p>}
     {health.language_provider === "mock" && <details className="mock-examples"><summary>Mock 仅支持预设描述，查看示例</summary><div>{demos.mockExamples.map(example => <button key={example.id} disabled={disabled} onClick={() => onChange(example.text)}>{example.text}</button>)}</div></details>}
   </div></section>;
 }
 
-export function AdvisorQuestion({ question, field, disabled, onAnswer, onEnterNames }: {
+export function AdvisorQuestion({ question, field, disabled, onAnswer, onEnterNames, opening = false }: {
   question: ActiveQuestion; field: FieldSpec; disabled: boolean;
-  onAnswer: (action: string, value?: FormValue) => void; onEnterNames?: () => void;
+  onAnswer: (action: string, value?: FormValue) => void; onEnterNames?: () => void; opening?: boolean;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
+  const [medicationsOpen, setMedicationsOpen] = useState(false);
   const multiple = field.value_type === "enum_list";
   const numeric = field.value_type === "number" || field.value_type === "integer";
   const names = field.value_type === "string_list";
   const choices = field.value_type === "boolean" ? [["true", "是"], ["false", "否"]] : Object.entries(question.options);
   return <section className="chat-assistant-message" aria-label="Advisor 问题">
     <span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span>
-    <div className="message-body"><h2>{question.text}</h2>
+    <div className="message-body"><RevealedQuestion text={question.text} opening={opening}/>
       {!numeric && <div className="chat-options" role="group" aria-label={field.label}>
         {choices.map(([value, label]) => <button key={value} disabled={disabled} aria-pressed={multiple ? selected.includes(value) : undefined} onClick={() => multiple ? setSelected(previous => previous.includes(value) ? previous.filter(v => v !== value) : [...previous, value]) : onAnswer("answer", field.value_type === "boolean" ? value === "true" : value)}>{label}</button>)}
         {(names || (multiple && (field.min_items || 0) === 0)) && <button disabled={disabled} onClick={() => onAnswer("answer", [])}>没有</button>}
         {names && <button disabled={disabled} onClick={onEnterNames}>填写名称</button>}
+        {field.id === "medications" && <button disabled={disabled} onClick={() => setMedicationsOpen(true)}>搜索并选择药物</button>}
       </div>}
       {multiple && <button className="text-button" disabled={disabled || selected.length < (field.min_items || 1) || Boolean(field.max_items && selected.length > field.max_items)} onClick={() => onAnswer("answer", selected)}>发送选择<Send size={14}/></button>}
     </div>
+    {medicationsOpen && <MedicationPicker onClose={() => setMedicationsOpen(false)} onSubmit={names => { setMedicationsOpen(false); onAnswer("answer", names); }}/>}
   </section>;
 }
 

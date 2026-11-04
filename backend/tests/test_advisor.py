@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.contracts import load_bundle
 from app.domain.runtime import (
+    AdvisorMessageRequest,
     AdvisorReplyRequest,
     Command,
     ConfirmRequest,
@@ -102,6 +103,160 @@ def test_explanation_preserves_plan_profile_and_readiness(setup):
         assert all(reason in view["advisor_reply"]["message"] for reason in line["explanations"])
     assert service.runs(sid)[0]["is_current"]
     assert len(service.audit(sid)["llm_calls"]) == 1
+
+
+def test_conversation_accepts_explicit_facts_once_and_preserves_unknown_safety(setup):
+    service, sid = setup
+    text = "我26岁，每周吃三次鱼"
+    command = AdvisorMessageRequest(
+        **command_data(service, sid), text=text, interaction_mode="conversation"
+    )
+    view, advisor, provider, _ = send(
+        service,
+        sid,
+        output(
+            "UPDATE_PROFILE",
+            [
+                fact("age", 26, "我26岁"),
+                fact(),
+            ],
+        ),
+        command=command,
+    )
+    assert view["pending_proposal"] is None
+    profile = view["assessment"]["profile"]
+    assert profile["version"] == 1
+    assert profile["fields"]["age"]["confirmed"]
+    assert "medications" not in profile["fields"]
+    assert view["current_run_id"] is None
+    assert advisor.send(sid, command) == view
+    assert provider.calls == 1
+    audit = service.audit(sid)
+    event = next(e for e in audit["events"] if e["kind"] == "conversation_input_applied")
+    assert event["payload"]["accepted_fields"] == ["age", "fish_frequency"]
+    assert event["payload"]["quotes"]["age"] == "我26岁"
+    assert all(e["source"] == "free_text" for e in audit["evidence"])
+
+
+def test_conversation_retains_ambiguity_and_asks_again(setup):
+    service, sid = setup
+    command = AdvisorMessageRequest(
+        **command_data(service, sid), text="二十多岁", interaction_mode="conversation"
+    )
+    view, _, _, _ = send(
+        service,
+        sid,
+        output(
+            "UPDATE_PROFILE",
+            [
+                {
+                    "field_id": "age",
+                    "status": "ambiguous",
+                    "value": None,
+                    "quote": "二十多岁",
+                }
+            ],
+        ),
+        command=command,
+    )
+    assert view["pending_proposal"] is None
+    age = view["assessment"]["profile"]["fields"]["age"]
+    assert age["value"] is None and not age["confirmed"]
+    assert view["active_question"]["feature_id"] == "age"
+    assert view["active_question"]["action"] == "CLARIFY"
+
+
+def test_conversation_conflict_keeps_previous_fact_and_invalidates_plan(setup):
+    service, sid = setup
+    ready(service, sid)
+    before = service.get(sid)["assessment"]["profile"]
+    new_age = before["fields"]["age"]["value"] + 1
+    text = f"我现在{new_age}岁"
+    command = AdvisorMessageRequest(
+        **command_data(service, sid), text=text, interaction_mode="conversation"
+    )
+    view, _, _, _ = send(
+        service,
+        sid,
+        output(
+            "UPDATE_PROFILE",
+            [
+                fact("age", new_age, text),
+            ],
+        ),
+        command=command,
+    )
+    assert view["assessment"]["profile"] == before
+    assert view["current_run_id"] is None
+    assert list(view["pending_proposal"]["conflicts"]) == ["age"]
+    proposal = view["pending_proposal"]
+    confirmed = service.confirm(
+        sid,
+        ConfirmRequest(
+            **command_data(service, sid),
+            proposal_id=proposal["id"],
+            resolutions={"age": "use_proposed"},
+        ),
+    )
+    assert confirmed["assessment"]["profile"]["fields"]["age"]["value"] == new_age
+
+
+def test_conversation_mixed_input_binds_remaining_conflict_to_updated_version(setup):
+    service, sid = setup
+    service.patch(sid, ProfilePatch(**command_data(service, sid), updates={"age": 26}))
+    text = "我27岁，每晚睡6小时"
+    command = AdvisorMessageRequest(
+        **command_data(service, sid), text=text, interaction_mode="conversation"
+    )
+    view, _, _, _ = send(
+        service,
+        sid,
+        output(
+            "UPDATE_PROFILE",
+            [
+                fact("age", 27, "我27岁"),
+                fact("sleep_hours", 6, "每晚睡6小时"),
+            ],
+        ),
+        command=command,
+    )
+    assert view["assessment"]["profile"]["version"] == 2
+    assert view["assessment"]["profile"]["fields"]["age"]["value"] == 26
+    assert view["assessment"]["profile"]["fields"]["sleep_hours"]["value"] == 6
+    proposal = view["pending_proposal"]
+    assert proposal["update"]["base_profile_version"] == 2
+    assert list(proposal["update"]["fields"]) == ["age"]
+    kept = service.confirm(
+        sid,
+        ConfirmRequest(
+            **command_data(service, sid),
+            proposal_id=proposal["id"],
+            resolutions={"age": "keep_existing"},
+        ),
+    )
+    assert kept["pending_proposal"] is None
+    assert kept["assessment"]["profile"] == view["assessment"]["profile"]
+
+
+def test_conversation_invalid_quote_cannot_partially_commit(setup):
+    service, sid = setup
+    command = AdvisorMessageRequest(
+        **command_data(service, sid), text="我26岁", interaction_mode="conversation"
+    )
+    view, _, _, _ = send(
+        service,
+        sid,
+        output(
+            "UPDATE_PROFILE",
+            [
+                fact("age", 26, "我26岁"),
+                fact("medications", [], "没有用药"),
+            ],
+        ),
+        command=command,
+    )
+    assert view["assessment"]["profile"]["version"] == 0
+    assert view["input_review"]["reason_code"] == "INVALID_OUTPUT"
 
 
 def test_unknown_during_collection_guides_current_question_without_advancing(setup):

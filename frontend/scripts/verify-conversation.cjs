@@ -33,10 +33,6 @@ const safety = '补充一下：孕期和哺乳期对我不适用；我没有使�
     assert.equal(view.input_review, null, JSON.stringify(view.input_review));
     return view;
   }
-  async function confirm() {
-    await active.getByRole('button', { name: '确认并继续', exact: true }).click();
-    await page.locator('.working-indicator').waitFor({ state: 'hidden' });
-  }
   async function preset(name) {
     const tools = page.locator('.demo-tools');
     if (await tools.getAttribute('open') === null) await tools.locator('summary').click();
@@ -57,26 +53,24 @@ const safety = '补充一下：孕期和哺乳期对我不适用；我没有使�
     assert.equal(await sidebar.count(), 0);
     if (real) {
       const initial = await say(first);
-      assert.equal(initial.assessment.profile.version, 0);
-      const fields = initial.pending_proposal.update.fields;
+      assert.equal(initial.assessment.profile.version, 1);
+      assert.equal(initial.pending_proposal, null);
+      const fields = initial.assessment.profile.fields;
       assert.equal(Object.keys(fields).length, 11, 'Initial multi-field extraction');
       for (const f of ['medications', 'allergies', 'medical_conditions', 'diagnosed_deficiencies', 'existing_supplements', 'pregnancy_lactation_status']) assert(!(f in fields), `Invented safety field ${f}`);
-      await shot('initial-confirmation');
-      await confirm();
+      await shot('initial-accepted-facts');
       assert.equal((await state()).active_question.feature_id, 'pregnancy_lactation_status');
       await shot('necessary-followup');
       const extra = await say(safety);
-      assert.equal(Object.keys(extra.pending_proposal.update.fields).length, 6);
-      assert.equal(extra.assessment.profile.version, 1);
-      await confirm();
+      assert.equal(extra.pending_proposal, null);
+      assert.equal(extra.assessment.profile.version, 2);
       await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor();
       assert.equal((await state()).assessment.profile.version, 2);
       checks.two_messages_to_plan = true;
     } else {
       await page.locator('#advisor-message').fill('我26岁男，最近每天睡6小时，一周健身4次，不怎么吃鱼，主要想改善精力和基础营养。');
       const view = await say(await page.locator('#advisor-message').inputValue());
-      assert(view.pending_proposal);
-      await confirm();
+      assert.equal(view.pending_proposal, null);
       await preset('多候选与预算调整');
       await active.getByRole('button', { name: '查看我的演示方案', exact: true }).click();
       await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor();
@@ -114,8 +108,8 @@ const safety = '补充一下：孕期和哺乳期对我不适用；我没有使�
     assert.equal(await sidebar.locator('.pack-section').count(), 0);
     assert(update.pending_proposal.conflicts.fish_frequency);
     await page.reload();
-    await active.getByLabel('更新为新的情况', { exact: true }).check();
-    await confirm();
+    await active.getByRole('button', { name: '采用新情况', exact: true }).click();
+    await page.locator('.working-indicator').waitFor({ state: 'hidden' });
     await sidebar.locator('.pack-total').getByText('¥150', { exact: false }).waitFor();
     checks.correction_confirmation_auto_regeneration = true;
     if (real) {
@@ -126,7 +120,7 @@ const safety = '补充一下：孕期和哺乳期对我不适用；我没有使�
       checks.no_silent_currency_conversion = true;
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('.mobile-plan-link').filter({ hasText: '查看个人方案' }).click();
+    await page.locator('.advisor-toolbar a[href="#personal-plan"]').click();
     await page.waitForFunction(() => document.getElementById('personal-plan').getBoundingClientRect().top < 60);
     await shot('plan-mobile');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);

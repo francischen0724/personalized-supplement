@@ -417,6 +417,23 @@ export interface components {
             /** Clarification Number */
             clarification_number: number;
         };
+        /** AdvisorMessageRequest */
+        AdvisorMessageRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Text */
+            text: string;
+            /** Question Instance Id */
+            question_instance_id?: string | null;
+            /**
+             * Interaction Mode
+             * @default review
+             * @enum {string}
+             */
+            interaction_mode: "review" | "conversation";
+        };
         /** AdvisorReply */
         AdvisorReply: {
             /** Id */
@@ -1560,7 +1577,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ExtractProfileRequest"];
+                "application/json": components["schemas"]["AdvisorMessageRequest"];
             };
         };
         responses: {

@@ -182,7 +182,7 @@ CONFIRM 对应候选确认、语言处理中或失败回退三种情况，由 ne
 
 | 路径（均为 POST /api/sessions/{id} 下） | 请求 | 返回 |
 | --- | --- | --- |
-| /advisor | request_id、base_profile_version、text、可选 question_instance_id | SessionView；候选、解释、预算确认、澄清或原 input_review 回退 |
+| /advisor | request_id、base_profile_version、text、可选 question_instance_id、interaction_mode（review/conversation，默认review） | SessionView；接受明确陈述、候选/冲突、解释、预算确认、澄清或原 input_review 回退 |
 | /advisor/confirm | request_id、base_profile_version、reply_id | GenerationResponse；确认预算并执行原生成服务 |
 | /advisor/dismiss | request_id、base_profile_version、reply_id | SessionView；清除回复，保留预算 |
 | /advisor/stream | request_id、base_profile_version、reply_id | text/event-stream；只读自然回答的 start / delta / done 事件 |
@@ -191,6 +191,8 @@ CONFIRM 对应候选确认、语言处理中或失败回退三种情况，由 ne
 `advisor_reply` 包含 id、kind（profile / explanation / budget / clarification）、message、context_fingerprint、run_id 和 proposed_constraints。预算提案保存完整限制，只有 monthly_budget_cents 来自当前语言输入，其余继承现有限制。只支持 CNY / 30 天，月预算会在确认卡明确换成 30 天演示周期。USD 或币种 / 金额 / 周期不明时澄清，不变更约束。
 
 画像候选使用原 `/profile/confirm`、冲突选择及拒绝接口，不能用预算确认路由代替。解析失败沿用 `/extract-profile/discard` 或明确 resolve_input_id 的手动更新；重试该输入时调用 `/advisor`。
+
+`interaction_mode=conversation` 是引导前端使用的服务端接受策略：通过整份输出和原文校验的新明确事实直接记录，含糊信息保留未明确状态；已有明确事实的冲突留下 PendingProposal 等待原确认 API。默认 review 与 `/extract-profile` 不变。输入事件保存模式，失败重试沿用该模式；同一幂等键不允许换模式。新增审计事件 `conversation_input_applied` 保存 accepted_fields、unresolved_fields、conflicting_fields、quotes 和 policy。字段来源仍是 free_text，不伪造额外用户审阅事件。详见 [策略边界](PERSONA_INTAKE.md)。
 
 回复绑定画像版本、约束、运行、候选和输入；绑定不匹配的旧回复不出现在 SessionView，不能继续确认。预算确认过期返回 409 `ADVISOR_PROPOSAL_STALE`。重复 request_id 取已缓存响应，进行中返回 `EXTRACTION_IN_PROGRESS`；前端随后 GET 最新状态。每次调用及确认进入原审计记录，不由客户端传入 intent 或模型结果执行写操作。
 

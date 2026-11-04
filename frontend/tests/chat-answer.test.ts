@@ -5,7 +5,7 @@ import type { ActiveQuestion, FieldSpec } from "@/lib/types";
 const field = { id: "age", label: "年龄", value_type: "integer", minimum: 0, maximum: 120 } as FieldSpec;
 const question = { options: {} } as ActiveQuestion;
 
-it.each(["26", "26 岁", "２６周岁"])("takes explicit current-question numeric answer %s without a model", text => {
+it.each(["26", "26 岁", "２６周岁", "我26岁", "我今年26岁。", "I am 26"])("takes explicit current-question numeric answer %s without a model", text => {
   expect(chatAnswer(text, field, question)).toEqual({ kind: "answer", value: 26 });
 });
 it.each(["25.5", "-1", "121"])("rejects invalid age %s instead of guessing", text => {

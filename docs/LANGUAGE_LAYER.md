@@ -1,5 +1,7 @@
 # 阶段 3：语言理解层
 
+2026-11-03 最新交互覆盖：引导入口发送 `/advisor` 的 `interaction_mode=conversation`。模型仍只输出未确认候选；服务器接受校验通过的明确新陈述，有歧义则继续追问，已知事实冲突及预算仍需选择确认。原 `/extract-profile` 与默认 review 行为保留。`advisor-answer-v1.1` 同步说明该交互与药名录入能力，仍只读且不做营养决策。详见 [Persona 式引导](PERSONA_INTAKE.md)。以下“资料全部先确认”是早期版本边界。
+
 2026-11-03 当前增量：`advisor-intent-v1.2` 只做受约束路由与候选；`advisor-answer-v1` 增加独立、只读的自然回答。问题先识别意图，再通过 Responses 真正流式输出；资料与预算修改继续确认。回答上下文仅包含已确认资料、当前有效方案的精简内容及有长度上限的近期真实问答，历史不能自行进入画像。模型仍为 `gpt-6-luna`，无 RAG、无新增专业规则。输入披露、恢复边界、真实 token 用量和验证证据见 [当前交互](GUIDED_ONBOARDING.md)；下列版本记录为历史。
 
 2026-11-03 后续调整：默认真实模型为 `gpt-6-luna`，额外推理关闭。Advisor prompt v1.1 增加极端口语与“没有孩子”的澄清边界。真实对照、原 12 样本复测、价格及延迟详见 [Chatbox 与模型调整](ADVISOR_CHATBOX_AND_MODEL.md)；下面历史 mini 结果保留。

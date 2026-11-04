@@ -4,7 +4,7 @@ import type { ActiveQuestion, FieldSpec, FormValue } from "./types";
 type ChatAnswer = { kind: "answer"; value: FormValue } | { kind: "invalid"; message: string } | { kind: "language" };
 
 // Only explicit values for the current question take the deterministic path.
-// Sentences, ranges and multi-fact descriptions remain unconfirmed language input.
+// Other sentences, ranges and multi-fact descriptions go through the validated language path.
 export function chatAnswer(text: string, field: FieldSpec, question: ActiveQuestion, enteringNames = false): ChatAnswer {
   const raw = text.trim().normalize("NFKC");
   const answer = (value: FormValue): ChatAnswer => validInput({ ...field, options: question.options }, value)
@@ -12,7 +12,8 @@ export function chatAnswer(text: string, field: FieldSpec, question: ActiveQuest
   if (enteringNames && field.value_type === "string_list") return answer(raw.split(/[,，;；\n]/).map(s => s.trim()));
   if (field.value_type === "number" || field.value_type === "integer") {
     const unit = field.id === "age" ? "(?:周岁|岁)" : field.id === "sleep_hours" ? "(?:小时(?:\\s*/\\s*晚)?)" : "(?:次(?:\\s*/\\s*周)?)";
-    const match = raw.match(new RegExp(`^([+-]?\\d+(?:\\.\\d+)?)\\s*(?:${unit})?$`));
+    const prefix = field.id === "age" ? "(?:(?:我(?:今年|现在|目前)?(?:是)?|今年)\\s*|I(?:'m| am)\\s+)?" : "";
+    const match = raw.match(new RegExp(`^${prefix}([+-]?\\d+(?:\\.\\d+)?)\\s*(?:${unit})?[。.!！]?$`, "i"));
     if (match) {
       const result = answer(Number(match[1]));
       if (result.kind === "invalid") return { kind: "invalid", message: `请填写${field.label}${field.minimum == null ? "" : `（${field.minimum}–${field.maximum ?? "不限"}）`}${field.value_type === "integer" ? "，使用整数" : ""}。` };

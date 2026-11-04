@@ -13,6 +13,7 @@ from app import __version__
 from app.contracts import load_bundle
 from app.domain.expressions import Contract
 from app.domain.runtime import (
+    AdvisorMessageRequest,
     AdvisorReplyRequest,
     AnswerRequest,
     Command,
@@ -160,7 +161,7 @@ def create_app(
         )
 
     @application.post("/api/sessions/{session_id}/advisor", response_model=SessionView)
-    def advisor_message(session_id: str, body: ExtractProfileRequest, request: Request):
+    def advisor_message(session_id: str, body: AdvisorMessageRequest, request: Request):
         return response_contract(SessionView, request.app.state.advisor.send(session_id, body))
 
     @application.post(
