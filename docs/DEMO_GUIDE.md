@@ -1,8 +1,10 @@
 # V0 本地演示指南
 
+当前分支 `codex/guided-onboarding`，基于 `a6c77d3`，未合并 main。首页选择「开始引导评估」，跟随问题点选；输入框用于补充说明。说明与验证见 [引导优先](GUIDED_ONBOARDING.md)。以下保留历史阶段记录。
+
 当前 Chatbox 交互、GPT-6 Luna 启动及成本说明见 [最新演示说明](ADVISOR_CHATBOX_AND_MODEL.md)；以下内容包含历次演示步骤。
 
-最新为 M3 0.6.0 上的 Advisor 自由描述闭环，见 [当前启动与体验说明](ADVISOR_CONVERSATION.md)。支持真实输入、多字段确认、自动生成及一句话修改。以下保留原 0.5.1 的安装与分支演示说明，部分按钮位置已改变；当前代码位于 `codex/advisor-chatbox`。
+最新为 M3 0.6.0 上的 Advisor 自由描述闭环，见 [当前启动与体验说明](ADVISOR_CONVERSATION.md)。支持真实输入、多字段确认、自动生成及一句话修改。以下保留原 0.5.1 的安装与分支演示说明，部分按钮位置已改变；该轮代码位于 `codex/advisor-chatbox`。
 
 这版演示验证的是：用户描述 → 待确认信息 → 必要追问 → 可解释的模拟组合 → 预算与画像变化。所有商品、价格和规则均为演示数据。
 

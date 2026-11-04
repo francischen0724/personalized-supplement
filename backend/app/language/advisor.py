@@ -337,6 +337,12 @@ class AdvisorService:
             "我可以整理个人资料、解释当前方案或调整预算。请具体描述其中一项；也可以使用选项填写。",
             None,
         )
+        if state.active_question:
+            message = (
+                f"可以先回答这一步：{state.active_question.text}\n"
+                "直接使用下方选项或填写答案即可。若选项不合适，可以补充说明，"
+                "整理后会请你确认。"
+            )
         if output.intent == "UPDATE_PROFILE":
             self.service.stage_proposal(
                 work,

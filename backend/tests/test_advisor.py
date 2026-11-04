@@ -104,6 +104,17 @@ def test_explanation_preserves_plan_profile_and_readiness(setup):
     assert len(service.audit(sid)["llm_calls"]) == 1
 
 
+def test_unknown_during_collection_guides_current_question_without_advancing(setup):
+    service, sid = setup
+    before = service.get(sid)
+    view, _, _, _ = send(service, sid, output("UNKNOWN"), "我现在该问点什么")
+    assert before["active_question"]["text"] in view["advisor_reply"]["message"]
+    assert "调整预算" not in view["advisor_reply"]["message"]
+    assert view["assessment"] == before["assessment"]
+    assert view["active_question"] == before["active_question"]
+    assert view["pending_proposal"] is None
+
+
 def test_multiple_fields_stay_unconfirmed_and_skip_known_after_confirmation(setup):
     service, sid = setup
     text = "我26岁，孕期哺乳期对我不适用，也没有用药。"

@@ -106,3 +106,34 @@ it("does not send a Chinese IME Enter event", () => {
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "Enter" });
   expect(submit).toHaveBeenCalledOnce();
 });
+
+it("accepts numeric answers without interpreting text and retains unknown", () => {
+  const answer = vi.fn();
+  const question = { feature_id: "age", text: "你的年龄？", help_text: "填写周岁。", options: {} } as ActiveQuestion;
+  render(<AdvisorQuestion question={question} field={{ id: "age", label: "年龄", value_type: "integer", minimum: 0, maximum: 120 } as FieldSpec} disabled={false} onAnswer={answer} onStop={vi.fn()}/>);
+  const submit = screen.getByRole("button", { name: "发送回答" });
+  expect(submit).toBeDisabled();
+  fireEvent.change(screen.getByRole("spinbutton", { name: "年龄" }), { target: { value: "25.5" } });
+  expect(submit).toBeDisabled();
+  fireEvent.change(screen.getByRole("spinbutton", { name: "年龄" }), { target: { value: "25" } });
+  fireEvent.click(submit);
+  expect(answer).toHaveBeenCalledWith("answer", 25);
+  fireEvent.click(screen.getByRole("button", { name: "不确定" }));
+  expect(answer).toHaveBeenLastCalledWith("unknown");
+});
+
+it("allows explicit named safety answers and help without assuming none", () => {
+  const answer = vi.fn();
+  const question = { feature_id: "medications", text: "正在使用什么药物？", help_text: "请填写名称。", options: {} } as ActiveQuestion;
+  render(<AdvisorQuestion question={question} field={{ id: "medications", label: "药物", value_type: "string_list" } as FieldSpec} disabled={false} onAnswer={answer} onStop={vi.fn()}/>);
+  fireEvent.click(screen.getByText("这一步怎么回答？"));
+  expect(screen.getByText("请填写名称。")).toBeVisible();
+  expect(answer).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "填写名称" }));
+  expect(screen.getByRole("button", { name: "发送回答" })).toBeDisabled();
+  fireEvent.change(screen.getByRole("textbox", { name: "药物" }), { target: { value: "Demo " } });
+  expect(screen.getByRole("textbox", { name: "药物" })).toHaveValue("Demo ");
+  fireEvent.change(screen.getByRole("textbox", { name: "药物" }), { target: { value: "演示药物甲，演示药物乙" } });
+  fireEvent.click(screen.getByRole("button", { name: "发送回答" }));
+  expect(answer).toHaveBeenCalledWith("answer", ["演示药物甲", "演示药物乙"]);
+});

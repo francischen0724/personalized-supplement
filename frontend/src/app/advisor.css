@@ -125,6 +125,12 @@
 .chat-assistant-message h2 { font-size: 20px; line-height: 1.6; font-weight: 500; }
 .chat-assistant-message > p { font-size: 13px; line-height: 1.9; margin-top: 10px; }
 .chat-answer-hint { color: var(--muted); }
+.chat-direct-answer { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+.chat-direct-answer .number-field { margin: 0; gap: 12px; }
+.chat-direct-answer .number-field input { width: 108px; font-size: 18px; }
+.chat-direct-answer label { font-size: 12px; display: grid; gap: 8px; width: min(100%, 340px); }
+.chat-direct-answer input { min-width: 0; border: 1px solid #bdcdb2; border-radius: 8px; padding: 10px 12px; background: #fffefa; }
+.composer-data-note { color: var(--muted); font-size: 10px; line-height: 1.6; margin-top: 6px; }
 .chat-options { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 12px; }
 .chat-options button { border: 1px solid #bdcdb2; border-radius: 22px; padding: 9px 17px; background: #fffefa; font-size: 13px; }
 .chat-options button:hover:not(:disabled), .chat-options button[aria-pressed=true] { background: #dfe9d5; border-color: #698653; }

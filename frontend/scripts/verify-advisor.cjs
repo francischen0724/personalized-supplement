@@ -47,7 +47,8 @@ const checks = {}, errors = [];
     }
     await page.goto(base);
     assert.equal((await get('/health')).language_provider, 'mock');
-    await page.getByRole('button', { name: '开始快速测评', exact: true }).click();
+    await page.getByRole('button', { name: '开始引导评估', exact: true }).click();
+    await page.getByRole('button', { name: '使用标准测评', exact: true }).click();
     await active.getByLabel('年龄', { exact: true }).fill('26');
     await active.getByRole('button', { name: '确认，继续', exact: true }).click(); await stable();
     await page.locator('.compact-history > summary').click();

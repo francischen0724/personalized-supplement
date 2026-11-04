@@ -1,6 +1,8 @@
 # Git 基线与日常使用
 
-当前增量分支为 `codex/advisor-chatbox`，基于 `advisor-conversation-20261103`。固定聊天输入框与低成本模型的改动独立提交，仍未合并 main；见 [本轮记录](ADVISOR_CHATBOX_AND_MODEL.md)。下面各分支与标签作为历史里程碑保留。
+当前分支 `codex/guided-onboarding`，基于 `a6c77d3`，未合并 main。首页选择「开始引导评估」，跟随问题点选；输入框用于补充说明。说明与验证见 [引导优先](GUIDED_ONBOARDING.md)。以下保留历史阶段记录。
+
+上一轮增量分支为 `codex/advisor-chatbox`，基于 `advisor-conversation-20261103`。固定聊天输入框与低成本模型的改动独立提交，仍未合并 main；见 [本轮记录](ADVISOR_CHATBOX_AND_MODEL.md)。下面各分支与标签作为历史里程碑保留。
 
 ## Advisor 自由描述闭环（2026-11-03）
 

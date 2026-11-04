@@ -2,7 +2,9 @@
 
 ## Persona 参考 Demo 改造（2026-11-03）
 
-- [x] 第二轮交互反馈：追问与选项放在助手消息内，输入框固定在底部；明确区分标准测评，选项回答不调用 LLM。切换低成本 GPT-6 Luna，真实对照及完整浏览器流程通过。见 [Chatbox 与模型](ADVISOR_CHATBOX_AND_MODEL.md)，当前分支 `codex/advisor-chatbox`。
+- [x] 用户批准引导优先：默认进入确定性聊天提问，点选/数字/名称直接回答，输入框用于补充说明。真实 Provider 配置下完整 16 题到方案 0 次模型调用；见 [本轮说明与定位](GUIDED_ONBOARDING.md)，当前分支 `codex/guided-onboarding`。
+
+- [x] 第二轮交互反馈：追问与选项放在助手消息内，输入框固定在底部；明确区分标准测评，选项回答不调用 LLM。切换低成本 GPT-6 Luna，真实对照及完整浏览器流程通过。见 [Chatbox 与模型](ADVISOR_CHATBOX_AND_MODEL.md)，历史分支 `codex/advisor-chatbox`。
 
 - [x] 实际走通 Persona 标准测评与 AI 评估到结果，验证 AI 结果后解释、组删除、数量调整和结账表单；保存公开前端参考，形成 [Demo 改造设计](PERSONA_DEMO_DESIGN.md)。
 - [x] 阶段 A 技术实现与检查；用户反馈为重复展示、仍像逐题问卷，未作为产品验收通过。历史证据见 [Stage A 验收](ADVISOR_STAGE_A.md)。

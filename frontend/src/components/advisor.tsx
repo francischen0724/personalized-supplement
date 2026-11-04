@@ -4,7 +4,8 @@ import { Check, Leaf, Send, RefreshCw } from "lucide-react";
 import demos from "@/lib/demo-data.json";
 import type { ActiveQuestion, Config, Constraints, FieldSpec, FormValue, Health, RecommendationRun, RunView, SessionView } from "@/lib/types";
 import { assessmentScreen } from "@/lib/view";
-import { fieldValue, money } from "@/lib/display";
+import { fieldValue, money, validInput } from "@/lib/display";
+import { FieldInput } from "./field-input";
 import { BudgetEditor, LifestyleInsights, PlanContents, PlanExclusions } from "./results";
 import { frozenProductNames, PlanDownloads } from "./daily-plan";
 import { DataNotice, Eyebrow } from "./shared";
@@ -20,7 +21,7 @@ export function AdvisorHistory({ conversation, sessionId, chat = false }: { conv
     <div className="advisor-intro"><span className="advisor-avatar"><Leaf size={20}/></span><div><strong>ABL Wellness Advisor</strong><p>一起了解你的日常，确认信息后，再探索你的每日方案。</p></div></div>
     {!active || active.origin === "restored" ? <div className="recovery-note"><RefreshCw size={16}/><div><strong>已恢复上次评估进度</strong><p>已恢复资料、当前步骤与方案。此前的聊天文字暂不恢复；下方只展示本页已成功同步的交互。</p></div></div>
       : active.origin === "preset" ? <p className="recovery-note">已载入虚构演示资料，下面从当前进度继续。</p>
-      : <p className="conversation-note">可以一次说明多件事；只追问仍需确认的内容。</p>}
+      : <p className="conversation-note">不用先想问什么，跟着下面的问题回答即可。有选项就点选，有其他情况再补充。</p>}
     {Boolean(active?.turns.length) && <details className="compact-history"><summary>查看本页已完成的交流（{active!.turns.length}）</summary>
       {active!.turns.map(turn => <article className="compact-turn" key={turn.id}>
         {turn.prompt && <p className="muted">{turn.prompt}</p>}<p>{turn.text}</p>
@@ -85,13 +86,14 @@ export function AdvisorModeNotice({ health }: { health: Health }) {
   return <details className="advisor-mode-notice"><summary>{health.language_provider === "mock" ? "Mock 模式 · 自由描述仅支持预设示例" : `真实 AI · ${health.model} · 数据提示`}</summary><DataNotice health={health}/></details>;
 }
 
-export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, blockedReason }: {
+export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, blockedReason, question }: {
   health: Health; text: string; onChange: (value: string) => void; onSubmit: () => void;
-  disabled: boolean; blockedReason?: string;
+  disabled: boolean; blockedReason?: string; question?: ActiveQuestion;
 }) {
   return <section className="advisor-composer" aria-label="自由对话输入">
-    <label htmlFor="advisor-message">继续和 Advisor 聊聊</label>
-    <textarea id="advisor-message" rows={2} maxLength={20000} value={text} disabled={disabled || Boolean(blockedReason)} onChange={e => onChange(e.target.value)} placeholder={blockedReason || "直接回答，或一次说说更多情况……"} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!disabled && !blockedReason && text.trim()) onSubmit(); } }}/>
+    <label htmlFor="advisor-message">{question ? "有其他情况？在这里补充（选填）" : "继续和 Advisor 聊聊"}</label>
+    <textarea id="advisor-message" rows={2} maxLength={20000} value={text} disabled={disabled || Boolean(blockedReason)} onChange={e => onChange(e.target.value)} placeholder={blockedReason || (question ? "优先回答上方问题；选项不合适时，可以在这里说明……" : "说说你想了解或修改的地方……")} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!disabled && !blockedReason && text.trim()) onSubmit(); } }}/>
+    {health.language_provider === "openai" && <p className="composer-data-note">此处文字会发送给 AI 服务商理解，请勿填写不必要的敏感信息。问题内点选和填写不调用 AI。</p>}
     <div className="composer-submit"><span>{blockedReason || "Enter 发送 · Shift + Enter 换行 · 资料修改先确认"}</span><button className="button primary" disabled={disabled || Boolean(blockedReason) || !text.trim()} onClick={onSubmit}>发送<Send size={16}/></button></div>
     {health.language_provider === "mock" && <details className="mock-examples"><summary>Mock 仅支持预设描述，查看示例</summary><div>{demos.mockExamples.map(example => <button key={example.id} disabled={disabled} onClick={() => onChange(example.text)}>{example.text}</button>)}</div></details>}
   </section>;
@@ -102,17 +104,30 @@ export function AdvisorQuestion({ question, field, disabled, onAnswer, onStop, p
   onAnswer: (action: string, value?: FormValue) => void; onStop: () => void; pendingSafety?: string[];
 }) {
   const [selected, setSelected] = useState<string[]>([]);
+  const [value, setValue] = useState<FormValue>(undefined);
+  const [nameText, setNameText] = useState("");
+  const [enterNames, setEnterNames] = useState(false);
   const multiple = field.value_type === "enum_list";
+  const numeric = field.value_type === "number" || field.value_type === "integer";
+  const names = field.value_type === "string_list";
+  const answerValue = names ? nameText.split(/[,，]/).map(s => s.trim()) : value;
   const choices = field.value_type === "boolean" ? [["true", "是"], ["false", "否"]] : Object.entries(question.options);
   return <section className="chat-assistant-message" aria-label="Advisor 问题">
     <span className="chat-speaker"><Leaf size={17}/>ABL Advisor</span>
-    <h2>{question.text}</h2><p>{question.help_text}</p>
-    <p className="chat-answer-hint">{multiple ? "可以选择多项，再发送；也可以直接在下方告诉我。" : "可以点选回答，也可以在下方输入，一次补充多项信息。"}</p>
-    <div className="chat-options" role="group" aria-label={field.label}>
+    <h2>{question.text}</h2>
+    <p className="chat-answer-hint">{numeric ? "填写数字后发送即可；不确定时也可以告诉我。" : multiple ? "请选择符合你的选项，再点发送选择。" : names ? "没有就点选「没有」；有的话可以填写名称。" : "请选择符合你的选项，我会接着引导下一步。"}</p>
+    {!numeric && <div className="chat-options" role="group" aria-label={field.label}>
       {choices.map(([value, label]) => <button key={value} disabled={disabled} aria-pressed={multiple ? selected.includes(value) : undefined} onClick={() => multiple ? setSelected(previous => previous.includes(value) ? previous.filter(v => v !== value) : [...previous, value]) : onAnswer("answer", field.value_type === "boolean" ? value === "true" : value)}>{label}</button>)}
       {(field.value_type === "string_list" || (multiple && (field.min_items || 0) === 0)) && <button disabled={disabled} onClick={() => onAnswer("answer", [])}>没有</button>}
-    </div>
+      {names && <button disabled={disabled} aria-pressed={enterNames} onClick={() => setEnterNames(!enterNames)}>填写名称</button>}
+    </div>}
+    {(numeric || (names && enterNames)) && <form className="chat-direct-answer" onSubmit={e => { e.preventDefault(); if (!disabled && validInput(field, answerValue)) onAnswer("answer", answerValue); }}>
+      {numeric ? <FieldInput field={field} value={value} onChange={setValue} disabled={disabled}/>
+        : <label>{field.label}（多个名称用逗号分隔）<input aria-label={field.label} disabled={disabled} value={nameText} onChange={e => setNameText(e.target.value)}/></label>}
+      <button className="button secondary small" type="submit" disabled={disabled || !validInput(field, answerValue)}>发送回答<Send size={14}/></button>
+    </form>}
     {multiple && <button className="text-button" disabled={disabled || selected.length < (field.min_items || 1) || Boolean(field.max_items && selected.length > field.max_items)} onClick={() => onAnswer("answer", selected)}>发送选择<Send size={14}/></button>}
+    <details className="chat-additional"><summary>这一步怎么回答？</summary><p>{question.help_text || "按自己的实际情况回答。不确定的内容可以选择「不确定」，不会默认当作没有。"}</p><p>按上方提示填写或点选即可。若选项不能表达你的情况，可在下方输入框补充，整理后会请你确认。</p></details>
     {pendingSafety.length > 1 && <details className="chat-additional"><summary>也可以一起补充的事项</summary><p>{pendingSafety.join("、")}。请逐项说明哪些没有；未提到的内容仍会继续确认。</p></details>}
     <div className="chat-question-actions"><button disabled={disabled} onClick={() => onAnswer("unknown")}>不确定</button><button disabled={disabled} onClick={() => onAnswer("decline")}>暂不回答</button><button disabled={disabled} onClick={onStop}>保留进度</button></div>
   </section>;
