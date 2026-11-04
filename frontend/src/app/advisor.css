@@ -218,7 +218,7 @@
   .chat-layout .advisor-response { margin-left: 32px; }
 }
 
-/* Persona-inspired intake: a centered opening, then one continuous conversation. */
+/* Shared Persona-inspired canvas for guided chat and structured assessment. */
 body:has(.persona-intake) { background: #fff; }
 .app-shell:has(.persona-intake) { max-width: none; padding: 0; }
 .app-shell:has(.persona-intake) .site-header { height: 74px; padding: 0 26px; background: #fff; }
@@ -238,6 +238,14 @@ body:has(.persona-intake) { background: #fff; }
 .persona-intake .chat-options { gap: 12px; margin-top: 20px; }
 .persona-intake .chat-options button { border: 1px solid #e3e1dc; background: #eeece7; padding: 11px 21px; color: #293f22; font-size: 15px; border-radius: 28px; }
 .persona-intake .chat-options button:hover:not(:disabled), .persona-intake .chat-options button[aria-pressed=true] { background: #dfe8d2; border-color: #a1b68c; }
+.persona-intake .standard-question .choices { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 12px; }
+.persona-intake .standard-question .choice { width: auto; min-height: 0; padding: 11px 21px; border-radius: 28px; border: 1px solid #e3e1dc; background: #eeece7; color: #293f22; font-size: 15px; }
+.persona-intake .standard-question .choice:hover, .persona-intake .standard-question .choice.selected { background: #dfe8d2; border-color: #a1b68c; }
+.persona-intake .standard-question .number-field { margin: 22px 0; gap: 12px; }
+.persona-intake .standard-question .number-field input { width: 150px; padding: 12px 18px; border-radius: 28px; background: #fff; font-size: 17px; }
+.persona-intake .standard-question .string-list textarea { background: #fff; border-radius: 18px; font-size: 16px; max-width: 100%; }
+.persona-intake .standard-question .actions { margin-top: 22px; gap: 18px; flex-wrap: wrap; }
+.persona-intake .standard-question .actions .button { border-radius: 28px; min-height: 44px; padding: 11px 21px; font-size: 14px; }
 .persona-intake .advisor-composer { background: #fff; padding: 14px 32px 4px; }
 .persona-intake .composer-inner { max-width: 880px; }
 .persona-intake .composer-input-row { padding: 10px 12px 10px 24px; border-radius: 40px; }

@@ -12,22 +12,22 @@ import demos from "@/lib/demo-data.json";
 import { Arrow, BotanicalArt, Busy, DataNotice, Eyebrow, ProfileSummary } from "./shared";
 import { FieldInput } from "./field-input";
 import { ConfirmationCard } from "./confirmation";
-import { ConversationalConflict } from "./intake-message";
+import { ConversationalConflict, RevealedQuestion } from "./intake-message";
 import { ProfileEditor } from "./profile-editor";
 import { AdvisorComposer, AdvisorHistory, AdvisorModeNotice, AdvisorQuestion, AdvisorResponseCard, AdvisorResult, AdvisorSidebar, describeUpdates, type Conversation } from "./advisor";
 
 type Mode = "home" | "describe" | "assessment" | "edit" | "fallback-edit";
 
-function Question({ question, config, disabled, onAnswer, onDescribe }: { question: ActiveQuestion; config: Config; disabled: boolean; onAnswer: (action: string, value?: FormValue) => void; onDescribe: () => void }) {
+function Question({ question, config, disabled, onAnswer, onDescribe, opening }: { question: ActiveQuestion; config: Config; disabled: boolean; onAnswer: (action: string, value?: FormValue) => void; onDescribe: () => void; opening: boolean }) {
   const [value, setValue] = useState<FormValue>(undefined);
   const spec = config.fields.fields.find(f => f.id === question.feature_id);
   if (!spec) return <div className="surface">问题配置已变化，请同步进度或重新开始评估。</div>;
   const field = { ...spec, options: question.options };
-  return <section className="surface question-card"><Eyebrow>{field.safety_critical ? "先确认演示适用范围" : question.action === "CLARIFY" ? "再了解具体一点" : "更了解你的日常"}</Eyebrow><h1>{question.text}</h1><p className="lead">{question.help_text}</p>
-    {question.action === "CLARIFY" && <div className="notice amber">这项信息还不够明确，请补充具体情况。</div>}
+  return <section className="chat-assistant-message standard-question" aria-label="标准测评问题"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div className="message-body">
+    <RevealedQuestion text={question.text} opening={opening}/>
     <FieldInput field={field} value={value} onChange={setValue} disabled={disabled}/>
     <div className="actions"><button className="button primary" disabled={disabled || !validInput(field, value)} onClick={() => onAnswer("answer", value)}>确认，继续<Arrow/></button><button className="text-button" disabled={disabled} onClick={onDescribe}><MessageCircle size={16}/>用一句话回答</button></div>
-  </section>;
+  </div></section>;
 }
 
 
@@ -66,8 +66,8 @@ export function DemoApp() {
   const screen = session ? assessmentScreen(session) : undefined;
   const run = session && !uncertain ? currentRun(session, demo.runs) : undefined;
   const prior = [...demo.runs].reverse().find(r => !r.is_current);
-  const showPlan = Boolean(run || (entryMode === "standard" && prior));
-  const opening = entryMode === "ai" && mode === "assessment" && screen === "question" && conversation?.origin === "new" && !conversation.turns.length && !outgoing;
+  const showPlan = Boolean(run);
+  const opening = mode === "assessment" && screen === "question" && conversation?.origin === "new" && !conversation.turns.length && !outgoing;
   const chatBlocked = session?.configuration_changed ? "配置已变化，请开始新的评估。"
     : mode === "edit" || mode === "fallback-edit" ? "请先保存或取消上面的修改。"
     : screen === "confirmation" ? "请先处理上面的资料差异，再继续聊。"
@@ -84,14 +84,14 @@ export function DemoApp() {
     const active = activeRef.current;
     if (!active) return;
     active.focus({ preventScroll: true });
-    if (chatRef.current && (entryMode === "ai" || window.matchMedia("(min-width: 1000px)").matches)) {
+    if (chatRef.current) {
       window.scrollTo({ top: 0, behavior: "instant" });
       const lastReply = conversation?.turns.at(-1)?.reply;
       const target = lastReply && lastReply.id === session?.advisor_reply?.id
         ? chatRef.current.querySelector<HTMLElement>(".chat-turn:last-child .chat-assistant-history:last-child") || active : active;
       chatRef.current.scrollTo({ top: conversation?.turns.length || (window.innerWidth < 1000 && screen === "question") ? target.offsetTop - (window.innerWidth < 1000 ? 16 : 100) : 0, behavior: "instant" });
     } else if (conversation?.turns.length) active.scrollIntoView({ block: "start", behavior: "instant" });
-  }, [route, mode, conversation?.sessionId, conversation?.turns.length, outgoing?.text]);
+  }, [route, mode, entryMode, conversation?.sessionId, conversation?.turns.length, outgoing?.text]);
   useEffect(() => { setAudit(undefined); }, [session]);
   useEffect(() => { setChatError(""); }, [session?.active_question?.instance_id]);
   useEffect(() => {
@@ -229,10 +229,10 @@ export function DemoApp() {
       {demo.loading ? <div className="loading-page"><Busy text="正在连接你的营养探索空间…"/></div> : !config || !health ? <section className="surface offline-card"><h1>暂时无法连接演示服务</h1><p className="lead">请确认后端服务已启动，然后重试。</p><button className="button primary" onClick={() => void demo.initialize()}>重新连接<RefreshCw size={17}/></button></section> : mode === "home" ? <>
         <section className="hero"><div className="hero-copy"><Eyebrow>PERSONALIZED, FROM YOUR EVERYDAY.</Eyebrow><h1>从你的日常，<br/>开始了解<span>营养。</span></h1><p>你的饮食、作息和生活节奏，<br className="desktop-break"/>都是找到适合自己的选择的起点。</p><div className="hero-actions"><button className="button primary" disabled={disabled} onClick={() => void begin("assessment")}>开始引导评估<Arrow/></button><button className="button secondary" disabled={disabled} onClick={() => void begin("describe")}><Sparkles size={17}/>直接告诉 AI 我的情况</button></div>{session && <button className="continue-link" disabled={disabled} onClick={() => go("assessment")}>继续上次评估<ArrowUpRight size={15}/></button>}<div className="hero-assurance"><span><Check size={14}/>按你的情况逐步了解</span><span><Check size={14}/>随时查看和修改资料</span></div></div><BotanicalArt/></section>
         <section className="how-it-works"><div className="section-heading"><h2>先了解你，再谈选择。</h2><span>每一步，都清楚明白。</span></div><div className="steps"><article><span className="step-number">01</span><MessageCircle size={23}/><h3>跟着提示，轻松开始</h3><p>优先点选回答，有其他情况再补充说明。</p></article><article><span className="step-number">02</span><ClipboardList size={23}/><h3>聊清楚必要细节</h3><p>明确回答直接记录，有歧义再继续了解。</p></article><article><span className="step-number">03</span><Leaf size={23}/><h3>看懂每一个选择</h3><p>查看生活提示、模拟组合与选择依据。</p></article></div></section>
-      </> : session ? <div className={`advisor-workspace ${entryMode === "ai" ? "persona-intake" : ""}`}>
+      </> : session ? <div className="advisor-workspace persona-intake">
         <div className="advisor-toolbar"><button className="text-button" disabled={disabled} onClick={() => go("home")}><ArrowLeft size={15}/>首页</button><span>{entryMode === "ai" ? "引导评估 · 可补充说明" : "标准测评"}</span><button className="text-button" disabled={disabled} onClick={() => { rememberEntry(session.assessment.session_id, entryMode === "ai" ? "standard" : "ai"); go("assessment"); }}>{entryMode === "ai" ? "使用标准测评" : "切换到引导对话"}</button><details className="toolbar-profile"><summary>查看 / 修改个人资料</summary><div><ProfileSummary session={session} config={config}/><button className="text-button" disabled={disabled} onClick={() => go("edit")}>修改我的信息</button></div></details>{showPlan && <a className="text-button" href="#personal-plan">个人方案 ↓</a>}</div>
         {session.configuration_changed && <div className="notice amber">演示配置已变化。请返回首页开始新的评估，历史记录仍会保留。</div>}
-        <div className={`advisor-layout ${showPlan ? "" : "assessment-only"} ${entryMode === "ai" ? "chat-layout" : ""}`}><section className="advisor-conversation" aria-label="Advisor 对话" id="advisor-dialog">
+        <div className={`advisor-layout chat-layout ${showPlan ? "" : "assessment-only"}`}><section className="advisor-conversation" aria-label="Advisor 对话" id="advisor-dialog">
           <div className="conversation-heading"><MessageCircle size={20}/><h2>{entryMode === "ai" ? "ABL Advisor" : "标准测评"}</h2><span className="pill neutral">资料由你确认</span></div>
           <div className={`conversation-scroll ${opening ? "opening-conversation" : ""}`} ref={chatRef}><div className="conversation-content">
             <AdvisorHistory outgoing={outgoing} opening={opening} live={answer.live} animatedReplyId={animatedReplyId} conversation={conversation} sessionId={session.assessment.session_id}/>
@@ -249,7 +249,7 @@ export function DemoApp() {
         : <ConfirmationCard key={session.pending_proposal!.id} proposal={session.pending_proposal!} config={config} disabled={disabled} onConfirm={async payload => { const fresh = await send("/profile/confirm", payload, "POST", "确认这次整理的信息。"); await continueAfterConfirmation(fresh); }} onReject={() => void send("/profile/reject", { proposal_id: session.pending_proposal!.id }, "POST", "放弃这次候选资料。")}/>
         : screen === "fallback" ? <Fallback session={session} health={health} disabled={disabled} onManual={() => go("fallback-edit")} onRetry={() => void retryExtraction()} onDiscard={() => void send("/extract-profile/discard", { call_id: session.input_review!.call_id }, "POST", "放弃这段描述，继续评估。")}/>
         : screen === "processing" ? <section className="surface state-card"><Busy text="正在理解你的描述…"/><h1>正在整理，马上继续。</h1><p className="lead">页面会自动同步进度。你也可以放弃这次整理，再继续测评。</p><button className="button secondary" disabled={disabled} onClick={() => void send("/extract-profile/discard", { call_id: session.input_review!.call_id }, "POST", "放弃这段描述，继续评估。")}>放弃这次整理</button></section>
-        : screen === "question" ? entryMode === "ai" ? <AdvisorQuestion opening={opening} key={session.active_question!.instance_id} question={session.active_question!} field={config.fields.fields.find(f => f.id === session.active_question!.feature_id)!} disabled={disabled} onAnswer={(action, value) => void answerQuestion(action, value)} onEnterNames={enterNames}/> : <Question key={session.active_question!.instance_id} question={session.active_question!} config={config} disabled={disabled} onAnswer={(action, value) => void answerQuestion(action, value)} onDescribe={() => describe(session.active_question!)}/>
+        : screen === "question" ? entryMode === "ai" ? <AdvisorQuestion opening={opening} key={session.active_question!.instance_id} question={session.active_question!} field={config.fields.fields.find(f => f.id === session.active_question!.feature_id)!} disabled={disabled} onAnswer={(action, value) => void answerQuestion(action, value)} onEnterNames={enterNames}/> : <Question opening={opening} key={session.active_question!.instance_id} question={session.active_question!} config={config} disabled={disabled} onAnswer={(action, value) => void answerQuestion(action, value)} onDescribe={() => describe(session.active_question!)}/>
         : screen === "ready" && run ? <AdvisorResult key={run.id} run={run} session={session} disabled={disabled} onOptimize={constraints => void send("/optimize", { constraints }, "POST", `调整组合限制：预算 ${constraints.monthly_budget_cents == null ? "不限" : `¥${constraints.monthly_budget_cents / 100} / 30 天`}，最多 ${constraints.max_products} 种商品，每日单位上限 ${constraints.max_daily_demo_units ?? "不限"}。`)} onEdit={() => go("edit")}>
         </AdvisorResult>
         : screen === "ready" ? <section className="surface state-card"><div className="icon-bubble"><Check size={30}/></div><Eyebrow>准备好了</Eyebrow><h1>已了解这次配置所需的信息。</h1><p className="lead">现在可以生成你的生活方式提示和 Demo 营养组合。</p><div className="actions"><button className="button primary" disabled={disabled} onClick={() => void send("/recommendations", {}, "POST", "生成我的演示方案。")}>查看我的演示方案<Arrow/></button><button className="button ghost" disabled={disabled} onClick={() => go("edit")}>再检查一下信息</button></div></section>
