@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Check, ClipboardList, Leaf, MessageCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Check, ClipboardList, Leaf, MessageCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { useDemo } from "@/lib/use-demo";
 import { useAnswer } from "@/lib/use-answer";
 import { chatAnswer } from "@/lib/chat-answer";
@@ -9,18 +9,23 @@ import { assessmentScreen, currentRun } from "@/lib/view";
 import { fieldValue, reviewCopy } from "@/lib/display";
 import type { ActiveQuestion, Audit, FormValue, Health, SessionView } from "@/lib/types";
 import demos from "@/lib/demo-data.json";
-import { Arrow, BotanicalArt, Busy, DataNotice, Eyebrow, ProfileSummary } from "./shared";
+import { Arrow, Busy, DataNotice, Eyebrow, ProfileSummary } from "./shared";
 import { StandardQuestionnaire } from "./standard-questionnaire";
 import { QuestionAssistant } from "./question-assistant";
 import { GuidedAssessment } from "./guided-assessment";
 import { wellnessAnswerLabel, wellnessOf, type Wellness, type WellnessQuestion, type WellnessValue } from "@/lib/wellness";
 import { NutritionReport } from "./nutrition-report";
+import { WorkspaceBar } from "./workspace-bar";
+import { HomeView } from "./home";
+import { Checkout } from "./checkout";
+import { cartSummary, useCart } from "@/lib/cart";
+import { LanguageSwitch, LocaleProvider, useLocale } from "@/lib/i18n";
 import { ConfirmationCard } from "./confirmation";
 import { ConversationalConflict } from "./intake-message";
 import { ProfileEditor } from "./profile-editor";
 import { AdvisorComposer, AdvisorHistory, AdvisorModeNotice, AdvisorQuestion, AdvisorResponseCard, AdvisorResult, AdvisorSidebar, describeUpdates, type Conversation } from "./advisor";
 
-type Mode = "home" | "describe" | "assessment" | "edit" | "fallback-edit" | "report" | "chat";
+type Mode = "home" | "describe" | "assessment" | "edit" | "fallback-edit" | "report" | "chat" | "checkout";
 
 
 function Fallback({ session, health, disabled, onManual, onRetry, onDiscard }: { session: SessionView; health: Health; disabled: boolean; onManual: () => void; onRetry: () => void; onDiscard: () => void }) {
@@ -31,6 +36,11 @@ function Fallback({ session, health, disabled, onManual, onRetry, onDiscard }: {
 }
 
 export function DemoApp() {
+  return <LocaleProvider><DemoWorkspace/></LocaleProvider>;
+}
+
+function DemoWorkspace() {
+  const { s } = useLocale();
   const demo = useDemo();
   const answer = useAnswer(demo.refresh);
   const { session, config, health, busy, uncertain, error } = demo;
@@ -60,6 +70,9 @@ export function DemoApp() {
   const run = session && !uncertain ? currentRun(session, demo.runs) : undefined;
   const prior = [...demo.runs].reverse().find(r => !r.is_current);
   const showPlan = Boolean(run);
+  const cart = useCart(run?.id);
+  const packCount = cartSummary(run, cart.state).kept.length;
+  const [cartRequest, setCartRequest] = useState(0);
   const opening = mode === "assessment" && screen === "question" && conversation?.origin === "new" && !conversation.turns.length && !outgoing;
   const chatBlocked = session?.configuration_changed ? "配置已变化，请开始新的评估。"
     : mode === "edit" || mode === "fallback-edit" ? "请先保存或取消上面的修改。"
@@ -73,7 +86,7 @@ export function DemoApp() {
   const route = `${mode}:${session?.assessment.next_action.action}:${session?.active_question?.instance_id}:${session?.pending_proposal?.id}:${run?.id}:${session?.advisor_reply?.id}`;
   useEffect(() => {
     if (!demo.linkedSession) return;
-    try { const saved = sessionStorage.getItem(`abl-page-${session?.assessment.session_id}`); setMode(saved === "report" || saved === "chat" ? saved : "assessment"); }
+    try { const saved = sessionStorage.getItem(`abl-page-${session?.assessment.session_id}`); setMode(saved === "report" || saved === "chat" ? saved : saved === "checkout" ? "report" : "assessment"); }
     catch { setMode("assessment"); }
   }, [demo.linkedSession]);
   useEffect(() => {
@@ -182,7 +195,13 @@ export function DemoApp() {
   function go(next: Mode) {
     if (next === "home") setAnimatedReplyId(undefined);
     try { if (session) sessionStorage.setItem(`abl-page-${session.assessment.session_id}`, next); } catch { /* Optional page preference. */ }
+    if (next !== "report") setCartRequest(0);
     demo.clearError(); setLocalError(""); setMode(next);
+  }
+  // The pack is the cart and lives in the report; open the report, then bring the pack into view.
+  async function openPack() {
+    if (mode !== "report") await openReport();
+    setCartRequest(n => n + 1);
   }
   async function begin(entry: "describe" | "assessment", experience: "ai" | "standard" = "ai") {
     const fresh = await demo.create();
@@ -287,20 +306,22 @@ export function DemoApp() {
         ? submit ? <div className="guided-recovery" role="status"><p>这次回答还没有保存。你可以在下方重新说明，或重试。</p><div className="actions"><button className="text-button" disabled={disabled} onClick={() => void retryExtraction()}>重试</button><button className="text-button" disabled={disabled} onClick={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}>继续当前问题</button></div></div> : <Fallback session={session} health={health} disabled={disabled} onManual={async () => { const fresh = await demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id }); if (fresh) rememberEntry(session.assessment.session_id, "standard"); }} onRetry={() => void retryExtraction()} onDiscard={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}/>
         : session.input_review ? <p role="status">正在整理回答。<button className="text-button" disabled={busy} onClick={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}>取消整理</button></p> : undefined,
     };
-    return submit ? <GuidedAssessment {...props} survey={survey} onAnswer={submit} onFinish={() => void openReport()} outgoing={outgoing}/> : <QuestionAssistant {...props}/>;
+    return submit ? <GuidedAssessment {...props} survey={survey} onAnswer={submit} onFinish={() => void openReport()} onOpenPack={() => void openPack()} outgoing={outgoing}/> : <QuestionAssistant {...props}/>;
   }
 
-  return <div className="app-shell"><a className="skip-link" href="#main-content">跳转到主要内容</a><header className="site-header"><button className="brand" aria-label="ABL，返回首页" onClick={() => go("home")} disabled={disabled}><span className="brand-icon"><Leaf size={23}/></span><strong>ABL</strong><span className="brand-en">WELLNESS ADVISOR</span></button><div className="header-right"><span className="demo-badge"><span/>消费者体验 Demo</span><a href="#about-demo">关于演示<ArrowUpRight size={14}/></a></div></header>
+  return <div className={mode === "home" ? "app-shell home-shell" : "app-shell"}><a className="skip-link" href="#main-content">跳转到主要内容</a><header className="site-header"><button className="brand" aria-label="ABL，返回首页" onClick={() => go("home")} disabled={disabled}><span className="brand-icon"><Leaf size={23}/></span><strong>ABL</strong><span className="brand-en">WELLNESS ADVISOR</span></button><div className="header-right"><span className="demo-badge"><span/>{s("demoBadge")}</span><a href="#about-demo">{s("aboutDemo")}<ArrowUpRight size={14}/></a><LanguageSwitch/></div></header>
     <main id="main-content" ref={mainRef} tabIndex={-1}>
       {(error || localError) && <div className="global-error" role="alert"><p>{error || localError}</p>{uncertain ? <><p className="helper">操作可能已到达服务端。重试将使用同一请求编号，避免重复执行。</p><button className="button secondary small" disabled={busy} onClick={async () => { const fresh = await demo.retry(); if (fresh) go("assessment"); }}>重试并确认操作</button></> : <button className="text-button" disabled={busy} onClick={() => { setLocalError(""); if (config && session) void demo.refresh(); else void demo.initialize(); }}><RefreshCw size={15}/>重新连接 / 同步进度</button>}</div>}
       {demo.loading ? <div className="loading-page"><Busy text="正在连接你的营养探索空间…"/></div> : !config || !health ? <section className="surface offline-card"><h1>暂时无法连接演示服务</h1><p className="lead">请确认后端服务已启动，然后重试。</p><button className="button primary" onClick={() => void demo.initialize()}>重新连接<RefreshCw size={17}/></button></section> : mode === "home" ? <>
-        <section className="hero"><div className="hero-copy"><Eyebrow>PERSONALIZED, FROM YOUR EVERYDAY.</Eyebrow><h1>从你的日常，<br/>开始了解<span>营养。</span></h1><p>你的饮食、作息和生活节奏，<br className="desktop-break"/>都是找到适合自己的选择的起点。</p><div className="hero-actions"><button className="button primary" disabled={disabled} onClick={() => void begin("assessment")}>开始引导评估<Arrow/></button><button className="button secondary" disabled={disabled} onClick={() => void begin("assessment", "standard")}><ClipboardList size={17}/>标准问卷</button></div>{session && <button className="continue-link" disabled={disabled} onClick={() => go("assessment")}>继续上次评估<ArrowUpRight size={15}/></button>}<div className="hero-assurance"><span><Check size={14}/>按你的情况逐步了解</span><span><Check size={14}/>随时查看和修改资料</span></div></div><BotanicalArt/></section>
-        <section className="how-it-works"><div className="section-heading"><h2>先了解你，再谈选择。</h2><span>每一步，都清楚明白。</span></div><div className="steps"><article><span className="step-number">01</span><MessageCircle size={23}/><h3>跟着提示，轻松开始</h3><p>优先点选回答，有其他情况再补充说明。</p></article><article><span className="step-number">02</span><ClipboardList size={23}/><h3>聊清楚必要细节</h3><p>明确回答直接记录，有歧义再继续了解。</p></article><article><span className="step-number">03</span><Leaf size={23}/><h3>看懂每一个选择</h3><p>查看生活提示、模拟组合与选择依据。</p></article></div></section>
-      </> : session ? <div className={mode === "report" ? "report-workspace" : entryMode === "ai" ? "advisor-workspace persona-intake" : "standard-workspace"}>
-        <div className="advisor-toolbar"><button className="text-button" disabled={disabled} onClick={() => go("home")}><ArrowLeft size={15}/>首页</button><span>{entryMode === "ai" ? "引导评估 · 可补充说明" : "标准测评"}</span><button className="text-button" disabled={disabled} onClick={() => { rememberEntry(session.assessment.session_id, entryMode === "ai" ? "standard" : "ai"); go("assessment"); }}>{entryMode === "ai" ? "使用标准测评" : "切换到引导对话"}</button><details className="toolbar-profile"><summary>我的信息</summary><div>{wellnessOf(session) ? <dl className="known-answers">{wellnessOf(session)!.questions.filter(q => q.id in wellnessOf(session)!.answers).map(q => <div key={q.id}><dt>{q.text}</dt><dd>{wellnessAnswerLabel(q, wellnessOf(session)!.answers[q.id])}</dd></div>)}</dl> : <ProfileSummary session={session} config={config}/>}<button className="text-button" disabled={disabled} onClick={() => go("edit")}>修改我的信息</button></div></details><button className="text-button" disabled={disabled} onClick={() => void openReport()}>个人营养报告</button></div>
+        <HomeView disabled={disabled} hasSession={Boolean(session)} onStart={experience => void begin("assessment", experience)} onContinue={() => go("assessment")}/>
+      </> : session ? <div className={mode === "report" || mode === "checkout" ? "report-workspace" : entryMode === "ai" ? "advisor-workspace persona-intake" : "standard-workspace standard-intake"}>
+        <WorkspaceBar title={mode === "report" ? s("titleReport") : mode === "checkout" ? s("titleCheckout") : mode === "edit" || mode === "fallback-edit" ? s("titleEdit") : entryMode === "ai" ? s("titleChat") : s("titleQuiz")} switchLabel={entryMode === "ai" ? s("switchToQuiz") : s("switchToChat")} disabled={disabled} showReport={mode !== "report"} pack={{ count: packCount, onOpen: () => void openPack() }}
+          onHome={() => go("home")} onSwitch={() => { rememberEntry(session.assessment.session_id, entryMode === "ai" ? "standard" : "ai"); go("assessment"); }} onReport={() => void openReport()}
+          info={<>{wellnessOf(session) ? (wellnessOf(session)!.questions.some(q => q.id in wellnessOf(session)!.answers) ? <dl className="known-answers">{wellnessOf(session)!.questions.filter(q => q.id in wellnessOf(session)!.answers).map(q => <div key={q.id}><dt>{q.text}</dt><dd>{wellnessAnswerLabel(q, wellnessOf(session)!.answers[q.id])}</dd></div>)}</dl> : <p className="muted">{s("noAnswers")}</p>) : <ProfileSummary session={session} config={config}/>}<button className="button secondary small profile-edit" disabled={disabled} onClick={() => go("edit")}>{s("editInfo")}</button></>}/>
         {session.configuration_changed && <div className="notice amber">演示配置已变化。请返回首页开始新的评估，历史记录仍会保留。</div>}
-        {mode === "report" ? <NutritionReport session={session} config={config} run={run} disabled={disabled} onChat={() => { rememberEntry(session.assessment.session_id, "ai"); go(wellnessOf(session)?.complete ? "chat" : "assessment"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
-        : mode === "assessment" && !session.pending_proposal && session.advisor_reply?.kind !== "budget" ? <StandardQuestionnaire key={session.assessment.session_id} session={session} disabled={disabled || Boolean(session.input_review) || session.advisor_reply?.proposed_wellness_value != null} advanceKey={wellnessAdvance} onAnswer={answerWellness} onFinish={() => void openReport()}
+        {mode === "checkout" ? <Checkout run={run} onBack={() => go("report")} onDone={() => go("home")}/>
+        : mode === "report" ? <NutritionReport onCheckout={() => go("checkout")} cartRequest={cartRequest} session={session} config={config} run={run} disabled={disabled} onChat={() => { rememberEntry(session.assessment.session_id, "ai"); go(wellnessOf(session)?.complete ? "chat" : "assessment"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
+        : mode === "assessment" && !session.pending_proposal && session.advisor_reply?.kind !== "budget" ? <StandardQuestionnaire key={session.assessment.session_id} session={session} disabled={disabled || Boolean(session.input_review) || session.advisor_reply?.proposed_wellness_value != null} advanceKey={wellnessAdvance} onAnswer={answerWellness} onFinish={() => void openReport()} onOpenPack={() => void openPack()}
           conversation={entryMode === "ai" ? renderQuestionAssistant : undefined}
           assistant={session.input_review || session.advisor_reply?.proposed_wellness_value != null ? (q, survey) => renderQuestionAssistant(q, survey) : undefined}/>
         : <div className={`advisor-layout chat-layout ${showPlan ? "" : "assessment-only"}`}><section className="advisor-conversation" aria-label="Advisor 对话" id="advisor-dialog">
@@ -329,11 +350,11 @@ export function DemoApp() {
         : screen === "incomplete" ? <section className="surface state-card"><div className="icon-bubble"><ClipboardList size={29}/></div><Eyebrow>进度已保留</Eyebrow><h1>还需要一些信息，<br/>才能继续生成方案。</h1><p className="lead">未回答的内容会保持未知。你可以继续测评，或直接补充信息。</p>{(session.assessment.unresolved_safety_fields || []).length > 0 && <p className="notice subtle">待确认：{(session.assessment.unresolved_safety_fields || []).map(id => config.fields.fields.find(f => f.id === id)?.label || id).join("、")}</p>}<div className="actions"><button className="button primary" disabled={disabled} onClick={() => void send("/resume", {}, "POST", "继续测评。")}>继续测评<Arrow/></button><button className="button secondary" disabled={disabled} onClick={() => go("edit")}>补充我的信息</button></div></section>
         : <section className="surface"><h1>正在同步评估状态</h1><button className="button secondary" disabled={disabled} onClick={() => void demo.refresh()}>刷新进度</button></section>}
             </div>
-          </div></div>{entryMode === "ai" && <AdvisorComposer health={health} text={text} error={chatError} onChange={value => { setText(value); setChatError(""); }} disabled={disabled} blockedReason={chatBlocked} field={currentField} enteringNames={enteringNames} onCancelNames={() => setNamesQuestion(undefined)} onSubmit={() => void submitChat()}/>}<AdvisorModeNotice health={health}/>
-        </section>{showPlan && <AdvisorSidebar session={session} config={config} run={run} prior={prior} uncertain={uncertain} disabled={disabled} onEdit={() => go("edit")}/>}</div>}
+          </div></div>{entryMode === "ai" && <AdvisorComposer health={health} text={text} error={chatError} onChange={value => { setText(value); setChatError(""); }} disabled={disabled} blockedReason={chatBlocked} field={currentField} enteringNames={enteringNames} onCancelNames={() => setNamesQuestion(undefined)} onSubmit={() => void submitChat()}/>}{entryMode !== "ai" && <AdvisorModeNotice health={health}/>}
+        </section>{showPlan && <AdvisorSidebar session={session} config={config} run={run} prior={prior} uncertain={uncertain} disabled={disabled} onEdit={() => go("edit")} onCheckout={() => go("checkout")}/>}</div>}
       </div> : <section className="surface offline-card"><h1>先开始一次评估吧</h1><button className="button primary" onClick={() => go("home")}>返回首页</button></section>}
     </main>
     <footer id="about-demo"><div className="footer-top"><div><span className="footer-brand"><Leaf size={19}/>ABL</span><p>从日常出发，让每一个选择有据可循。</p></div><p className="demo-disclaimer">这是 Personalized Supplement A+ 产品演示。<br/>商品、价格及配置规则均为模拟，不构成诊断、治疗或实际服用建议。</p></div>
-      <details className="demo-tools"><summary>演示工具<span>{health?.language_provider === "mock" ? "MOCK" : health?.language_provider || "未连接"} · {health?.release || "V0"}{health?.version ? ` ${health.version}` : ""}</span></summary><div className="demo-tool-content"><p>以下入口会创建独立评估并填入虚构资料，便于演示不同流程。</p><div className="preset-buttons">{demos.presets.map(p => <button className="button secondary small" key={p.id} disabled={disabled || !config} onClick={() => void loadPreset(p)}>{p.label}<ArrowUpRight size={13}/></button>)}</div>{session && <><button className="text-button" disabled={busy} onClick={() => void loadAudit()}>查看本次演示记录</button>{audit && <div className="audit-summary"><p>画像版本 {session.assessment.profile.version} · {audit.events.length} 条事件 · {audit.llm_calls.length} 次语言调用 · {demo.runs.length} 次配置</p><p>会话：{session.assessment.session_id}</p><p>状态：{session.assessment.status} / {session.assessment.next_action.reason_code}</p><p>仅浏览本地演示记录，不在此处展示原始健康描述。</p></div>}</>}</div></details><div className="footer-bottom"><span>© ABL · PERSONALIZED SUPPLEMENT</span><span>理解日常，理性选择。</span></div></footer>
+      <details className="demo-tools"><summary>演示信息<span>{health?.language_provider === "mock" ? "MOCK" : health?.language_provider || "未连接"} · {health?.release || "V0"}{health?.version ? ` ${health.version}` : ""}</span></summary><div className="demo-tool-content"><p>以下入口会创建独立评估并填入虚构资料，便于演示不同流程。</p><div className="preset-buttons">{demos.presets.map(p => <button className="button secondary small" key={p.id} disabled={disabled || !config} onClick={() => void loadPreset(p)}>{p.label}<ArrowUpRight size={13}/></button>)}</div>{session && <><button className="text-button" disabled={busy} onClick={() => void loadAudit()}>查看本次演示记录</button>{audit && <div className="audit-summary"><p>画像版本 {session.assessment.profile.version} · {audit.events.length} 条事件 · {audit.llm_calls.length} 次语言调用 · {demo.runs.length} 次配置</p><p>会话：{session.assessment.session_id}</p><p>状态：{session.assessment.status} / {session.assessment.next_action.reason_code}</p><p>仅浏览本地演示记录，不在此处展示原始健康描述。</p></div>}</>}</div></details><div className="footer-bottom"><span>© ABL · PERSONALIZED SUPPLEMENT</span><span>理解日常，理性选择。</span></div></footer>
   </div>;
 }

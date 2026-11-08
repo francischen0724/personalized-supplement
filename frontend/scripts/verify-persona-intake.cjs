@@ -19,8 +19,8 @@ fs.mkdirSync(out, { recursive: true });
   async function stable() { await page.locator('.working-indicator').waitFor({ state: 'hidden' }); }
   async function start() {
     await page.goto(base);
-    if (!(await page.getByRole('button', { name: '开始引导评估', exact: true }).count())) await page.getByRole('button', { name: 'ABL，返回首页', exact: true }).click();
-    await page.getByRole('button', { name: '开始引导评估', exact: true }).click();
+    if (!(await page.getByRole('button', { name: '和 Advisor 聊聊', exact: true }).count())) await page.getByRole('button', { name: 'ABL，返回首页', exact: true }).click();
+    await page.getByRole('button', { name: '和 Advisor 聊聊', exact: true }).click();
     await question.waitFor();
   }
   async function say(text) {

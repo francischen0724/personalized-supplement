@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, Leaf, Send, RefreshCw } from "lucide-react";
+import { Leaf, Send, RefreshCw } from "lucide-react";
 import demos from "@/lib/demo-data.json";
 import type { ActiveQuestion, Config, Constraints, FieldSpec, FormValue, Health, RecommendationRun, RunView, SessionView } from "@/lib/types";
 import { assessmentScreen } from "@/lib/view";
 import { fieldValue, money } from "@/lib/display";
 import { chatPlaceholder } from "@/lib/chat-answer";
 import { ProgressiveText } from "./progressive-text";
-import { BudgetEditor, LifestyleInsights, PlanContents, PlanExclusions } from "./results";
+import { BudgetEditor, LifestyleInsights, PlanExclusions } from "./results";
+import { PackCart } from "./pack-cart";
+import { useCart } from "@/lib/cart";
 import { frozenProductNames, PlanDownloads } from "./daily-plan";
 import { DataNotice, Eyebrow } from "./shared";
 import { INTAKE_INTRO, RevealedQuestion } from "./intake-message";
@@ -51,18 +53,19 @@ const stateCopy: Record<string, [string, string]> = {
   refresh: ["正在同步", "请同步当前评估进度。"],
 };
 
-export function AdvisorSidebar({ session, config, run, prior, uncertain, disabled, onEdit }: {
-  session: SessionView; config: Config; run?: RecommendationRun; prior?: RunView; uncertain: boolean; disabled: boolean; onEdit: () => void;
+export function AdvisorSidebar({ session, config, run, prior, uncertain, disabled, onEdit, onCheckout }: {
+  session: SessionView; config: Config; run?: RecommendationRun; prior?: RunView; uncertain: boolean; disabled: boolean; onEdit: () => void; onCheckout?: () => void;
 }) {
   const screen = assessmentScreen(session);
   // The backend pointer and current flag are selected by currentRun; readiness is also required.
   const current = !uncertain && screen === "ready" && run?.id === session.current_run_id ? run : undefined;
+  // Same cart state as the report and checkout, keyed by run.
+  const cart = useCart(current?.id);
   const [title, description] = uncertain ? ["正在确认操作状态", "操作可能已提交，完成同步前暂不展示当前方案。"] : stateCopy[screen];
   return <aside className="advisor-sidebar" aria-label="个人方案侧栏" id="personal-plan">
     <a className="mobile-plan-link text-button" href="#advisor-dialog">返回对话 ↑</a>
-    <header className="sidebar-heading"><span className="eyebrow">YOUR DAILY PACK</span><span className="pill neutral">DEMO</span></header>
-    {current ? <><div className="sidebar-status"><h2>你的每日方案</h2><p>基于已确认资料 · 30 天模拟组合</p><span className="pill"><Check size={13}/> 与当前信息一致</span></div><PlanContents run={current} disabled={disabled}/></>
-      : <><div className="sidebar-status"><span className="sidebar-symbol"><Leaf size={26}/></span><h2>{title}</h2><p>{description}</p></div>
+    {current ? <PackCart embedded session={session} run={current} cart={cart} complete disabled={disabled} onCheckout={onCheckout}/>
+      : <><header className="sidebar-heading"><span className="eyebrow">个人方案</span><span className="pill neutral">模拟数据</span></header><div className="sidebar-status"><span className="sidebar-symbol"><Leaf size={26}/></span><h2>{title}</h2><p>{description}</p></div>
         {prior && <div className="notice stale"><RefreshCw size={16}/><p>方案暂不可用。请先完成当前输入的确认或处理。</p></div>}
       </>}
     {prior && <details className="history-card"><summary>历史方案 · 仅作参考</summary><p>此方案已失效，不能作为当前配置。</p><p>{prior.run.selected_product_ids.map(id => frozenProductNames(prior.run)[id] || id).join("、") || "未选择模拟商品"} · {money(prior.run.total_monthly_cost_cents)} / 30 天</p><PlanDownloads run={prior.run} disabled={disabled}/></details>}
@@ -74,7 +77,7 @@ export function AdvisorResult({ run, session, disabled, onOptimize, onEdit, chil
 }) {
   const [panel, setPanel] = useState<"why" | "budget" | "alternatives">();
   const reasons = [...new Set(run.daily_plan?.lines.flatMap(line => line.explanations) || Object.values(run.explanations || {}))];
-  return <div className="advisor-result">{(!session.advisor_reply || session.advisor_reply.kind === "profile") && <section className="surface result-message"><Eyebrow>方案已记录</Eyebrow><h1>你的方案准备好了。</h1><p className="lead">组合明细在个人方案栏。继续说说你想了解或调整的地方。</p><a className="mobile-plan-link text-button" href="#personal-plan">查看个人方案 ↓</a></section>}
+  return <div className="advisor-result">{(!session.advisor_reply || session.advisor_reply.kind === "profile") && <section className="surface result-message"><Eyebrow>方案已记录</Eyebrow><h1>你的方案准备好了。</h1><p className="lead">商品明细在右侧的营养包里。继续说说你想了解或调整的地方。</p><a className="mobile-plan-link text-button" href="#personal-plan">查看营养包 ↓</a></section>}
     {children}
     <details className="lifestyle-details"><summary>生活方式提示 · 先从日常做起</summary><LifestyleInsights run={run}/></details>
     <div className="advisor-actions"><p>接下来想聊什么？</p><div>
@@ -91,7 +94,7 @@ export function AdvisorResult({ run, session, disabled, onOptimize, onEdit, chil
 }
 
 export function AdvisorModeNotice({ health }: { health: Health }) {
-  return <details className="advisor-mode-notice"><summary>{health.language_provider === "mock" ? "Mock 模式 · 自由描述仅支持预设示例" : `真实 AI · ${health.model} · 数据提示`}</summary><DataNotice health={health}/></details>;
+  return <details className="advisor-mode-notice"><summary>{health.language_provider === "mock" ? "演示信息" : "AI 与数据说明"}</summary><DataNotice health={health}/></details>;
 }
 
 export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, blockedReason, field, enteringNames = false, onCancelNames, error, placeholder }: {
@@ -108,8 +111,8 @@ export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, bl
       <button className="composer-send" aria-label="发送" title="发送" disabled={disabled || Boolean(blockedReason) || !text.trim()} onClick={onSubmit}><Send size={21}/></button>
     </div>
     {error && <p className="composer-error" role="alert">{error}</p>}
-    {blockedReason ? <p className="composer-data-note">{blockedReason}</p> : health.language_provider === "openai" && <p className="composer-data-note">文字理解会使用 AI 服务。明确回答直接记录，有歧义会继续询问；请勿输入不必要的敏感信息。</p>}
-    {health.language_provider === "mock" && <details className="mock-examples"><summary>Mock 仅支持预设描述，查看示例</summary><div>{demos.mockExamples.map(example => <button key={example.id} disabled={disabled} onClick={() => onChange(example.text)}>{example.text}</button>)}</div></details>}
+    <div className="composer-footer">{!blockedReason && health.language_provider === "openai" && <p className="composer-data-note">回答由 AI 理解，请勿输入不必要的敏感信息。</p>}<AdvisorModeNotice health={health}/></div>
+    {health.language_provider === "mock" && <details className="mock-examples"><summary>试试示例描述</summary><div>{demos.mockExamples.map(example => <button key={example.id} disabled={disabled} onClick={() => onChange(example.text)}>{example.text}</button>)}</div></details>}
   </div></section>;
 }
 

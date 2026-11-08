@@ -64,7 +64,7 @@ const safety = '补充一下：孕期和哺乳期对我不适用；我没有使�
       const extra = await say(safety);
       assert.equal(extra.pending_proposal, null);
       assert.equal(extra.assessment.profile.version, 2);
-      await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor();
+      await sidebar.getByRole('heading', { name: '你的每日营养包' }).waitFor();
       assert.equal((await state()).assessment.profile.version, 2);
       checks.two_messages_to_plan = true;
     } else {
@@ -73,7 +73,7 @@ const safety = '补充一下：孕期和哺乳期对我不适用；我没有使�
       assert.equal(view.pending_proposal, null);
       await preset('多候选与预算调整');
       await active.getByRole('button', { name: '查看我的演示方案', exact: true }).click();
-      await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor();
+      await sidebar.getByRole('heading', { name: '你的每日营养包' }).waitFor();
     }
     const before = await state();
     assert.match(await sidebar.locator('.pack-total').innerText(), /250/);

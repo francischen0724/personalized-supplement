@@ -31,7 +31,7 @@ const checks = {}, errors = [];
   }
   async function describe(text) { await page.locator('#advisor-message').fill(text); await page.getByRole('button', { name: '发送', exact: true }).click(); await stable(); }
   async function quick() { await active.locator('.advisor-actions').waitFor(); }
-  async function generate() { await page.getByRole('button', { name: '查看我的演示方案', exact: true }).click(); await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor(); }
+  async function generate() { await page.getByRole('button', { name: '查看我的演示方案', exact: true }).click(); await sidebar.getByRole('heading', { name: '你的每日营养包' }).waitFor(); }
   async function download(scope, name) {
     const pending = page.waitForEvent('download');
     await scope.getByRole('button', { name: '下载完整演示记录（JSON）', exact: true }).click();
@@ -47,7 +47,7 @@ const checks = {}, errors = [];
     }
     await page.goto(base);
     assert.equal((await get('/health')).language_provider, 'mock');
-    await page.getByRole('button', { name: '开始引导评估', exact: true }).click();
+    await page.getByRole('button', { name: '和 Advisor 聊聊', exact: true }).click();
     await page.getByRole('button', { name: '使用标准测评', exact: true }).click();
     await active.getByLabel('年龄', { exact: true }).fill('26');
     await active.getByRole('button', { name: '确认，继续', exact: true }).click(); await stable();
@@ -90,7 +90,7 @@ const checks = {}, errors = [];
       assert(++answered < 25);
     }
     assert.equal((await state()).assessment.status, 'READY_FOR_DEMO');
-    await sidebar.getByRole('heading', { name: '已选 Demo 营养组合' }).waitFor(); await shot('result-desktop');
+    await sidebar.getByRole('heading', { name: '你的每日营养包' }).waitFor(); await shot('result-desktop');
     const beforeExplanation = await state();
     await quick(); await active.getByRole('button', { name: '为什么推荐这些？', exact: true }).click();
     await active.getByText('这份方案的依据', { exact: true }).waitFor();
@@ -118,7 +118,7 @@ const checks = {}, errors = [];
     checks.budget_conflict_invalidation_and_exports = true;
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await active.getByRole('link', { name: '查看个人方案 ↓', exact: true }).click();
+    await active.getByRole('link', { name: '查看营养包 ↓', exact: true }).click();
     await page.waitForFunction(() => document.getElementById('personal-plan').getBoundingClientRect().top < 60);
     await shot('result-mobile');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);

@@ -3,14 +3,17 @@ import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ArrowRight, Leaf, Send } from "lucide-react";
 import type { SessionView } from "@/lib/types";
 import { toggleChoice, wellnessAnswerLabel, type Wellness, type WellnessQuestion, type WellnessValue } from "@/lib/wellness";
-import { AdvisorComposer, AdvisorHistory, AdvisorModeNotice } from "./advisor";
+import { AdvisorComposer, AdvisorHistory } from "./advisor";
 import { RevealedQuestion } from "./intake-message";
+import { PackProgress } from "./pack-progress";
+import { StageTrack } from "./stage-track";
 import type { QuestionAssistant } from "./question-assistant";
 
 type Props = ComponentProps<typeof QuestionAssistant> & {
   survey: Wellness;
   onAnswer: (value: WellnessValue) => Promise<SessionView | undefined>;
   onFinish: () => void;
+  onOpenPack?: () => void;
   outgoing?: { text: string; prompt?: string };
 };
 
@@ -27,7 +30,7 @@ function Choices({ question, initial, disabled, onAnswer }: { question: Wellness
   </>;
 }
 
-export function GuidedAssessment({ question: q, survey, session, health, conversation, live, outgoing, text, disabled, thinking, error, recovery, onText, onSend, onStop, onRetry, onAccept, onKeep, onAnswer, onFinish }: Props) {
+export function GuidedAssessment({ question: q, survey, session, health, conversation, live, outgoing, text, disabled, thinking, error, recovery, onText, onSend, onStop, onRetry, onAccept, onKeep, onAnswer, onFinish, onOpenPack }: Props) {
   const scroll = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -57,7 +60,7 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
   }, []);
 
   return <div className="advisor-layout chat-layout assessment-only guided-assessment"><section className="advisor-conversation" aria-label="Advisor 对话">
-    <nav className="guided-stages" aria-label="对话阶段">{Object.entries(survey.stages).map(([id, label], index) => <span key={id} aria-current={q?.stage === id ? "step" : undefined}><i aria-hidden="true">{index + 1}</i>{label}</span>)}</nav>
+    <StageTrack survey={survey} currentStage={q?.stage}/>
     <div className={`conversation-scroll ${opening ? "opening-conversation" : ""}`} ref={scroll} onScroll={() => { const el = scroll.current; if (el) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100; }}><div className="conversation-content" ref={content}>
       <AdvisorHistory conversation={conversation} sessionId={session.assessment.session_id} live={live} opening={opening} outgoing={outgoing} deduplicatePrompts/>
       {!outgoing && <section className="chat-assistant-message" aria-label="当前对话">
@@ -78,7 +81,6 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
       {onStop && <button className="text-button guided-stream-action" onClick={onStop}>停止生成</button>}
       {onRetry && <button className="text-button guided-stream-action" disabled={disabled} onClick={onRetry}>重新生成回答</button>}
     </div></div>
-    <AdvisorComposer health={health} text={text} onChange={onText} onSubmit={onSend} disabled={disabled} blockedReason={blocked} placeholder={q?.kind === "number" ? `输入数字${q.unit ? `（${q.unit}）` : ""}，也可以用自己的话回答…` : "回答当前问题，或告诉我想修改的信息…"}/>
-    <AdvisorModeNotice health={health}/>
-  </section></div>;
+    <AdvisorComposer health={health} text={text} onChange={onText} onSubmit={onSend} disabled={disabled} blockedReason={blocked} placeholder={q?.kind === "number" ? `输入数字${q.unit ? `（${q.unit}）` : ""}或直接描述…` : "回答问题，或说说想修改的信息…"}/>
+  </section><PackProgress survey={survey} currentStage={q?.stage} onOpen={disabled ? undefined : onOpenPack ?? onFinish}/></div>;
 }
