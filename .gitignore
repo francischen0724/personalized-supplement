@@ -23,3 +23,6 @@ frontend/artifacts/
 *.tsbuildinfo
 # Local company reference material; keep outside the application source release.
 /Personalized Nutrition(2).pdf
+
+# Local credentials; never commit or include in deployment packages.
+/.secrets/
