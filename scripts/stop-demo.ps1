@@ -1,26 +1,23 @@
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$recordPath = Join-Path $projectRoot 'frontend\artifacts\processes.json'
-if (!(Test-Path -LiteralPath $recordPath)) { Write-Output 'No recorded demo processes.'; exit 0 }
-$record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json
-$targets = @(
-    @{ Id = $record.frontend_pid; Marker = (Join-Path $projectRoot 'frontend\node_modules\next\dist\bin\next') },
-    @{ Id = $record.backend_pid; Marker = (Join-Path $projectRoot 'backend\.venv\Scripts\python.exe') }
-)
-foreach ($target in $targets) {
-    $process = Get-CimInstance Win32_Process -Filter "ProcessId=$($target.Id)" -ErrorAction SilentlyContinue
-    if (!$process) { continue }
-    if (!$process.CommandLine -or $process.CommandLine.IndexOf($target.Marker, [StringComparison]::OrdinalIgnoreCase) -lt 0) {
-        Write-Warning "PID $($target.Id) no longer matches this project's demo; left running."
-        continue
+$pythonExe = Join-Path $projectRoot 'backend\.venv\Scripts\python.exe'
+$nextScript = Join-Path $projectRoot 'frontend\node_modules\next\dist\bin\next'
+# PID records can be stale. Match this installation, never kill by port alone.
+$processes = @(Get-CimInstance Win32_Process)
+$targets = @($processes | Where-Object {
+    ($_.Name -eq 'node.exe' -and $_.CommandLine -match ('^"[^"]+"\s+"' + [regex]::Escape($nextScript) + '"\s+(start|dev)\b')) -or
+    ($_.Name -match '^python(w)?\.exe$' -and $_.CommandLine -match ('^"?' + [regex]::Escape($pythonExe) + '"?\s+-m\s+uvicorn\s+app\.main:create_app\b'))
+})
+function Stop-DemoProcessTree($process) {
+    foreach ($child in @($processes | Where-Object {
+        $_.ParentProcessId -eq $process.ProcessId -and $_.CreationDate -ge $process.CreationDate -and $_.Name -match '^(node|python|pythonw)\.exe$'
+    })) { Stop-DemoProcessTree $child }
+    $current = Get-CimInstance Win32_Process -Filter "ProcessId=$($process.ProcessId)" -ErrorAction SilentlyContinue
+    if ($current -and $current.CreationDate -eq $process.CreationDate) {
+        Stop-Process -Id $process.ProcessId -ErrorAction SilentlyContinue
+        Write-Output "Stopped demo PID $($process.ProcessId)."
     }
-    # Next dev may own a child Node server. Only stop children running this installed Next package.
-    $children = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($target.Id)" -ErrorAction SilentlyContinue
-    foreach ($child in $children) {
-        $nextDirectory = Join-Path $projectRoot 'frontend\node_modules\'
-        if ($child.CommandLine -and $child.CommandLine.IndexOf($nextDirectory, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and $child.CommandLine.Contains('next')) { Stop-Process -Id $child.ProcessId -ErrorAction SilentlyContinue }
-    }
-    Stop-Process -Id $target.Id -ErrorAction SilentlyContinue
-    Write-Output "Stopped demo PID $($target.Id)."
 }
+foreach ($target in $targets) { Stop-DemoProcessTree $target }
+if (!$targets.Count) { Write-Output 'No running demo processes found.' }
 Write-Output 'Saved sessions and logs are retained.'
