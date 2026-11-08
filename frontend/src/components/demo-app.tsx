@@ -153,18 +153,19 @@ export function DemoApp() {
       const fresh = await demo.command("/advisor", { text: message, interaction_mode: "conversation", wellness_question_id: q.id, base_wellness_revision: wellnessOf(released)!.revision }, "POST", released);
       if (!fresh) return;
       setOutgoing(undefined);
-      record(fresh, message, q.text, "message", true, wellnessOf(fresh)!.revision !== survey.revision ? fresh.advisor_reply?.wellness_question_id || q.id : undefined, failedCallId); setText("");
+      const resumePrompt = fresh.advisor_reply?.kind === "profile" && Boolean(fresh.advisor_reply.wellness_question_id && fresh.advisor_reply.wellness_question_id !== q.id);
+      record(fresh, message, q.text, "message", true, wellnessOf(fresh)!.revision !== survey.revision ? fresh.advisor_reply?.wellness_question_id || q.id : undefined, failedCallId, resumePrompt); setText("");
       if (wellnessOf(fresh)!.revision !== survey.revision || fresh.advisor_reply?.kind === "profile") setWellnessAdvance(v => v + 1);
       if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
     } finally { setReadingMessage(false); setOutgoing(undefined); }
   }
 
-  function record(fresh: SessionView, message: string, prompt?: string, kind: "message" | "action" = "action", includeReply = false, questionId?: string, replacesFailedCallId?: string) {
+  function record(fresh: SessionView, message: string, prompt?: string, kind: "message" | "action" = "action", includeReply = false, questionId?: string, replacesFailedCallId?: string, resumePrompt = false) {
     const sessionId = fresh.assessment.session_id;
     const reply = includeReply && !fresh.input_review ? fresh.advisor_reply : undefined;
     if (reply) setAnimatedReplyId(reply.id);
     setConversation(previous => recordTurn(previous?.sessionId === sessionId ? previous : { sessionId, origin: "restored", turns: [] }, {
-      id: crypto.randomUUID(), text: message, prompt, questionId, kind, failedCallId: fresh.input_review?.call_id,
+      id: crypto.randomUUID(), text: message, prompt, questionId, resumePrompt, kind, failedCallId: fresh.input_review?.call_id,
       ...(reply ? { sourceReplyId: reply.id, reply: { id: reply.id, text: reply.message } } : {}),
       profileVersion: fresh.assessment.profile.version, runId: fresh.current_run_id || undefined,
     }, replacesFailedCallId));

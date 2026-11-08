@@ -124,6 +124,24 @@ def test_numeric_core_and_supplemental_answers_share_state_and_audit(setup):
     assert event["payload"]["raw_text"] == command.text
 
 
+def test_converted_height_echoes_saved_value_and_preserves_original_evidence(setup):
+    service, sid = setup
+    form(service, sid, "age", 26)
+    form(service, sid, "sex", "0")
+    v, advisor, command, _ = ai(service, sid, "height", 185.4, text="6’1")
+    assert v["wellness"]["answers"]["height"] == 185.4
+    assert v["wellness"]["next_question_id"] == "weight"
+    assert "185.4cm" in v["advisor_reply"]["message"]
+    assert not v["advisor_reply"]["can_stream"]
+    assert advisor.send(sid, command) == v
+    events = service.audit(sid)["events"]
+    applied = [e for e in events if e["kind"] == "conversation_input_applied"]
+    assert len(applied) == 1
+    assert applied[0]["payload"]["quotes"] == {"height": "6’1"}
+    form(service, sid, "weight", 75)
+    assert service.get(sid)["wellness"]["report"]["bmi"] == 21.8
+
+
 @pytest.mark.parametrize(
     "qid,value,extra",
     [

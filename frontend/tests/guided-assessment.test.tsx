@@ -5,6 +5,7 @@ import { GuidedAssessment } from "@/components/guided-assessment";
 import { StandardQuestionnaire } from "@/components/standard-questionnaire";
 import type { Health, SessionView } from "@/lib/types";
 import type { Wellness, WellnessQuestion, WellnessValue } from "@/lib/wellness";
+import { readConversation, saveConversation } from "@/lib/conversation";
 
 const age: WellnessQuestion = { id: "age", stage: "basic", kind: "number", text: "你目前多少周岁？", options: {}, unit: "岁" };
 const goals: WellnessQuestion = { id: "goals", stage: "goals", kind: "multi", text: "选择本次目标", options: { sleep: "睡眠", gut: "胃肠道", eye: "眼睛" }, maximum_items: 2 };
@@ -95,6 +96,33 @@ describe("guided conversation with shared questionnaire", () => {
     fireEvent.click(screen.getByRole("button", { name: "使用新回答" }));
     expect(p.onAccept).toHaveBeenCalledWith(27);
     expect(p.survey.answers.age).toBe(26);
+  });
+  it("repeats the unanswered question after a saved correction, including restored history", () => {
+    const p = props();
+    const message = "已把「你目前多少周岁？」从「26岁」改为「30岁」。";
+    const turn = { id: "edit", text: "我其实30岁了", prompt: goals.text, questionId: age.id, profileVersion: 2, sourceReplyId: "edit-reply", reply: { id: "edit-reply", text: message } };
+    const conversation = { ...p.conversation, turns: [...p.conversation.turns, turn] };
+    const session = { ...p.session, advisor_reply: { id: "edit-reply", kind: "profile", wellness_question_id: age.id } } as SessionView;
+    render(<GuidedAssessment {...p} conversation={conversation} session={session}/>);
+    const current = screen.getByRole("region", { name: "当前对话" });
+    const question = within(current).getByRole("heading", { name: goals.text });
+    const options = within(current).getByRole("group", { name: goals.text });
+    expect(screen.getByText(message).compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(question.compareDocumentPosition(options) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("keeps the resumed question between the correction and the subsequent answer after refresh", () => {
+    const p = props();
+    const correction = { id: "edit", text: "我其实30岁了", prompt: goals.text, resumePrompt: true, profileVersion: 2, reply: { id: "edit-reply", text: "年龄已改为30岁。" } };
+    const conversation = { ...p.conversation, turns: [...p.conversation.turns, correction] };
+    const { rerender } = render(<GuidedAssessment {...p} conversation={conversation}/>);
+    expect(within(screen.getByRole("region", { name: "当前对话" })).getByRole("heading", { name: goals.text })).toBeVisible();
+    saveConversation({ ...conversation, turns: [...conversation.turns, { id: "answer", prompt: goals.text, text: "睡眠", questionId: goals.id, profileVersion: 3 }] });
+    rerender(<GuidedAssessment {...p} question={sleep} conversation={readConversation("guided")}/>);
+    const history = screen.getByLabelText("聊天记录");
+    const resumed = within(history).getAllByText(goals.text).at(-1)!;
+    expect(within(history).getAllByText(goals.text)).toHaveLength(2);
+    expect(screen.getByText("年龄已改为30岁。").compareDocumentPosition(resumed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(resumed.compareDocumentPosition(within(history).getByText("睡眠")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it("switches presentations at the same cursor, then uses the next backend branch", async () => {
     const p = props();

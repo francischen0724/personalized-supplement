@@ -25,7 +25,7 @@ export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live,
       : active.origin === "preset" ? <p className="recovery-note">已载入虚构演示资料，下面从当前进度继续。</p>
       : null}
     {active?.turns.map((turn, index) => <article className="chat-turn" key={turn.id}>
-      {turn.prompt && (!deduplicatePrompts || turn.prompt !== active.turns[index - 1]?.prompt) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><p>{turn.prompt}</p></div>}
+      {turn.prompt && (!deduplicatePrompts || turn.prompt !== active.turns[index - 1]?.prompt || active.turns[index - 1]?.resumePrompt) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><p>{turn.prompt}</p></div>}
       {turn.kind === "action" ? <p className="chat-action-record">{turn.text}</p> : <div className="chat-user-message">{turn.text}</div>}
       {(turn.reply || (live && live.replyId === turn.sourceReplyId)) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div>
         {live && live.replyId === turn.sourceReplyId ? <p data-streaming="true">{live.text || "正在组织回答…"}<span className="typing-cursor"/></p>
@@ -34,7 +34,7 @@ export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live,
       </div></div>}
     </article>)}
     {outgoing && <article className="chat-turn" data-pending="true">
-      {outgoing.prompt && (!deduplicatePrompts || outgoing.prompt !== active?.turns.at(-1)?.prompt) && <div className="chat-assistant-history"><span className="message-avatar"><Leaf size={21}/></span><p>{outgoing.prompt}</p></div>}
+      {outgoing.prompt && (!deduplicatePrompts || outgoing.prompt !== active?.turns.at(-1)?.prompt || active?.turns.at(-1)?.resumePrompt) && <div className="chat-assistant-history"><span className="message-avatar"><Leaf size={21}/></span><p>{outgoing.prompt}</p></div>}
       <div className="chat-user-message">{outgoing.text}</div>
     </article>}
   </div>;

@@ -1,6 +1,6 @@
 // Presentation history only. Never use browser messages as confirmed profile data.
 import type { AnswerTurn } from "./answer-stream";
-export type AdvisorTurn = { id: string; failedCallId?: string; prompt?: string; questionId?: string; text: string; profileVersion: number; runId?: string; kind?: "message" | "action"; sourceReplyId?: string; reply?: { id: string; text: string; status?: AnswerTurn["status"] } };
+export type AdvisorTurn = { id: string; failedCallId?: string; prompt?: string; questionId?: string; resumePrompt?: boolean; text: string; profileVersion: number; runId?: string; kind?: "message" | "action"; sourceReplyId?: string; reply?: { id: string; text: string; status?: AnswerTurn["status"] } };
 export type Conversation = { sessionId: string; origin: "new" | "preset" | "restored" | "cached"; turns: AdvisorTurn[] };
 
 // Replace only an exact retry of a failed request; rephrased messages remain real turns.
@@ -32,6 +32,7 @@ export function readConversation(sessionId: string): Conversation | undefined {
       && (turn.prompt === undefined || typeof turn.prompt === "string")
       && (turn.failedCallId === undefined || typeof turn.failedCallId === "string")
       && (turn.questionId === undefined || typeof turn.questionId === "string")
+      && (turn.resumePrompt === undefined || typeof turn.resumePrompt === "boolean")
       && (turn.reply === undefined || (typeof turn.reply?.id === "string" && typeof turn.reply?.text === "string")))) return;
     return { sessionId, origin: "cached", turns: saved.turns };
   } catch { /* Unavailable or invalid storage must not block assessment. */ }

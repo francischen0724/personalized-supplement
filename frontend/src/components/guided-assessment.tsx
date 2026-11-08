@@ -37,7 +37,11 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
   const proposedValue = proposal;
   const blocked = session.configuration_changed ? "配置已变化，请开始新的评估。" : session.input_review?.status === "processing" ? "正在整理回答，请稍候。" : proposedValue != null ? "请先选择使用新回答或保留原回答。" : !q ? "评估已完成，查看报告后可以继续聊方案。" : undefined;
   const editing = q && q.id in survey.answers;
-  const promptInHistory = q && !(q.id in survey.answers) && turns.at(-1)?.prompt === q.text;
+  const lastTurn = turns.at(-1);
+  // Older cached turns lack resumePrompt, but retain the corrected question ID.
+  const resumePrompt = lastTurn?.resumePrompt || (lastTurn?.questionId && lastTurn.questionId !== q?.id)
+    || (lastTurn?.sourceReplyId === session.advisor_reply?.id && session.advisor_reply?.kind === "profile" && session.advisor_reply.wellness_question_id !== q?.id);
+  const promptInHistory = q && !(q.id in survey.answers) && lastTurn?.prompt === q.text && !resumePrompt;
 
   useEffect(() => {
     following.current = true;

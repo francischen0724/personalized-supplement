@@ -52,7 +52,7 @@ class AdvisorOutput(Contract):
 class AdvisorPrompt(ExtractionPrompt):
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.version = "advisor-intent-v1.5"
+        self.version = "advisor-intent-v1.6"
         self.schema = AdvisorOutput.model_json_schema()
         self.schema["required"].append("wellness_answer")
         self.schema["properties"]["wellness_answer"].pop("default", None)
@@ -87,7 +87,14 @@ recent_dialogue 是真实历史对话的有限摘录，只用于理解指代，�
 fields 必须为 []。只解析当前 wellness_question 的回答，不能猜测下一题、改变题序，
 不能把当前题的“没有”推广到其他题。wellness_answer 含 question_id、status、value、quote。
 value 必须是该题 options 中的键（多选为键数组），或题目单位下的数字；quote 必须逐字来自本次输入。
-对于含糊、极端口语、无法精确对应选项或缺少单位的回答，status=ambiguous，value=null。
+数字题允许明确的单位换算：将用户明确表达的量转换为题目 unit，按题目 step 四舍五入，
+quote 仍保留用户原文，不能将换算值伪造为引用。裸数字可沿用当前题单位，不必再问单位。
+身高以 cm 保存：1英寸=2.54cm，1英尺=12英寸，1米=100cm。
+在身高回答中，6'1、6’1、6′1″、6 ft 1 in、6 feet 1 inch、6英尺1英寸均明确表示6英尺1英寸，
+换算185.42cm，再按step=0.1保存为185.4；1.85米保存为185。不要要求用户自行换算或再填一次。
+本规则也适用于明确修改已保存身高。不能把6.1擅自当成6英尺1英寸，也不能把未说明的“尺”当英尺。
+若单位或数值仍有歧义、只有范围/模糊估计、极端口语或无法对应选项，status=ambiguous，value=null。
+例如只答“6.1”不能在cm范围内解释，应澄清单位；“六尺左右”需澄清。不能通过猜单位让越界数值合法。
 已明确回答当前题时 intent=UPDATE_PROFILE；询问为什么问、概念含义、假设情景等不是回答，
 intent=UNKNOWN，wellness_answer=null。仅处理当前题，不把提前提及的其他话题算作已回答。
 例外：用户明确要求修改已答内容时，intent=EDIT_ANSWER，fields=[]，budget=null。
@@ -538,7 +545,12 @@ class AdvisorService:
             question = next(q for q in eligible_questions(state) if q["id"] == wellness_question_id)
             previous = effective_answers(state).get(wellness_question_id)
             if candidate.status == "ambiguous":
-                message = f"这项还不够明确：{question['text']} 可以选择下面的选项，或再具体说一下。"
+                help_text = (
+                    "请再说明具体数值和单位。"
+                    if question["kind"] == "number"
+                    else "可以选择下面的选项，或再具体说一下。"
+                )
+                message = f"这项还不够明确：{question['text']} {help_text}"
             elif not conversation or (
                 previous is not None
                 and previous != candidate.value
@@ -582,6 +594,11 @@ class AdvisorService:
                 if state.profile.version != previous_profile_version:
                     self._invalidate(work, state, "CONVERSATION_INPUT")
                 kind, message = "profile", "这项已记下，接着了解下一项。"
+                if question["kind"] == "number":
+                    message = (
+                        f"已记录为 {self._answer_label(question, candidate.value)}，"
+                        "接着了解下一项。"
+                    )
                 if previous is not None:
                     message = (
                         f"已把「{question['text']}」从「{self._answer_label(question, previous)}」"
