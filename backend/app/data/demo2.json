@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.0",
   "relationships": [
     {
       "flag": "medicines_status",
@@ -2659,6 +2659,112 @@
         "D01"
       ],
       "note": "Clear self-report is auto-saved after validation; clarify only ambiguity. Q50 routine confirmation retired by user on 2026-11-16."
+    },
+    {
+      "id": "M01",
+      "mode": "module",
+      "priority": 0,
+      "text": {
+        "zh": "基本情况：先了解年龄、孕哺备孕，以及疾病、治疗、用药、过敏和已有补剂。",
+        "en": "Your context: age, life stage, conditions, procedures, medications, allergies and supplements."
+      },
+      "targets": [
+        "age",
+        "life_stage",
+        "menstrual_context",
+        "medical_conditions",
+        "procedures",
+        "diagnosed_deficiency",
+        "condition_details",
+        "lab_details",
+        "medicines_status",
+        "medicine_details",
+        "allergies_status",
+        "allergy_details",
+        "supplements_status",
+        "supplement_products",
+        "supplement_label",
+        "supplement_use",
+        "supplement_supervision",
+        "supplement_ingredients",
+        "supplement_inventory_complete",
+        "supplement_review_flags"
+      ],
+      "note": "Grouped guidance only; required/conditional templates determine active targets."
+    },
+    {
+      "id": "M02",
+      "mode": "module",
+      "priority": 1,
+      "text": {
+        "zh": "目标与饮食：你最想改善或了解什么？平时怎么吃？",
+        "en": "Goals and diet: what would you like to improve or understand, and how do you eat?"
+      },
+      "targets": [
+        "goals",
+        "concern_duration",
+        "daily_impact",
+        "diet_type",
+        "food_exclusions",
+        "diet_changes"
+      ],
+      "note": "Grouped guidance only; required/conditional templates determine active targets."
+    },
+    {
+      "id": "M03",
+      "mode": "module",
+      "priority": 2,
+      "text": {
+        "zh": "日常习惯：结合你的目标，一起看看饮食来源、活动和睡眠。",
+        "en": "Daily routine: let us look at food sources, activity and sleep relevant to your goals."
+      },
+      "targets": [
+        "meat_eggs",
+        "fish",
+        "dairy",
+        "fortified_foods",
+        "vegetables",
+        "fruit",
+        "wholegrains_legumes",
+        "nuts_seeds",
+        "protein_meals",
+        "region_season",
+        "daylight",
+        "sun_cover",
+        "activity_days",
+        "activity_minutes",
+        "activity_type",
+        "sleep_hours",
+        "sleep_schedule",
+        "sleep_concerns",
+        "stress",
+        "caffeine",
+        "smoking",
+        "alcohol"
+      ],
+      "note": "Grouped guidance only; required/conditional templates determine active targets."
+    },
+    {
+      "id": "M04",
+      "mode": "module",
+      "priority": 3,
+      "text": {
+        "zh": "方案偏好：说说预算、使用数量和你在意的选择条件。",
+        "en": "Preferences: tell us your budget, daily unit limit and preferences."
+      },
+      "targets": [
+        "budget_amount",
+        "budget_currency",
+        "budget_period",
+        "budget_scope",
+        "existing_cost",
+        "daily_unit_limit",
+        "form_preference",
+        "swallowing",
+        "source_preference",
+        "simplify_preferences"
+      ],
+      "note": "Grouped guidance only; required/conditional templates determine active targets."
     }
   ],
   "rules": [

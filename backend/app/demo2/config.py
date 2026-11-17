@@ -29,6 +29,9 @@ def validate_config(config: IntakeConfig):
         require(set(question.targets) <= fields.keys(), f"{question.id}: unknown target")
         require(len(question.targets) == len(set(question.targets)), "duplicate targets")
         require(set(question.source_ids) <= sources, "unknown question source")
+        if question.mode == "module":
+            require(bool(question.targets), "module needs targets")
+            require(question.when is None, "module activation follows canonical target conditions")
         if question.enabled and question.mode in {"required", "conditional", "optional"}:
             require(bool(question.targets), f"{question.id}: needs targets")
             coverage.update(question.targets)

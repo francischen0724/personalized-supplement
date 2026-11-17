@@ -6,6 +6,8 @@ import { CART_DAYS, useCart } from "@/lib/cart";
 import { fieldLabel, fieldValue, type Copy, type IntakePlan, type IntakeView, type Locale } from "@/lib/demo2";
 import { PackGlyph, ProductArt } from "../art";
 import { PlanCard } from "./plan";
+import { ReferenceLibrary } from "../nutrition-report";
+import demoData from "@/lib/demo-data.json";
 
 type Product = { id: string; name: Copy; daily_demo_units: number; cost_30_days_cents: number; sku?: { form?: "capsule" | "tablet" | "sachet" } };
 type Decision = { candidate_id: string; status: string; message: Copy; source_ids: string[] };
@@ -45,16 +47,28 @@ export function Demo2Report({ view, plan, locale, disabled, cartOpen, onCloseCar
   }
   return <div className="nutrition-report intake-report" id="intake-personal-report">
     <header className="report-head"><h1>{t("个人营养报告", "Your nutrition report")}</h1>
-      <p>{t(`根据本次对话已记录的 ${known.length} 项信息整理，可继续补充与更新。`, `Based on ${known.length} saved fields from this conversation. Continue adding information anytime.`)}</p>
+      <p>{t(`根据本次评估已记录的 ${known.length} 项信息整理，可继续补充与更新。`, `Based on ${known.length} saved fields from this assessment. Continue adding information anytime.`)}</p>
       <div className="report-head-actions"><button className="button secondary small" onClick={onChat}><MessageCircle size={16}/>{t("继续聊天补充", "Continue the conversation")}</button>
         {plan && <a className="button ghost small" href={`/backend/api/demo2/sessions/${view.id}/plans/${plan.id}/export`} download><Download size={16}/>{t("保存方案记录", "Save plan record")}</a>}</div>
     </header>
     <div className="report-layout"><div className="report-main">
-      <section className="report-label"><h2>{t("从你的日常，了解营养", "Understand nutrition through your routine")}</h2>
+      <section id="report-overview" className="report-label"><h2>{t("你的生活节奏", "Your routine")}</h2>
         <p className="report-label-note">{t("展示已记录的信息；没有足够依据时，不生成健康评分或判断缺乏。", "A summary of saved information. No health score or deficiency is inferred from missing evidence.")}</p>
-        {profileFields(["age", "diet_type", "sleep_hours", "exercise_days", "fish", "fortified_foods"])}
+        <div className="label-score"><span>{t("健康评分 · 暂未评估", "Health score · Not assessed")}</span><span><strong>—</strong><small> / 100</small></span></div>
+        {["diet_type", "sleep_hours", "activity_days", "fish", "fortified_foods"].map(id => {
+          const field = view.config.fields.find(f => f.id === id); if (!field) return null;
+          const value = profile[id];
+          return <div className="label-row intake-routine-row" key={id}><span>{fieldLabel(field, locale)}</span><span className="label-row-note">{value?.status === "known" ? fieldValue(field, value.value, locale) : view.skipped[id] ? t("已跳过 · 保持未知", "Skipped · Unknown") : t("待补充", "To clarify")}</span><button className="text-button" disabled={disabled} onClick={() => onEdit(id)}>{t("修改", "Edit")}</button></div>;
+        })}
+        <p className="report-label-foot">{t("沿用生活节奏概览。当前展示自述资料；评分方法尚未接入正式营养规则。", "A routine overview based on your statements. Scoring awaits approved nutrition rules.")}</p>
+        <details className="report-method"><summary>{t("查看我的资料与评估状态", "Profile and assessment status")}</summary>{profileFields(known.map(f => f.id))}<p>{t(`画像版本 ${view.profile.version} · 模拟规则 ${view.config.version}`, `Profile version ${view.profile.version} · Simulation rules ${view.config.version}`)}</p></details>
       </section>
       <section className="report-block"><h2>{t("你关注的方向", "Your priorities")}</h2><div className="report-goals"><span>{goals && profile.goals?.status === "known" ? fieldValue(goals, profile.goals.value, locale) : t("尚未明确", "Not specified")}</span></div></section>
+      <section id="report-actions" className="report-block"><h2>{t("接下来可以做的事", "Your next steps")}</h2><ol className="report-steps">
+        <li><span className="report-step-number">1</span><div><h3>{t("核对本次整理", "Review this overview")}</h3><p>{t("确认已记录的饮食、日常与目标；有变化可以直接修改。", "Review your recorded diet, routine and goals. Edit anything that has changed.")}</p></div></li>
+        <li><span className="report-step-number">2</span><div><h3>{t("查看营养包与待核对项", "Review the pack and open details")}</h3><p>{plan?.summary[locale] || t("可以先生成初版整理，信息不足的商品会暂缓。", "Generate an initial overview; products without sufficient information remain on hold.")}</p></div></li>
+        <li><span className="report-step-number">3</span><div><h3>{t("按需要继续完善", "Add details when ready")}</h3><p>{t("通过聊天或标准填写补充资料，再按最新画像更新方案。", "Add details in chat or the form, then update the plan from your latest profile.")}</p><button className="text-button" onClick={onChat}>{t("继续补充", "Continue")}</button></div></li>
+      </ol></section>
       <section className="report-block"><h2>{t("已有补剂与待核对信息", "Current supplements and details to check")}</h2>
         {profileFields(["supplements_status", ...(profile.supplements_status?.value === "yes" ? ["supplement_products", "supplement_label", "supplement_use", "supplement_ingredients", "supplement_inventory_complete", "supplement_review_flags"] : [])])}
         <p className="report-note">{t("已有产品单独记录，不计入新增商品金额，也不会自动建议停用。", "Existing products are recorded separately, excluded from new-product costs and never automatically stopped.")}</p>
@@ -70,7 +84,7 @@ export function Demo2Report({ view, plan, locale, disabled, cartOpen, onCloseCar
       </section>
       {insights.length > 0 && <section className="report-block"><h2>{t("饮食与日常提示", "Food and routine notes")}</h2>{insights.map(i => <article key={i.rule_id} className="d2-insight"><p>{i.message[locale]}</p><details><summary>{t("参考来源", "References")}</summary>{i.source_ids.map(id => { const source = view.config.sources.find(s => s.id === id); return source && <p key={id}>{/^https?:/.test(source.url) ? <a href={source.url} target="_blank" rel="noreferrer">{source.title} ↗</a> : source.title}</p>; })}</details></article>)}</section>}
       <section className="report-block"><h2>{t("继续完善这份报告", "Keep improving this report")}</h2>
-        <button className="button secondary small" onClick={onChat}><MessageCircle size={16}/>{t("在下方聊天中补充信息", "Add details in the chat below")}</button>
+        <button className="button secondary small" onClick={onChat}><MessageCircle size={16}/>{t("打开聊天，继续补充信息", "Open chat to add details")}</button>
         <div className="report-pair intake-future">
           <article><h3><Camera size={19}/>{t("标签照片识别 · 第三轮规划", "Label photo recognition · Planned for round 3")}</h3><p>{t("当前可在聊天中输入标签文字。照片识别尚未启用，不会上传照片。", "Type label text in chat for now. Photo recognition is not enabled; no photos are uploaded.")}</p><button disabled className="button ghost small">{t("拍照 / 上传标签 · 尚未开放", "Capture / upload label · Not available yet")}</button></article>
           <article><h3><Watch size={19}/>{t("Wearables · 即将上线", "Wearables · Coming soon")}</h3><p>{t("设备连接和数据导入尚未启用；不会读取健康数据。", "Device connections and imports are not enabled; no health data is read.")}</p><button disabled className="button ghost small">{t("连接设备 · 即将上线", "Connect device · Coming soon")}</button></article>
@@ -91,6 +105,7 @@ export function Demo2Report({ view, plan, locale, disabled, cartOpen, onCloseCar
       </>}
       <div className="pack-cart-more"><button className="button secondary full" disabled={disabled} onClick={onGenerate}>{t("按当前资料生成 / 更新 · 写入", "Generate / update from current profile · Write")}</button><button className="text-button" disabled={disabled} onClick={() => onEdit("budget_amount")}>{t("修改预算", "Edit budget")}</button><button className="text-button" onClick={onChat}>{t("继续聊天补充", "Continue the conversation")}</button></div>
     </aside></div>
+    <ReferenceLibrary library={demoData.referenceCatalog}/>
     {cartOpen && <div className="cart-backdrop" onClick={onCloseCart} aria-hidden="true"/>}
   </div>;
 }

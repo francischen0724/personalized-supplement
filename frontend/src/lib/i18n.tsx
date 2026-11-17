@@ -24,7 +24,7 @@ const zh = {
   slotDiet: "按饮食补充",
   slotNone: "也可能不需要",
   startGuided: "和 Advisor 聊聊",
-  startStandard: "一题一题填问卷",
+  startStandard: "按模块填写问卷",
   continueLast: "继续上次评估",
   homeFine: "大约 5 分钟，答案随时可以修改。商品和价格为演示数据，不构成服用建议。",
   // Workspace bar
@@ -146,7 +146,7 @@ const en: Record<Key, string> = {
   slotDiet: "For your diet",
   slotNone: "Or nothing extra",
   startGuided: "Talk with Advisor",
-  startStandard: "Answer one by one",
+  startStandard: "Complete the module form",
   continueLast: "Continue where you left off",
   homeFine: "About 5 minutes, and you can change any answer. Products and prices are demo data, not dosing advice.",
   home: "Home",

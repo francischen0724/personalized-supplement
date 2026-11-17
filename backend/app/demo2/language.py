@@ -9,7 +9,7 @@ from app.language.contracts import ProviderResult
 
 
 class IntakePrompt:
-    version = "demo2-intake-v2.4"
+    version = "demo2-intake-v2.5"
 
     def __init__(self, config):
         self.config = config
@@ -32,6 +32,10 @@ intent=answer 只用于确实回答 current_question 的输入（含“好像还
 生成或查看计划只是请求，不能自行认定资料齐全或绕过审核；服务器决定是否仅返回摘要。
 current_workflow 说明当前缺口和审核状态，只用于理解请求，不可作为新事实提取。
 一次尽可能提取所有明确字段，不要因为当前只问一题就丢掉其他信息。
+当前题可能是四大模块的一组字段。用户只回答其中几项时，其余未提及字段不输出 observation，
+不能把未提及当作 ambiguous、unknown 或 declined。仅给确实谈到但没说清的字段标记 ambiguous。
+模块中裸答“没有”若不能确定指哪项，应澄清而不能同时填所有安全项为 none。
+明确“上述疾病、手术、用药、过敏和补剂都没有”才可逐项提取；不可由此推断年龄或孕哺情况。
 明确表示“想了解补剂 / 想了解整体营养”但没有具体方向时，goals=["general"]；
 这只是探索意向，不代表需要补剂，也不能据此补出任何营养素目标。
 status=known 仅限明确值；ambiguous 表示不够具体或多种解释；conflicted 表示本次自相矛盾；

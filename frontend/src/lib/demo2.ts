@@ -14,6 +14,12 @@ export function fieldLabel(field: IntakeField, locale: Locale) {
   return locale === "zh" ? field.label : field.label_en;
 }
 
+export function fieldUnit(field: IntakeField, locale: Locale) {
+  if (!field.unit) return "";
+  const parts = field.unit.split(" / ");
+  return parts.length === 2 ? parts[locale === "zh" ? 0 : 1] : field.unit;
+}
+
 export function fieldValue(field: IntakeField, value: unknown, locale: Locale): string {
   const options = (locale === "zh" ? field.options : field.options_en) || {};
   if (Array.isArray(value)) return value.map(v => options[String(v)] || String(v)).join(locale === "zh" ? "、" : ", ");

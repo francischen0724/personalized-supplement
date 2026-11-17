@@ -29,6 +29,37 @@ function mockFetch(message: (body: Record<string, unknown>) => unknown = () => s
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
 describe("Demo 2 intake", () => {
+  it("restarts from the visible action without overwriting the earlier assessment", async () => {
+    localStorage.setItem("abl.demo2.session", "s");
+    sessionStorage.setItem("abl.demo2.report.s", "open");
+    const fetch = vi.fn(async (url: string, options?: { method: string }) => jsonResponse(
+      url.endsWith("/config") ? { config, provider: "mock", examples: [] } :
+        url.endsWith("/sessions") && options?.method === "POST" ? { ...initial(), id: "new-session" } : saved()));
+    vi.stubGlobal("fetch", fetch); render(<Demo2App/>);
+    fireEvent.click(await screen.findByRole("button", { name: "重新开始评估 · 写入" }));
+    await waitFor(() => expect(localStorage.getItem("abl.demo2.session")).toBe("new-session"));
+    expect(screen.queryByRole("heading", { name: "个人营养报告", level: 1 })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "描述你的情况" })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([, req]) => req?.method === "DELETE")).toBe(false);
+  });
+
+  it("saves several standard answers and a field skip in one shared profile command", async () => {
+    const view = { ...initial(), question: { id: "M01", field_ids: ["age", "life_stage", "medicines_status"], text: { zh: "基本情况一起填写", en: "Your context" } } };
+    localStorage.setItem("abl.demo2.session", "s");
+    const fetch = vi.fn(async (url: string, options?: { body?: string }) => jsonResponse(url.endsWith("/config") ? { config, provider: "mock", examples: [] } : url.endsWith("/profile") ? saved() : view));
+    vi.stubGlobal("fetch", fetch); render(<Demo2App initialMode="standard"/>);
+    fireEvent.change(await screen.findByRole("spinbutton", { name: /^年龄/ }), { target: { value: "32" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "孕期、哺乳或备孕情况" }), { target: { value: "none" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "正在用药情况 回答状态" }), { target: { value: "__declined" } });
+    fireEvent.click(screen.getByRole("button", { name: "切换到引导对话" }));
+    fireEvent.click(screen.getByRole("button", { name: "使用标准测评" }));
+    expect(screen.getByRole("spinbutton", { name: /^年龄/ })).toHaveValue(32);
+    fireEvent.click(screen.getByRole("button", { name: "保存本组回答 · 写入" }));
+    await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/profile"))).toHaveLength(1));
+    const [, req] = fetch.mock.calls.find(([url]) => url.endsWith("/profile"))!;
+    expect(JSON.parse(req?.body || "{}")).toMatchObject({ updates: { age: 32, life_stage: "none" }, skipped_fields: { medicines_status: "declined" } });
+    expect(localStorage.getItem("abl.demo2.session")).toBe("s");
+  });
   it("opens a personal report with a cart and keeps the same conversation available", async () => {
     const plan = { id: "report-plan", status: "ready", products: [{ id: "b12", name: { zh: "B12（模拟）", en: "B12 demo" }, daily_demo_units: 1, cost_30_days_cents: 4000 }], total_cents: 4000, summary: { zh: "模拟报告", en: "Demo report" }, insights: [], missing_fields: [], candidate_decisions: [], created_at: "2026-11-17", config_version: "2.1.0" };
     const view = { ...saved(), plan, history: [plan] };
@@ -43,9 +74,13 @@ describe("Demo 2 intake", () => {
     expect(within(cart).getAllByText("¥80.00").length).toBeGreaterThan(0);
     fireEvent.click(within(cart).getByRole("button", { name: "本次不选" }));
     expect(within(cart).getByText("¥0.00")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "描述你的情况" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "描述你的情况" })).toBeNull();
     expect(screen.getByText("标签照片识别 · 第三轮规划")).toBeInTheDocument();
     expect(screen.getByText("Wearables · 即将上线")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "你的生活节奏" })).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "继续聊天补充" })[0]);
+    expect(screen.getByRole("textbox", { name: "描述你的情况" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "个人营养报告", level: 1 })).toBeNull();
   });
   it("renders structured history in the selected language and keeps review follow-ups visible", async () => {
     const view = { ...saved(), status: "review", question: { id: "Q17", field_ids: ["supplement_products"], text: { zh: "你在吃什么补剂？", en: "Which supplements do you take?" } },
@@ -214,7 +249,7 @@ describe("Demo 2 intake", () => {
     }
     expect(screen.queryByRole("heading", { name: "请再说明年龄" })).toBeNull();
     expect(screen.getByText("两次未明确 · 已跳过")).toBeInTheDocument();
-    expect(screen.getByText("已记录 0 项")).toBeInTheDocument();
+    expect(screen.getAllByText("已记录 0 项").some(el => !el.closest("[hidden]"))).toBe(true);
     expect(count).toBe(2);
   });
 });

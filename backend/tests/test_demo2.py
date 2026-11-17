@@ -12,6 +12,18 @@ from app.language.contracts import ProviderResult
 from app.main import create_app
 
 
+@pytest.fixture(autouse=True)
+def canonical_template_compatibility(tmp_path, monkeypatch):
+    """Keep the pre-module atomic-template contracts covered alongside 2.2 tests."""
+    from app.demo2.config import load_config
+    config = load_config().model_dump(mode="json")
+    config["questions"] = [q for q in config["questions"] if q["mode"] != "module"]
+    config["version"] = "2.1.0"
+    path = tmp_path / "canonical-config.json"
+    path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv("SUPPLEMENT_DEMO2_CONFIG", str(path))
+
+
 class ScriptedProvider:
     name, model, timeout_seconds = "mock", None, 1
 

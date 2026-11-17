@@ -922,8 +922,12 @@ export interface components {
             /** Base Profile Version */
             base_profile_version: number;
             /** Updates */
-            updates: {
+            updates?: {
                 [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** Skipped Fields */
+            skipped_fields?: {
+                [key: string]: "unknown" | "declined";
             };
         };
         /** ExtractProfileRequest */
@@ -1468,7 +1472,7 @@ export interface components {
              * Mode
              * @enum {string}
              */
-            mode: "required" | "conditional" | "optional" | "opening" | "clarify" | "summary";
+            mode: "required" | "conditional" | "optional" | "opening" | "clarify" | "summary" | "module";
             /** Priority */
             priority: number;
             /** When */

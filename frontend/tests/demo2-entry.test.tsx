@@ -28,9 +28,13 @@ it("routes the existing Advisor entry to Demo 2 without creating a legacy questi
   expect(localStorage.getItem("zhiyang-session-v1")).toBeNull();
 });
 
-it("keeps the original standard questionnaire creation path", async () => {
+it("routes standard entry to the same Demo 2 profile and supports switching to chat", async () => {
   render(<DemoApp/>);
-  fireEvent.click(screen.getByRole("button", { name: "一题一题填问卷" }));
-  await waitFor(() => expect(legacy.create).toHaveBeenCalledTimes(1));
-  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "按模块填写问卷" }));
+  await screen.findByRole("heading", { name: "按模块填写" });
+  expect(legacy.create).not.toHaveBeenCalled();
+  expect(localStorage.getItem("abl.demo2.session")).toBe("ai-session");
+  fireEvent.click(screen.getByRole("button", { name: "切换到引导对话" }));
+  expect(await screen.findByRole("textbox", { name: "描述你的情况" })).toBeInTheDocument();
+  expect(localStorage.getItem("abl.demo2.session")).toBe("ai-session");
 });

@@ -114,5 +114,127 @@
         "late_caffeine": false
       }
     }
+  ],
+  "referenceCatalog": [
+    {
+      "id": "ashwagandha",
+      "name": "南非醉茄",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "curcumin",
+      "name": "姜黄素",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "iron",
+      "name": "铁",
+      "category": "矿物质",
+      "status": "reference_only"
+    },
+    {
+      "id": "algae",
+      "name": "海藻油",
+      "category": "脂肪酸",
+      "status": "reference_only"
+    },
+    {
+      "id": "gaba",
+      "name": "GABA",
+      "category": "其他成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "vitamin_c",
+      "name": "维生素 C",
+      "category": "维生素",
+      "status": "reference_only"
+    },
+    {
+      "id": "carnitine",
+      "name": "左旋肉碱",
+      "category": "其他成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "astaxanthin",
+      "name": "虾青素",
+      "category": "类胡萝卜素",
+      "status": "reference_only"
+    },
+    {
+      "id": "flavonoid",
+      "name": "柠檬黄酮",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "hyaluronic",
+      "name": "透明质酸 / 神经酰胺",
+      "category": "复合成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "grapeseed",
+      "name": "葡萄籽提取物",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "selenium",
+      "name": "硒",
+      "category": "矿物质",
+      "status": "reference_only"
+    },
+    {
+      "id": "vitamin_d",
+      "name": "维生素 D3",
+      "category": "维生素",
+      "status": "reference_only"
+    },
+    {
+      "id": "probiotic",
+      "name": "益生菌复合配方",
+      "category": "微生物配方",
+      "status": "reference_only"
+    },
+    {
+      "id": "biotin",
+      "name": "生物素 / 锯棕榈",
+      "category": "复合成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "bacopa",
+      "name": "假马齿苋",
+      "category": "植物成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "fiber",
+      "name": "膳食纤维",
+      "category": "膳食成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "glucosamine",
+      "name": "氨糖 / 软骨素",
+      "category": "复合成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "calcium",
+      "name": "钙 / D3 / K2",
+      "category": "复合成分",
+      "status": "reference_only"
+    },
+    {
+      "id": "lutein",
+      "name": "叶黄素复合配方",
+      "category": "类胡萝卜素",
+      "status": "reference_only"
+    }
   ]
 }

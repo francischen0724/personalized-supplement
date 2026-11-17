@@ -48,6 +48,7 @@ function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
   const [mode, setMode] = useState<Mode>(initialExperience === "ai" ? "intake" : "home");
   const [intakeBusy, setIntakeBusy] = useState(false);
   const [hasIntake, setHasIntake] = useState(false);
+  const [intakeMode, setIntakeMode] = useState<"chat" | "standard">();
   const [lastExperience, setLastExperience] = useState("standard");
   const [text, setText] = useState("");
   const [wellnessAdvance, setWellnessAdvance] = useState(0);
@@ -224,9 +225,8 @@ function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
     setCartRequest(n => n + 1);
   }
   async function begin(entry: "describe" | "assessment", experience: "ai" | "standard" = "ai") {
-    if (experience === "ai") { setHasIntake(true); go("intake"); return; }
-    const fresh = await demo.create();
-    if (fresh) { rememberEntry(fresh.assessment.session_id, experience); setConversation({ sessionId: fresh.assessment.session_id, origin: "new", turns: [] }); setText(""); setQuestionContext(undefined); setReviewSummary(false); go(entry); }
+    setIntakeMode(experience === "ai" ? "chat" : "standard");
+    setHasIntake(true); go("intake");
   }
   async function extract(question = questionContext) {
     answer.clearError();
@@ -335,10 +335,7 @@ function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
       {(error || localError) && <div className="global-error" role="alert"><p>{error || localError}</p>{uncertain ? <><p className="helper">操作可能已到达服务端。重试将使用同一请求编号，避免重复执行。</p><button className="button secondary small" disabled={busy} onClick={async () => { const fresh = await demo.retry(); if (fresh) go("assessment"); }}>重试并确认操作</button></> : <button className="text-button" disabled={busy} onClick={() => { setLocalError(""); if (config && session) void demo.refresh(); else void demo.initialize(); }}><RefreshCw size={15}/>重新连接 / 同步进度</button>}</div>}
       {demo.loading ? <div className="loading-page"><Busy text="正在连接你的营养探索空间…"/></div> : !config || !health ? <section className="surface offline-card"><h1>暂时无法连接演示服务</h1><p className="lead">请确认后端服务已启动，然后重试。</p><button className="button primary" onClick={() => void demo.initialize()}>重新连接<RefreshCw size={17}/></button></section> : mode === "home" ? <>
         <HomeView disabled={disabled} hasSession={Boolean(session) || hasIntake} onStart={experience => void begin("assessment", experience)} onContinue={() => go(hasIntake && (lastExperience === "ai" || !session) ? "intake" : "assessment")}/>
-      </> : mode === "intake" ? <Demo2App autoStart onBusyChange={setIntakeBusy} onHome={() => go("home")} onSwitch={() => {
-        if (session) { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }
-        else void begin("assessment", "standard");
-      }}/>
+      </> : mode === "intake" ? <Demo2App autoStart initialMode={intakeMode} onBusyChange={setIntakeBusy} onHome={() => go("home")}/>
       : session ? <div className={mode === "report" || mode === "checkout" ? "report-workspace" : entryMode === "ai" ? "advisor-workspace persona-intake" : "standard-workspace standard-intake"}>
         <WorkspaceBar title={mode === "report" ? s("titleReport") : mode === "checkout" ? s("titleCheckout") : mode === "edit" || mode === "fallback-edit" ? s("titleEdit") : entryMode === "ai" ? s("titleChat") : s("titleQuiz")} switchLabel={entryMode === "ai" ? s("switchToQuiz") : s("switchToChat")} disabled={disabled} showReport={mode !== "report"} pack={{ count: packCount, onOpen: () => void openPack() }}
           onHome={() => go("home")} onSwitch={() => { setHasIntake(true); go("intake"); }} onReport={() => void openReport()}

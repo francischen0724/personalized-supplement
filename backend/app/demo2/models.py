@@ -31,7 +31,7 @@ class Question(Contract):
     id: str
     text: Copy
     targets: list[str]
-    mode: Literal["required", "conditional", "optional", "opening", "clarify", "summary"]
+    mode: Literal["required", "conditional", "optional", "opening", "clarify", "summary", "module"]
     priority: int = Field(ge=0, le=3)
     when: Expression | None = None
     enabled: bool = True
@@ -189,7 +189,17 @@ class MessageRequest(IntakeCommand):
 
 
 class EditRequest(IntakeCommand):
-    updates: dict[str, JsonValue] = Field(min_length=1, max_length=80)
+    updates: dict[str, JsonValue] = Field(default_factory=dict, max_length=80)
+    skipped_fields: dict[str, Literal["unknown", "declined"]] = Field(
+        default_factory=dict, max_length=80
+    )
+
+    @model_validator(mode="after")
+    def nonempty_disjoint(self):
+        if (not (self.updates or self.skipped_fields)
+                or self.updates.keys() & self.skipped_fields.keys()):
+            raise ValueError("provide values or skips, without overlapping fields")
+        return self
 
 
 class SkipRequest(IntakeCommand):

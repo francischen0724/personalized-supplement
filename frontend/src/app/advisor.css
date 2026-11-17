@@ -2142,3 +2142,24 @@ li[data-state=waiting] .pack-progress-text strong {
   .intake-v2 .intake-report .report-head h1 { font-size: 30px; }
   .intake-v2 .intake-report .report-label { padding: 20px 16px; }
 }
+/* Shared Demo 2 assessment modes: keep inactive canvases out of page flow. */
+.intake-v2 [hidden] { display: none !important; }
+.intake-v2 .intake-session-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 20px; padding: 8px 32px; border-bottom: 1px solid var(--c-line); font-size: var(--fs-xs); color: var(--c-muted); }
+.intake-v2 .advisor-layout.assessment-only.guided-assessment { height: calc(100dvh - 74px - var(--bar-h) - 45px); }
+.intake-v2 .intake-module-form { max-width: 1100px; margin: 0 auto; padding-bottom: 32px; }
+.intake-v2 .intake-module-form .surface { margin: 24px; }
+.intake-v2 .intake-module-form h1 { font-family: var(--font-serif); margin-bottom: 16px; }
+.intake-v2 .intake-module-form p { white-space: pre-line; margin: 12px 0; }
+.intake-v2 .intake-module-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; margin: 28px 0; }
+.intake-v2 .intake-module-field { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.intake-v2 .intake-module-field > label { font-weight: 500; }
+.intake-v2 .intake-module-field :is(select,input[type=number],textarea) { width: 100%; padding: 10px; border: 1px solid var(--c-line); border-radius: 8px; background: var(--c-white); color: var(--c-ink); }
+.intake-v2 .intake-module-field fieldset { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; border: 1px solid var(--c-line); }
+.intake-v2 .intake-module-field fieldset label { display: flex; gap: 6px; align-items: center; }
+.intake-v2 .revealed-question { white-space: pre-line; }
+.intake-v2 .intake-routine-row { grid-template-columns: minmax(100px,1fr) minmax(100px,2fr) 50px; }
+@media (max-width: 640px) {
+  .intake-v2 .intake-session-actions { padding: 8px 16px; }
+  .intake-v2 .intake-module-fields { grid-template-columns: 1fr; }
+  .intake-v2 .intake-module-form .surface { margin: 16px; padding: 20px 16px; }
+}

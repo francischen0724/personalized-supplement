@@ -59,9 +59,39 @@ class IntakeController:
         if self.unsupported_constraints(state):
             return None  # Clear but unsupported constraints are not an unclear answer.
         missing = set(self.missing(state)) - data.skipped.keys()
+        modules = [q for q in self.config.questions if q.enabled and q.mode == "module"]
+        # Gather the core profile before optional supplement inventory detail. The same
+        # active targets drive chat and the structured form; old snapshots keep Q routing.
+        if modules:
+            detail = {f.id for f in self.config.fields
+                      if f.domain == "F07" and f.id != "supplements_status"}
+            core = missing - detail
+            pool = core or missing
+            for module in sorted(modules, key=lambda q: (q.priority, q.id)):
+                targets = [k for k in module.targets if k in pool]
+                if not targets:
+                    continue
+                clarify = any(data.attempts.get(k, 0) for k in targets)
+                return IntakeQuestion(
+                    id=module.id, field_ids=targets, clarification=clarify,
+                    text=Copy(
+                        zh=("核心问题已处理，可以先查看当前整理；以下是补剂细节，"
+                            "未明确的信息仍会限制对应候选。\n" if not core else "")
+                        + module.text.zh + "\n本轮还需要："
+                        + "、".join(self.fields[k].label for k in targets)
+                        + "。可以一次说明多项，也可以先说你知道的；其他模块的信息也会记下。",
+                        en=("Core questions are handled; you can view the initial overview. "
+                            "These supplement details can be added later; unknowns still "
+                            "restrict affected candidates.\n" if not core else "")
+                        + module.text.en + "\nStill needed: "
+                        + ", ".join(self.fields[k].label_en for k in targets)
+                        + ". Answer several together or share what you know. "
+                        "Information from other modules is welcome too.",
+                    ),
+                )
         candidates = []
         for q in self.config.questions:
-            if not q.enabled or q.mode in {"opening", "summary", "clarify"}:
+            if not q.enabled or q.mode in {"opening", "summary", "clarify", "module"}:
                 continue
             targets = [k for k in q.targets if k in missing]
             if not targets:

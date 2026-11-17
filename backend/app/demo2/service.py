@@ -225,12 +225,22 @@ class IntakeService:
         def action(work, state):
             asked_question = self.controller.select_question(state)
             values, unresolved = dict(command.updates), {}
+            if not command.skipped_fields.keys() <= self.profiles.fields.keys():
+                raise ServiceError(422, "INVALID_FIELD", "未知字段。")
+            unresolved.update({k: "unknown" for k in command.skipped_fields})
             self.profiles.check_values(values)
             self.reconcile(state, values, unresolved)
             self.profiles.commit(state, work, values, unresolved=unresolved, source="user_edit")
             self.clear_skips(state, values)
-            self.event(work, state, "user_edit", updates=values, unresolved=unresolved)
+            state.demo2.skipped.update(command.skipped_fields)
+            self.event(work, state, "user_edit", updates=values, unresolved=unresolved,
+                       skipped_fields=command.skipped_fields)
             display = edit_text(self.profiles.fields, command.updates)
+            if command.skipped_fields:
+                zh = "、".join(self.profiles.fields[k].label for k in command.skipped_fields)
+                en = ", ".join(self.profiles.fields[k].label_en for k in command.skipped_fields)
+                display = Copy(zh=display.zh + f"\n已跳过：{zh}",
+                               en=display.en + f"\nSkipped: {en}")
             state.demo2.turns.append(
                 Turn(
                     id=command.request_id,
@@ -522,8 +532,17 @@ class IntakeService:
 
     def apply_extraction(self, work, state, command, extraction):
         values, unresolved, skipped = {}, {}, {}
+        question = self.controller.select_question(state)
+        module = question and any(q.id == question.id and q.mode == "module"
+                                  for q in self.config.questions)
+        unscoped_negative = module and len(question.field_ids) > 1 and re.fullmatch(
+            r"(?:没有|没有啊|没|无|都没有|没有任何|none|no|nothing|nope)[。.!！?？\s]*",
+            command.text.strip(), re.IGNORECASE,
+        )
         for item in extraction.observations:
             key, status = item.field_id, item.status
+            if unscoped_negative and status == "known":
+                status = "ambiguous"
             if status == "known":
                 try:
                     validate_value(self.profiles.fields[key], item.value)
@@ -545,9 +564,12 @@ class IntakeService:
                 unresolved[key] = "unknown" if status in {"unknown", "declined"} else status
                 if status in {"unknown", "declined"}:
                     skipped[key] = status
-        question = self.controller.select_question(state)
         self.reconcile(state, values, unresolved)
         answered = set(question.field_ids) if question else set()
+        if module and extraction.observations:
+            # Partial / cross-module information is not a failed answer to every other
+            # field in a grouped prompt. Count only explicitly unclear observations.
+            answered &= unresolved.keys()
         # Count completed, unsuccessful answers only, never reads, transport failures or retries.
         if extraction.intent == "answer":
             for key in answered - values.keys() - skipped.keys():
@@ -594,6 +616,14 @@ class IntakeService:
             )
         else:
             reply = self.workflow_reply(state, explain=extraction.intent == "explain")
+        if unscoped_negative:
+            reply = Copy(
+                zh="这组包含多项信息，单说‘没有’还不能确定指哪些项。"
+                   "可以具体说‘没有用药、没有过敏’，其他信息稍后补充。\n" + reply.zh,
+                en="This group contains several questions, so 'no' is not specific enough. "
+                   "You can say 'no medication and no allergies' and add other details later.\n"
+                   + reply.en,
+            )
         return sorted(values), sorted(unresolved), reply
 
     def workflow_reply(self, state, *, explain=False, include_review=True):

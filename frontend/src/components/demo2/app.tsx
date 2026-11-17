@@ -12,13 +12,14 @@ import { PlanCard } from "./plan";
 import { IntakeProgress } from "./progress";
 import { Demo2Report } from "./report";
 import { useCart } from "@/lib/cart";
+import { ModuleForm } from "./module-form";
 
 const SESSION = "abl.demo2.session";
 const ACTION = "abl.demo2.action";
 const DRAFT = "abl.demo2.draft";
 
-export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange, autoStart = false }: {
-  onHome?: () => void; onSwitch?: () => void; onBusyChange?: (busy: boolean) => void; autoStart?: boolean;
+export function Demo2App({ onHome = () => {}, onBusyChange, autoStart = false, initialMode }: {
+  onHome?: () => void; onSwitch?: () => void; onBusyChange?: (busy: boolean) => void; autoStart?: boolean; initialMode?: "chat" | "standard";
 }) {
   const { locale, s } = useLocale();
   const [configuration, setConfiguration] = useState<ConfigResponse | null>(null);
@@ -34,6 +35,9 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
   const [moreField, setMoreField] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [mode, setMode] = useState<"chat" | "standard">(initialMode || "chat");
+  useEffect(() => { setMode(initialMode || (sessionStorage.getItem("abl.demo2.mode") === "standard" ? "standard" : "chat")); }, [initialMode]);
+  useEffect(() => { sessionStorage.setItem("abl.demo2.mode", mode); }, [mode]);
   const starting = useRef(false);
   const scroll = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -111,7 +115,7 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
   }
   async function start() {
     await execute({ path: "/api/demo2/sessions", method: "POST", body: { request_id: newRequestId() } });
-    setEditor(null); setMoreField(""); updateDraft("");
+    setEditor(null); setMoreField(""); updateDraft(""); setReportOpen(false); setCartOpen(false);
   }
   async function sync() {
     if (locked.current) return;
@@ -169,7 +173,7 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
   function row(field: IntakeField, value: unknown, pending = false) {
     return <button className={`d2-profile-row ${pending ? "pending" : ""}`} key={field.id} disabled={blocked}
       aria-label={`${fieldLabel(field, locale)} ${pending ? statusText(field.id) : fieldValue(field, value, locale)} ${txt("修改", "Edit")}`}
-      onClick={() => setEditor(field.id)}>
+      onClick={() => { setEditor(field.id); continueChat(); }}>
       <span>{fieldLabel(field, locale)}</span><strong>{pending ? statusText(field.id) : fieldValue(field, value, locale)}</strong>
       <span className="d2-edit-hint">{txt("修改", "Edit")}</span>
     </button>;
@@ -192,12 +196,14 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
   }
   function openCart() { openPlan(); setCartOpen(true); }
   function continueChat() {
-    setCartOpen(false);
-    document.getElementById("advisor-dialog")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-    document.getElementById("advisor-message")?.focus({ preventScroll: true });
+    setCartOpen(false); setReportOpen(false); setMode("chat");
+    requestAnimationFrame(() => {
+      document.getElementById("advisor-dialog")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      document.getElementById("advisor-message")?.focus({ preventScroll: true });
+    });
   }
   const info = <div className="intake-info">
-    <p className="helper">{txt("明确的信息已直接保存，点击即可修改。两种评估分别保留进度。", "Clear information saves directly. Click to edit. Each assessment keeps its own progress.")}</p>
+    <p className="helper">{txt("明确的信息已直接保存，点击即可修改。聊天与标准填写共用这份资料。", "Clear information saves directly. Chat and the standard form share this profile.")}</p>
     <dl className="known-answers">{fields.filter(f => profileFields[f.id]).map(f => <div key={f.id}><dt>{fieldLabel(f, locale)}</dt><dd>{row(f, profileFields[f.id].value, profileFields[f.id].status !== "known")}</dd></div>)}</dl>
     {!saved.length && !unresolved.length && <p className="muted">{s("noAnswers")}</p>}
     {view && <><label htmlFor="d2-add-field">{txt("补充其他信息（可选）", "Add other information (optional)")}</label>
@@ -209,8 +215,9 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
       <button className="button secondary small" disabled={blocked} onClick={() => attempt(start())}>{txt("开始新的对话", "Start a new conversation")}</button></>}
   </div>;
   return <div className="advisor-workspace persona-intake intake-v2">
-    <WorkspaceBar title={reportOpen ? s("report") : s("titleChat")} switchLabel={s("switchToQuiz")} disabled={busy || !!lastAction} showReport={!!view}
-      pack={{ count: products.filter(p => !cart.state.skipped.includes(p.id)).length, onOpen: openCart }} onHome={onHome} onSwitch={onSwitch} onReport={openPlan} info={info}/>
+    <WorkspaceBar title={reportOpen ? s("report") : mode === "standard" ? s("titleQuiz") : s("titleChat")} switchLabel={mode === "standard" ? s("switchToChat") : s("switchToQuiz")} disabled={busy || !!lastAction} showReport={!!view}
+      pack={{ count: products.filter(p => !cart.state.skipped.includes(p.id)).length, onOpen: openCart }} onHome={onHome} onSwitch={() => { setMode(mode === "chat" ? "standard" : "chat"); setReportOpen(false); setCartOpen(false); }} onReport={openPlan} info={info}/>
+    {view && <div className="intake-session-actions"><span>{txt("聊天与标准填写共用进度 · 可随时切换", "Chat and form share progress · Switch anytime")}</span><button className="text-button" disabled={busy || !!lastAction} onClick={() => attempt(start())}><RefreshCw size={14}/>{txt("重新开始评估 · 写入", "Restart assessment · Write")}</button></div>}
     {error && <div className="global-error" role="alert"><p>{error}</p>
       {lastAction ? <button className="button secondary small" onClick={() => attempt(retryInput())} disabled={busy}>{txt("重试同一次操作", "Retry same action")}</button>
         : <button className="text-button" onClick={() => void sync()} disabled={busy}><RefreshCw size={15}/>{txt("重新连接 / 同步进度", "Reconnect / sync progress")}</button>}</div>}
@@ -218,7 +225,8 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
       <button className="text-button" disabled={busy || !!lastAction || !!view.pending_input} onClick={() => attempt(command("/continue-latest"))}>{txt("沿用资料进入新版评估 · 写入", "Continue with saved information · Write")}</button></div>}
     {reportOpen && view && <Demo2Report view={view} plan={activePlan || null} locale={locale} disabled={blocked} cartOpen={cartOpen}
       onCloseCart={() => setCartOpen(false)} onChat={continueChat} onEdit={id => { setEditor(id); continueChat(); }} onGenerate={() => attempt(command("/plan"))}/>}
-    <div className={`advisor-layout chat-layout assessment-only guided-assessment${reportOpen ? " intake-report-chat" : ""}`}>
+    {view && <div hidden={reportOpen || mode !== "standard"}><ModuleForm key={view.id} view={view} locale={locale} disabled={blocked} onSave={(updates, skipped) => command("/profile", { updates, skipped_fields: skipped }, "PATCH")} onReport={openPlan}/></div>}
+    <div hidden={reportOpen || mode === "standard"} className="advisor-layout chat-layout assessment-only guided-assessment">
       <section className="advisor-conversation" aria-label={txt("营养评估对话", "Nutrition assessment chat")} id="advisor-dialog">
         <IntakeProgress view={view} locale={locale}/>
         <div className={'conversation-scroll' + (opening ? ' opening-conversation' : '')} ref={scroll}>

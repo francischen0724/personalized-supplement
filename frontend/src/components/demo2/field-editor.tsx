@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { fieldLabel, parseFieldInput, type IntakeField, type Locale } from "@/lib/demo2";
+import { fieldLabel, fieldUnit, parseFieldInput, type IntakeField, type Locale } from "@/lib/demo2";
 
 export function FieldEditor({ field, value, locale, disabled, onSave, onClose }: {
   field: IntakeField; value: unknown; locale: Locale; disabled: boolean;
@@ -15,7 +15,7 @@ export function FieldEditor({ field, value, locale, disabled, onSave, onClose }:
     e.preventDefault(); setError(false);
     try { await onSave(parseFieldInput(field, draft)); } catch { setError(true); }
   }}>
-    <label htmlFor={id}>{fieldLabel(field, locale)}{field.unit ? ` · ${field.unit}` : ""}</label>
+    <label htmlFor={id}>{fieldLabel(field, locale)}{field.unit ? ` · ${fieldUnit(field, locale)}` : ""}</label>
     {field.value_type === "enum" ? <select id={id} value={draft} onChange={e => setDraft(e.target.value)} disabled={disabled}>
       <option value="">{locale === "zh" ? "请选择" : "Choose"}</option>
       {Object.entries(options).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
