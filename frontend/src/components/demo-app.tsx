@@ -17,7 +17,6 @@ import { wellnessAnswerLabel, wellnessOf, type Wellness, type WellnessQuestion, 
 import { NutritionReport } from "./nutrition-report";
 import { WorkspaceBar } from "./workspace-bar";
 import { HomeView } from "./home";
-import { Demo2App } from "./demo2/app";
 import { Checkout } from "./checkout";
 import { cartSummary, useCart } from "@/lib/cart";
 import { LanguageSwitch, LocaleProvider, useLocale } from "@/lib/i18n";
@@ -26,7 +25,7 @@ import { ConversationalConflict } from "./intake-message";
 import { ProfileEditor } from "./profile-editor";
 import { AdvisorComposer, AdvisorHistory, AdvisorModeNotice, AdvisorQuestion, AdvisorResponseCard, AdvisorResult, AdvisorSidebar, describeUpdates, type Conversation } from "./advisor";
 
-type Mode = "home" | "intake" | "describe" | "assessment" | "edit" | "fallback-edit" | "report" | "chat" | "checkout";
+type Mode = "home" | "describe" | "assessment" | "edit" | "fallback-edit" | "report" | "chat" | "checkout";
 
 
 function Fallback({ session, health, disabled, onManual, onRetry, onDiscard }: { session: SessionView; health: Health; disabled: boolean; onManual: () => void; onRetry: () => void; onDiscard: () => void }) {
@@ -36,20 +35,16 @@ function Fallback({ session, health, disabled, onManual, onRetry, onDiscard }: {
   </section>;
 }
 
-export function DemoApp({ initialExperience }: { initialExperience?: "ai" } = {}) {
-  return <LocaleProvider><DemoWorkspace initialExperience={initialExperience}/></LocaleProvider>;
+export function DemoApp() {
+  return <LocaleProvider><DemoWorkspace/></LocaleProvider>;
 }
 
-function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
+function DemoWorkspace() {
   const { s } = useLocale();
   const demo = useDemo();
   const answer = useAnswer(demo.refresh);
   const { session, config, health, busy, uncertain, error } = demo;
-  const [mode, setMode] = useState<Mode>(initialExperience === "ai" ? "intake" : "home");
-  const [intakeBusy, setIntakeBusy] = useState(false);
-  const [hasIntake, setHasIntake] = useState(false);
-  const [intakeMode, setIntakeMode] = useState<"chat" | "standard">();
-  const [lastExperience, setLastExperience] = useState("standard");
+  const [mode, setMode] = useState<Mode>("home");
   const [text, setText] = useState("");
   const [wellnessAdvance, setWellnessAdvance] = useState(0);
   const [namesQuestion, setNamesQuestion] = useState<string>();
@@ -70,7 +65,7 @@ function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
   const activeRef = useRef<HTMLDivElement>(null);
   const [conversation, setConversation] = useState<Conversation>();
   const restoredStream = Boolean(session?.advisor_turns?.some(t => t.status === "streaming"));
-  const disabled = intakeBusy || busy || uncertain || seeding || retryingInput || readingMessage || answer.busy || restoredStream;
+  const disabled = busy || uncertain || seeding || retryingInput || readingMessage || answer.busy || restoredStream;
   const screen = session ? assessmentScreen(session) : undefined;
   const run = session && !uncertain ? currentRun(session, demo.runs) : undefined;
   const prior = [...demo.runs].reverse().find(r => !r.is_current);
@@ -90,17 +85,7 @@ function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
   const enteringNames = Boolean(currentField && namesQuestion === session?.active_question?.instance_id);
   const route = `${mode}:${session?.assessment.next_action.action}:${session?.active_question?.instance_id}:${session?.pending_proposal?.id}:${run?.id}:${session?.advisor_reply?.id}`;
   useEffect(() => {
-    setHasIntake(Boolean(localStorage.getItem("abl.demo2.session")));
-    setLastExperience(sessionStorage.getItem("abl-last-experience") || "ai");
-    const workspace = sessionStorage.getItem("abl-workspace");
-    if (workspace === "intake") setMode("intake");
-    else if (workspace === "home") setMode("home");
-  }, []);
-  useEffect(() => {
     if (!demo.linkedSession) return;
-    const workspace = sessionStorage.getItem("abl-workspace");
-    if (workspace === "intake" || (!workspace && initialExperience === "ai")) { setMode("intake"); return; }
-    if (workspace === "home") return;
     try { const saved = sessionStorage.getItem(`abl-page-${session?.assessment.session_id}`); setMode(saved === "report" || saved === "chat" ? saved : saved === "checkout" ? "report" : "assessment"); }
     catch { setMode("assessment"); }
   }, [demo.linkedSession]);
@@ -121,7 +106,7 @@ function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
   useEffect(() => { setChatError(""); }, [session?.active_question?.instance_id]);
   useEffect(() => {
     if (!session) return;
-    setEntryMode("standard");
+    try { setEntryMode(localStorage.getItem(`abl-entry-${session.assessment.session_id}`) === "standard" ? "standard" : "ai"); } catch { /* Default to the AI entry. */ }
   }, [session?.assessment.session_id]);
 
   useEffect(() => {
@@ -208,14 +193,8 @@ function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
     } finally { setOutgoing(undefined); }
   }
   function go(next: Mode) {
-    try { sessionStorage.setItem("abl-workspace", next); } catch { /* Optional navigation preference. */ }
-    if (next === "intake" || next === "assessment") {
-      const experience = next === "intake" ? "ai" : "standard";
-      setLastExperience(experience);
-      try { sessionStorage.setItem("abl-last-experience", experience); } catch { /* Optional preference. */ }
-    }
     if (next === "home") setAnimatedReplyId(undefined);
-    try { if (session && next !== "intake") sessionStorage.setItem(`abl-page-${session.assessment.session_id}`, next); } catch { /* Optional page preference. */ }
+    try { if (session) sessionStorage.setItem(`abl-page-${session.assessment.session_id}`, next); } catch { /* Optional page preference. */ }
     if (next !== "report") setCartRequest(0);
     demo.clearError(); setLocalError(""); setMode(next);
   }
@@ -225,8 +204,8 @@ function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
     setCartRequest(n => n + 1);
   }
   async function begin(entry: "describe" | "assessment", experience: "ai" | "standard" = "ai") {
-    setIntakeMode(experience === "ai" ? "chat" : "standard");
-    setHasIntake(true); go("intake");
+    const fresh = await demo.create();
+    if (fresh) { rememberEntry(fresh.assessment.session_id, experience); setConversation({ sessionId: fresh.assessment.session_id, origin: "new", turns: [] }); setText(""); setQuestionContext(undefined); setReviewSummary(false); go(entry); }
   }
   async function extract(question = questionContext) {
     answer.clearError();
@@ -334,15 +313,14 @@ function DemoWorkspace({ initialExperience }: { initialExperience?: "ai" }) {
     <main id="main-content" ref={mainRef} tabIndex={-1}>
       {(error || localError) && <div className="global-error" role="alert"><p>{error || localError}</p>{uncertain ? <><p className="helper">操作可能已到达服务端。重试将使用同一请求编号，避免重复执行。</p><button className="button secondary small" disabled={busy} onClick={async () => { const fresh = await demo.retry(); if (fresh) go("assessment"); }}>重试并确认操作</button></> : <button className="text-button" disabled={busy} onClick={() => { setLocalError(""); if (config && session) void demo.refresh(); else void demo.initialize(); }}><RefreshCw size={15}/>重新连接 / 同步进度</button>}</div>}
       {demo.loading ? <div className="loading-page"><Busy text="正在连接你的营养探索空间…"/></div> : !config || !health ? <section className="surface offline-card"><h1>暂时无法连接演示服务</h1><p className="lead">请确认后端服务已启动，然后重试。</p><button className="button primary" onClick={() => void demo.initialize()}>重新连接<RefreshCw size={17}/></button></section> : mode === "home" ? <>
-        <HomeView disabled={disabled} hasSession={Boolean(session) || hasIntake} onStart={experience => void begin("assessment", experience)} onContinue={() => go(hasIntake && (lastExperience === "ai" || !session) ? "intake" : "assessment")}/>
-      </> : mode === "intake" ? <Demo2App autoStart initialMode={intakeMode} onBusyChange={setIntakeBusy} onHome={() => go("home")}/>
-      : session ? <div className={mode === "report" || mode === "checkout" ? "report-workspace" : entryMode === "ai" ? "advisor-workspace persona-intake" : "standard-workspace standard-intake"}>
+        <HomeView disabled={disabled} hasSession={Boolean(session)} onStart={experience => void begin("assessment", experience)} onContinue={() => go("assessment")}/>
+      </> : session ? <div className={mode === "report" || mode === "checkout" ? "report-workspace" : entryMode === "ai" ? "advisor-workspace persona-intake" : "standard-workspace standard-intake"}>
         <WorkspaceBar title={mode === "report" ? s("titleReport") : mode === "checkout" ? s("titleCheckout") : mode === "edit" || mode === "fallback-edit" ? s("titleEdit") : entryMode === "ai" ? s("titleChat") : s("titleQuiz")} switchLabel={entryMode === "ai" ? s("switchToQuiz") : s("switchToChat")} disabled={disabled} showReport={mode !== "report"} pack={{ count: packCount, onOpen: () => void openPack() }}
-          onHome={() => go("home")} onSwitch={() => { setHasIntake(true); go("intake"); }} onReport={() => void openReport()}
+          onHome={() => go("home")} onSwitch={() => { rememberEntry(session.assessment.session_id, entryMode === "ai" ? "standard" : "ai"); go("assessment"); }} onReport={() => void openReport()}
           info={<>{wellnessOf(session) ? (wellnessOf(session)!.questions.some(q => q.id in wellnessOf(session)!.answers) ? <dl className="known-answers">{wellnessOf(session)!.questions.filter(q => q.id in wellnessOf(session)!.answers).map(q => <div key={q.id}><dt>{q.text}</dt><dd>{wellnessAnswerLabel(q, wellnessOf(session)!.answers[q.id])}</dd></div>)}</dl> : <p className="muted">{s("noAnswers")}</p>) : <ProfileSummary session={session} config={config}/>}<button className="button secondary small profile-edit" disabled={disabled} onClick={() => go("edit")}>{s("editInfo")}</button></>}/>
         {session.configuration_changed && <div className="notice amber">演示配置已变化。请返回首页开始新的评估，历史记录仍会保留。</div>}
         {mode === "checkout" ? <Checkout run={run} onBack={() => go("report")} onDone={() => go("home")}/>
-        : mode === "report" ? <NutritionReport onCheckout={() => go("checkout")} cartRequest={cartRequest} session={session} config={config} run={run} disabled={disabled} onChat={() => { setHasIntake(true); go("intake"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
+        : mode === "report" ? <NutritionReport onCheckout={() => go("checkout")} cartRequest={cartRequest} session={session} config={config} run={run} disabled={disabled} onChat={() => { rememberEntry(session.assessment.session_id, "ai"); go(wellnessOf(session)?.complete ? "chat" : "assessment"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
         : mode === "assessment" && !session.pending_proposal && session.advisor_reply?.kind !== "budget" ? <StandardQuestionnaire key={session.assessment.session_id} session={session} disabled={disabled || Boolean(session.input_review) || session.advisor_reply?.proposed_wellness_value != null} advanceKey={wellnessAdvance} onAnswer={answerWellness} onFinish={() => void openReport()} onOpenPack={() => void openPack()}
           conversation={entryMode === "ai" ? renderQuestionAssistant : undefined}
           assistant={session.input_review || session.advisor_reply?.proposed_wellness_value != null ? (q, survey) => renderQuestionAssistant(q, survey) : undefined}/>

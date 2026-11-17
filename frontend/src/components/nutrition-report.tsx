@@ -61,6 +61,8 @@ const libraryColors = ["#CFDDE3", "#EAD9B8", "#C9D6C1", "#EBCFC4", "#F1E6A8", "#
 export function NutritionReport({ session, config, run, disabled, onChat, onQuestionnaire, onEdit, onGenerate, onOptimize, onCheckout, cartRequest = 0 }: { session: SessionView; config: Config; run?: RecommendationRun; disabled: boolean; onChat: () => void; onQuestionnaire: () => void; onEdit: () => void; onGenerate: () => void; onOptimize: (constraints: Constraints) => void; onCheckout?: () => void; cartRequest?: number }) {
   const { s } = useLocale();
   const survey = wellnessOf(session);
+  const [detail, setDetail] = useState<string>();
+  const [category, setCategory] = useState("全部");
   const [cartOpen, setCartOpen] = useState(false);
   const cart = useCart(run?.id);
   useEffect(() => {
@@ -77,6 +79,7 @@ export function NutritionReport({ session, config, run, disabled, onChat, onQues
   }, [cartRequest]);
   if (!survey) return <section className="surface"><h1>请重新连接以查看新版报告</h1></section>;
   const { report, reference_catalog: library } = survey;
+  const product = library.find(p => p.id === detail);
   const summary = cartSummary(run, cart.state);
   function download() {
     const url = URL.createObjectURL(new Blob([JSON.stringify({ session_id: session.assessment.session_id, report, answers: survey!.answers, questionnaire: survey!.questions, reference_catalog: library, recommendation: run ?? null }, null, 2)], { type: "application/json" }));
@@ -122,17 +125,6 @@ export function NutritionReport({ session, config, run, disabled, onChat, onQues
     {run?.daily_plan && summary.lines.length > 0 && <button className="cart-bar" onClick={() => setCartOpen(true)}><span>{s("cartBar", { n: summary.kept.length, price: money(summary.totalCents), d: summary.days })}</span><span>{s("viewPack")}<ChevronUp size={16}/></span></button>}
     {cartOpen && <div className="cart-backdrop" aria-hidden="true" onClick={() => setCartOpen(false)}/>}
 
-    <ReferenceLibrary library={library}/>
-    <p className="report-endnote">{s("reportEndnote")}</p>
-  </div>;
-}
-
-export function ReferenceLibrary({ library }: { library: Wellness["reference_catalog"] }) {
-  const { s } = useLocale();
-  const [detail, setDetail] = useState<string>();
-  const [category, setCategory] = useState("全部");
-  const product = library.find(p => p.id === detail);
-  return <>
     <section id="reference-library" className="reference-library" aria-labelledby="reference-title">
       <div className="reference-head"><h2 id="reference-title">{s("libraryTitle")}</h2><span>{s("libraryCount", { n: library.length })}</span></div>
       <p>{s("libraryLead")}</p>
@@ -140,5 +132,6 @@ export function ReferenceLibrary({ library }: { library: Wellness["reference_cat
       <div className="reference-grid">{library.filter(p => category === "全部" || p.category === category).map((p, i) => <button className="reference-product" key={p.id} onClick={() => setDetail(p.id)}><span className="reference-art" style={{ background: libraryColors[i % libraryColors.length] }}><SupplementArt kind={libraryArt[i % libraryArt.length]}/></span><span className="reference-category">{p.category}</span><strong>{p.name}</strong><span className="reference-status">{s("referenceOnly")}<ArrowRight size={14}/></span></button>)}</div>
     </section>
     {product && <ReferenceDetail product={product} onClose={() => setDetail(undefined)}/>}
-  </>;
+    <p className="report-endnote">{s("reportEndnote")}</p>
+  </div>;
 }

@@ -11,8 +11,6 @@ from starlette.concurrency import run_in_threadpool
 
 from app import __version__
 from app.contracts import load_bundle
-from app.demo2.api import router as demo2_router
-from app.demo2.service import IntakeService
 from app.domain.expressions import Contract
 from app.domain.runtime import (
     AdvisorMessageRequest,
@@ -59,7 +57,6 @@ def create_app(
     provider=None,
     advisor_provider=None,
     answer_provider=None,
-    demo2_provider=None,
 ) -> FastAPI:
     """uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000"""
     default_db = Path(__file__).resolve().parents[1] / "artifacts" / "demo.sqlite"
@@ -76,7 +73,7 @@ def create_app(
             repository = PostgreSQLRepository(url)
         else:
             repository = SQLiteRepository(database)
-        adapter = advisor_adapter = answer_adapter = demo2_adapter = None
+        adapter = advisor_adapter = answer_adapter = None
         try:
             application.state.service = AssessmentService(repository, load_bundle())
             service = application.state.service
@@ -93,8 +90,6 @@ def create_app(
             application.state.advisor = AdvisorService(service, advisor_adapter, advisor_prompt)
             answer_adapter = answer_provider or AnswerProvider(configuration)
             application.state.answers = AnswerService(service, answer_adapter)
-            application.state.demo2 = IntakeService(service, configuration, demo2_provider)
-            demo2_adapter = application.state.demo2.provider
             yield
         finally:
             if adapter is not None:
@@ -103,14 +98,11 @@ def create_app(
                 advisor_adapter.close()
             if answer_adapter is not None:
                 await answer_adapter.close()
-            if demo2_adapter is not None:
-                demo2_adapter.close()
             repository.close()
 
     application = FastAPI(
         title="Personalized Supplement V0 — Demo Backend", version=__version__, lifespan=lifespan
     )
-    application.include_router(demo2_router)
 
     @application.exception_handler(ServiceError)
     async def service_error(_request: Request, error: ServiceError):

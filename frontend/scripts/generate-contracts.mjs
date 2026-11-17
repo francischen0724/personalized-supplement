@@ -9,7 +9,6 @@ const backend = resolve(frontend, "../backend");
 const python = process.env.SUPPLEMENT_PYTHON || resolve(backend, process.platform === "win32" ? ".venv/Scripts/python.exe" : ".venv/bin/python");
 const code = `
 import json
-from pathlib import Path
 from app.main import create_app
 from app.contracts import load_bundle
 from app.domain.expressions import Contract
@@ -40,7 +39,7 @@ for s in bundle.scenarios.scenarios:
     if s.id in labels:
         presets.append({'id': s.id, 'label': labels[s.id], 'stop': s.id == 'P04',
                         'updates': {k: v.value for k, v in s.checkpoints[0].profile.fields.items() if v.status == 'known' and v.confirmed}})
-print(json.dumps({'openapi': api, 'demos': {'mockExamples': [{'id': f.id, 'text': f.text} for f in bundle.mocks.fixtures], 'presets': presets, 'referenceCatalog': json.loads(Path('app/data/wellness.json').read_text(encoding='utf-8'))['reference_catalog']}}, ensure_ascii=True))
+print(json.dumps({'openapi': api, 'demos': {'mockExamples': [{'id': f.id, 'text': f.text} for f in bundle.mocks.fixtures], 'presets': presets}}, ensure_ascii=True))
 `;
 const data = JSON.parse(execFileSync(python, ["-c", code], { cwd: backend, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 }));
 const outputs = {
