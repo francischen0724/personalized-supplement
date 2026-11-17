@@ -17,3 +17,11 @@ Canonical repository: `D:\Personalized Supplement`.
 - `scripts/validate.ps1` runs the offline delivery suite. `backend/qa/fault_server.py` is an isolated fault harness, never a production provider. Do not run fault harnesses concurrently against their shared control file/database. Real semantic evaluation remains explicit and must use a new report filename.
 - `scripts/validate-m2.ps1` additionally runs actual PostgreSQL acceptance with an isolated `*_test` DB and briefly restarts this project's local PostgreSQL container. Tests create disposable UUID schemas; full acceptance keeps `audit_...` schemas for traceability. Default validation creates a new artifact directory per run and preserves earlier evidence.
 - Distinguish contract checks, algorithm replay, real LLM evaluation and end-to-end UI verification in progress reports. Do not report later stages as complete based on valid fixture data.
+
+## Demo 2.0 text intake (2026-11-16 user-authorized policy)
+
+- `/demo2` and `/api/demo2` use `docs/DEMO2_TEXT.md`. Clear, validated self-reports and explicit corrections save immediately, including safety fields and budget. No routine confirmation card. Ambiguity and unannounced conflicts remain unresolved; missing safety information is never a negative answer.
+- Two unsuccessful answers to the same atomic field stop further asking, regardless of template wording. Explicit unknown/decline skips immediately. Reads, retries, explanation requests and provider failures never consume attempts. A later clear answer can resolve a skipped field.
+- `app/data/demo2.json` is the versioned source for domains, fields, templates, relationships and simulation rules. Keep `products.json` as the sole SKU/price/quantity source. Q50 is a disabled historical confirmation template. Existing V0/V1 routes retain their contracts.
+- New commands are in `app/demo2/service.py`, using the existing repository, profile/evidence transactions, expression evaluator and optimizer. Model calls stay outside transactions. Old config snapshots are readable; changed configs require a new assessment.
+- Use `tests/test_demo2.py`, `frontend/tests/demo2.test.tsx`, `python -m app.demo2.replay <export.json>` and explicit `python -m qa.evaluate_demo2 --provider openai --report <new-path.json>`. Real evaluations use fictional people only. Preserve both failed and subsequent reports.

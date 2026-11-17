@@ -110,6 +110,8 @@ class AssessmentService:
         )
 
     def view(self, state: SessionRecord) -> SessionView:
+        if state.demo2 is not None:
+            raise ServiceError(409, "WRONG_ASSESSMENT_MODE", "请从 Demo 2.0 入口查看该会话。")
         pending = state.pending
         if pending:
             pending = pending.model_copy(

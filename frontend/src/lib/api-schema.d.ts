@@ -1,4 +1,157 @@
 export interface paths {
+    "/api/demo2/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configuration */
+        get: operations["configuration_api_demo2_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo2/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create */
+        post: operations["create_api_demo2_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo2/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get */
+        get: operations["get_api_demo2_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo2/sessions/{session_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Message */
+        post: operations["message_api_demo2_sessions__session_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo2/sessions/{session_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit */
+        patch: operations["edit_api_demo2_sessions__session_id__profile_patch"];
+        trace?: never;
+    };
+    "/api/demo2/sessions/{session_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip */
+        post: operations["skip_api_demo2_sessions__session_id__skip_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo2/sessions/{session_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Discard */
+        post: operations["discard_api_demo2_sessions__session_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo2/sessions/{session_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate */
+        post: operations["generate_api_demo2_sessions__session_id__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo2/sessions/{session_id}/plans/{plan_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_api_demo2_sessions__session_id__plans__plan_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -529,6 +682,16 @@ export interface components {
             /** Reason Code */
             reason_code?: string | null;
         };
+        /** AllOf */
+        AllOf: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "all";
+            /** Clauses */
+            clauses: (components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"])[];
+        };
         /** AnswerRequest */
         AnswerRequest: {
             /** Request Id */
@@ -545,6 +708,16 @@ export interface components {
              */
             action: "answer" | "unknown" | "decline";
             value?: components["schemas"]["JsonValue"];
+        };
+        /** AnyOf */
+        AnyOf: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "any";
+            /** Clauses */
+            clauses: (components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"])[];
         };
         /** AssessmentSnapshot */
         AssessmentSnapshot: {
@@ -615,6 +788,18 @@ export interface components {
              * @enum {string}
              */
             kind: "initial" | "correction" | "life_change";
+        };
+        /** Copy */
+        Copy: {
+            /** Zh */
+            zh: string;
+            /** En */
+            en: string;
+        };
+        /** CreateIntakeRequest */
+        CreateIntakeRequest: {
+            /** Request Id */
+            request_id?: string | null;
         };
         /** CreateSessionRequest */
         CreateSessionRequest: {
@@ -696,6 +881,34 @@ export interface components {
             /** Call Id */
             call_id: string;
         };
+        /** DiscardRequest */
+        DiscardRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Input Request Id */
+            input_request_id: string;
+        };
+        /** Domain */
+        Domain: {
+            /** Id */
+            id: string;
+            name: components["schemas"]["Copy"];
+            /** Purpose */
+            purpose: string;
+        };
+        /** EditRequest */
+        EditRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Updates */
+            updates: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+        };
         /** ExtractProfileRequest */
         ExtractProfileRequest: {
             /** Request Id */
@@ -729,6 +942,18 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** InformationRelation */
+        InformationRelation: {
+            /** Flag */
+            flag: string;
+            /** Details */
+            details: string[];
+            /**
+             * Absent Value
+             * @default none
+             */
+            absent_value: string;
         };
         /** IngredientTotal */
         IngredientTotal: {
@@ -767,6 +992,139 @@ export interface components {
              */
             expires_at: string;
             previous_question?: components["schemas"]["ActiveQuestion"] | null;
+        };
+        /** IntakeCommand */
+        IntakeCommand: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+        };
+        /** IntakeConfig */
+        IntakeConfig: {
+            /** Version */
+            version: string;
+            /**
+             * Demo Only
+             * @default true
+             * @constant
+             */
+            demo_only: true;
+            /**
+             * Max Unclear Answers
+             * @default 2
+             * @constant
+             */
+            max_unclear_answers: 2;
+            /** Domains */
+            domains: components["schemas"]["Domain"][];
+            /** Fields */
+            fields: components["schemas"]["IntakeField"][];
+            /** Questions */
+            questions: components["schemas"]["Question"][];
+            /** Rules */
+            rules: components["schemas"]["Rule"][];
+            /** Sources */
+            sources: {
+                [key: string]: string;
+            }[];
+            /** Product Labels */
+            product_labels: {
+                [key: string]: components["schemas"]["Copy"];
+            };
+            policy: components["schemas"]["Copy"];
+            /** Relationships */
+            relationships?: components["schemas"]["InformationRelation"][];
+        };
+        /** IntakeField */
+        IntakeField: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Value Type
+             * @enum {string}
+             */
+            value_type: "integer" | "number" | "boolean" | "enum" | "enum_list" | "string_list";
+            /** Options */
+            options?: {
+                [key: string]: string;
+            };
+            /** Minimum */
+            minimum?: number | null;
+            /** Maximum */
+            maximum?: number | null;
+            /**
+             * Min Items
+             * @default 0
+             */
+            min_items: number;
+            /** Max Items */
+            max_items?: number | null;
+            /**
+             * Safety Critical
+             * @default false
+             */
+            safety_critical: boolean;
+            /** Purpose */
+            purpose: string;
+            /** Domain */
+            domain: string;
+            /** Label En */
+            label_en: string;
+            /** Options En */
+            options_en?: {
+                [key: string]: string;
+            };
+            /** Unit */
+            unit?: string | null;
+        };
+        /** IntakeQuestion */
+        IntakeQuestion: {
+            /** Id */
+            id: string;
+            text: components["schemas"]["Copy"];
+            /** Field Ids */
+            field_ids: string[];
+            /**
+             * Clarification
+             * @default false
+             */
+            clarification: boolean;
+        };
+        /** IntakeView */
+        IntakeView: {
+            /** Id */
+            id: string;
+            profile: components["schemas"]["ProfileState"];
+            question: components["schemas"]["IntakeQuestion"] | null;
+            /** Attempts */
+            attempts: {
+                [key: string]: number;
+            };
+            /** Skipped */
+            skipped: {
+                [key: string]: string;
+            };
+            /** Turns */
+            turns: components["schemas"]["Turn"][];
+            pending_input: components["schemas"]["PendingInput"] | null;
+            plan: components["schemas"]["Plan"] | null;
+            /** History */
+            history: components["schemas"]["Plan"][];
+            /** Missing Fields */
+            missing_fields: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "collecting" | "ready" | "insufficient" | "review";
+            /** Configuration Changed */
+            configuration_changed: boolean;
+            config: components["schemas"]["IntakeConfig"];
+            /** Provider */
+            provider: string;
         };
         JsonValue: unknown;
         /** LLMCallRef */
@@ -807,6 +1165,17 @@ export interface components {
             /** Reason Code */
             reason_code?: string | null;
         };
+        /** MessageRequest */
+        MessageRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Text */
+            text: string;
+            /** Question Id */
+            question_id?: string | null;
+        };
         /** OptimizeRequest */
         OptimizeRequest: {
             /** Request Id */
@@ -827,6 +1196,20 @@ export interface components {
             /** Max Daily Demo Units */
             max_daily_demo_units?: number | null;
         };
+        /** PendingInput */
+        PendingInput: {
+            /** Request Id */
+            request_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "processing" | "failed";
+            /** Expires At */
+            expires_at: string;
+            /** Reason Code */
+            reason_code?: string | null;
+        };
         /** PendingProposal */
         PendingProposal: {
             /** Id */
@@ -839,6 +1222,49 @@ export interface components {
             /** Quotes */
             quotes?: {
                 [key: string]: string;
+            };
+        };
+        /** Plan */
+        Plan: {
+            /** Id */
+            id: string;
+            /** Profile Version */
+            profile_version: number;
+            /** Created At */
+            created_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ready" | "insufficient" | "review";
+            summary: components["schemas"]["Copy"];
+            /** Insights */
+            insights: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Products */
+            products: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
+            /** Missing Fields */
+            missing_fields: string[];
+            /** Review Rule Ids */
+            review_rule_ids: string[];
+            /** Total Cents */
+            total_cents: number;
+            /** Daily Demo Units */
+            daily_demo_units: number;
+            /** Exclusions */
+            exclusions: {
+                [key: string]: string[];
+            };
+            /** Config Version */
+            config_version: string;
+            /** Config Fingerprint */
+            config_fingerprint: string;
+            /** Snapshot */
+            snapshot?: {
+                [key: string]: components["schemas"]["JsonValue"];
             };
         };
         /** PlanExport */
@@ -891,6 +1317,23 @@ export interface components {
             evidence_ids: string[];
             /** Explanations */
             explanations: string[];
+        };
+        /** Predicate */
+        Predicate: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "predicate";
+            /** Field */
+            field: string;
+            /**
+             * Operator
+             * @enum {string}
+             */
+            operator: "eq" | "in" | "contains_any" | "empty" | "not_empty" | "lt" | "gte";
+            /** @default null */
+            value: components["schemas"]["JsonValue"];
         };
         /** PriceQuote */
         PriceQuote: {
@@ -993,6 +1436,35 @@ export interface components {
             /** Options */
             options: components["schemas"]["QuantityOption"][];
         };
+        /** Question */
+        Question: {
+            /** Id */
+            id: string;
+            text: components["schemas"]["Copy"];
+            /** Targets */
+            targets: string[];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "required" | "conditional" | "optional" | "opening" | "clarify" | "summary";
+            /** Priority */
+            priority: number;
+            /** When */
+            when?: (components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"]) | null;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Source Ids */
+            source_ids?: string[];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
         /** RecommendationRun */
         RecommendationRun: {
             /** Id */
@@ -1043,6 +1515,34 @@ export interface components {
             base_profile_version: number;
             /** Proposal Id */
             proposal_id: string;
+        };
+        /** Rule */
+        Rule: {
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "review" | "insight" | "candidate";
+            /** When */
+            when: components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"];
+            message: components["schemas"]["Copy"];
+            /** Candidate Id */
+            candidate_id?: string | null;
+            /**
+             * Score
+             * @default 1
+             */
+            score: number;
+            /** Source Ids */
+            source_ids: string[];
+            /**
+             * Evidence Status
+             * @default simulation_not_approved
+             * @constant
+             */
+            evidence_status: "simulation_not_approved";
         };
         /** RuleResult */
         RuleResult: {
@@ -1129,6 +1629,42 @@ export interface components {
                 [key: string]: components["schemas"]["JsonValue"];
             };
         };
+        /** SkipRequest */
+        SkipRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Question Id */
+            question_id: string;
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "declined" | "unknown";
+        };
+        /** Turn */
+        Turn: {
+            /** Id */
+            id: string;
+            /** Text */
+            text: string;
+            reply: components["schemas"]["Copy"];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "processing" | "completed" | "failed" | "discarded";
+            /** Saved Fields */
+            saved_fields?: string[];
+            /** Unresolved Fields */
+            unresolved_fields?: string[];
+            question?: components["schemas"]["IntakeQuestion"] | null;
+            /** Created At */
+            created_at: string;
+            /** Reason Code */
+            reason_code?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1155,26 +1691,6 @@ export interface components {
             /** Question Id */
             question_id: string;
             value: components["schemas"]["JsonValue"];
-        };
-        /** AllOf */
-        AllOf: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "all";
-            /** Clauses */
-            clauses: (components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"])[];
-        };
-        /** AnyOf */
-        AnyOf: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "any";
-            /** Clauses */
-            clauses: (components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"])[];
         };
         /** DemoProduct */
         DemoProduct: {
@@ -1267,23 +1783,6 @@ export interface components {
             safety_critical: boolean;
             /** Purpose */
             purpose: string;
-        };
-        /** Predicate */
-        Predicate: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "predicate";
-            /** Field */
-            field: string;
-            /**
-             * Operator
-             * @enum {string}
-             */
-            operator: "eq" | "in" | "contains_any" | "empty" | "not_empty" | "lt" | "gte";
-            /** @default null */
-            value: components["schemas"]["JsonValue"];
         };
         /** ProductCatalog */
         ProductCatalog: {
@@ -1399,6 +1898,297 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    configuration_api_demo2_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    create_api_demo2_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateIntakeRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_api_demo2_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    message_api_demo2_sessions__session_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_api_demo2_sessions__session_id__profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_api_demo2_sessions__session_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkipRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_api_demo2_sessions__session_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_api_demo2_sessions__session_id__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_demo2_sessions__session_id__plans__plan_id__export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                plan_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_health_get: {
         parameters: {
             query?: never;

@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue, model_validator
 
+from app.demo2.models import IntakeState
 from app.domain.assessment import (
     AssessmentSnapshot,
     LLMCallRef,
@@ -96,6 +97,7 @@ class SessionRecord(BaseModel):
     wellness_answers: dict[str, JsonValue] = Field(default_factory=dict)
     wellness_revision: int = 0
     wellness_schema: dict[str, JsonValue] | None = None
+    demo2: IntakeState | None = None
 
 
 class Command(Contract):

@@ -1,0 +1,245 @@
+"""Deterministic acquisition and simulation; the language model cannot choose a plan."""
+
+from decimal import Decimal
+
+from app.demo2.models import Copy, IntakeQuestion, Plan
+from app.domain.assessment import CandidateDecision
+from app.domain.config import PackConstraints
+from app.domain.expressions import dependencies
+from app.domain.profile import ProfileState
+from app.services.optimizer import PackOptimizer
+from app.services.profiles import identifier, now
+from app.services.rules import evaluate
+
+
+class IntakeController:
+    def __init__(self, config, bundle):
+        self.config, self.bundle = config, bundle
+        self.fields = {f.id: f for f in config.fields}
+
+    def triggered(self, state):
+        return [r for r in self.config.rules if evaluate(r.when, state.profile).truth is True]
+
+    def unsupported_constraints(self, state):
+        if not any(r.kind == "candidate" for r in self.triggered(state)):
+            return []
+        supported = {
+            "budget_currency": {self.bundle.catalog.currency},
+            "budget_period": {"month", "30_days"},
+            "budget_scope": {"new_only"},
+        }
+        return [
+            key
+            for key, allowed in supported.items()
+            if state.profile.get(key).status == "known"
+            and state.profile.get(key).value not in allowed
+        ]
+
+    def missing(self, state):
+        needed = set()
+        for q in self.config.questions:
+            if q.enabled and q.mode in {"required", "conditional"}:
+                if q.when is None or evaluate(q.when, state.profile).truth is True:
+                    needed.update(q.targets)
+        # Volunteered but ambiguous safety information blocks even optional safety fields.
+        needed.update(
+            k
+            for k, v in state.profile.fields.items()
+            if v.status in {"ambiguous", "conflicted"}
+            or (self.fields[k].safety_critical and v.status != "known")
+        )
+        return sorted(
+            {k for k in needed if state.profile.get(k).status != "known"}
+            | set(self.unsupported_constraints(state))
+        )
+
+    def select_question(self, state):
+        data = state.demo2
+        if any(r.kind == "review" for r in self.triggered(state)):
+            return None
+        if self.unsupported_constraints(state):
+            return None  # Clear but unsupported constraints are not an unclear answer.
+        missing = set(self.missing(state)) - data.skipped.keys()
+        candidates = []
+        for q in self.config.questions:
+            if not q.enabled or q.mode in {"opening", "summary", "clarify"}:
+                continue
+            targets = [k for k in q.targets if k in missing]
+            if not targets:
+                continue
+            active = q.when is None or evaluate(q.when, state.profile).truth is True
+            pending = any(
+                state.profile.get(k).status in {"ambiguous", "conflicted"} for k in targets
+            )
+            if not active and not pending:
+                continue
+            safety = any(self.fields[k].safety_critical for k in targets)
+            candidates.append(((0 if safety else 1, q.priority, q.id), q, targets))
+        if not candidates:
+            # Volunteered detail slots also get a clarification route, even if they are not
+            # minimum completion targets of a canonical template.
+            if missing:
+                key = min(missing, key=lambda k: (not self.fields[k].safety_critical, k))
+                field = self.fields[key]
+                return IntakeQuestion(
+                    id="Q49",
+                    field_ids=[key],
+                    clarification=True,
+                    text=Copy(
+                        zh=f"还没能明确记录{field.label}，可以直接说明或跳过。",
+                        en=f"Please clarify {field.label_en}, or skip.",
+                    ),
+                )
+            return None
+        _, q, targets = min(candidates, key=lambda entry: entry[0])
+        clarify = any(
+            data.attempts.get(k, 0) > 0
+            or state.profile.get(k).status in {"ambiguous", "conflicted"}
+            for k in targets
+        )
+        text = q.text
+        if clarify or targets != q.targets:
+            zh = "、".join(self.fields[k].label for k in targets)
+            en = ", ".join(self.fields[k].label_en for k in targets)
+            text = Copy(
+                zh=f"还没能明确记录{zh}。请直接说明，也可以跳过。"
+                if clarify
+                else f"还需要了解：{zh}。",
+                en=f"I could not establish {en}. Please clarify, or skip."
+                if clarify
+                else f"Still needed: {en}.",
+            )
+        return IntakeQuestion(id=q.id, text=text, field_ids=targets, clarification=clarify)
+
+    def status(self, state):
+        if any(r.kind == "review" for r in self.triggered(state)):
+            return "review"
+        missing = self.missing(state)
+        if missing:
+            return "collecting" if self.select_question(state) else "insufficient"
+        return "ready"
+
+    def build_plan(self, state, fingerprint):
+        rules = self.triggered(state)
+        missing = self.missing(state)
+        reviews = [r.id for r in rules if r.kind == "review"]
+        status = "review" if reviews else "insufficient" if missing else "ready"
+        candidates = [
+            CandidateDecision(
+                candidate_id=r.candidate_id,
+                score=r.score,
+                rule_ids=[r.id],
+                evidence_ids=sorted(evaluate(r.when, state.profile).evidence),
+            )
+            for r in rules
+            if r.kind == "candidate"
+        ]
+        values = {k: v.value for k, v in state.profile.fields.items() if v.status == "known"}
+        insights = [
+            {
+                "rule_id": r.id,
+                "kind": r.kind,
+                "message": r.message.model_dump(mode="json"),
+                "source_ids": r.source_ids,
+                "evidence_status": r.evidence_status,
+                "field_ids": sorted(dependencies(r.when)),
+            }
+            for r in rules
+        ]
+        products, exclusions, cost, units = [], {}, 0, 0
+        if status == "ready" and candidates:
+            # Use catalog v2 unchanged: it remains the only SKU/quantity/price source.
+            catalog = self.bundle.catalog
+            form = values.get("form_preference", "any")
+            source = values.get("source_preference", "any")
+            filtered = [
+                p
+                for p in catalog.products
+                if (form == "any" or p.form == form)
+                and (source != "vegan" or "vegan" in p.suitable_diets)
+            ]
+            for p in catalog.products:
+                if p not in filtered:
+                    exclusions[p.id] = ["USER_FORM_OR_SOURCE_PREFERENCE"]
+            # ProductCatalog requires at least one SKU; an empty filter is a valid empty pack.
+            if filtered:
+                adapted = dict(state.profile.fields)
+                adapted["existing_supplements"] = state.profile.get(
+                    "supplements_status"
+                ).model_copy(
+                    update={"value": []}
+                )  # Only reached after explicit supplements_status=none.
+                budget = int(Decimal(str(values["budget_amount"])) * 100)
+                constraints = PackConstraints(
+                    monthly_budget_cents=budget, max_daily_demo_units=values["daily_unit_limit"]
+                )
+                bundle = self.bundle.model_copy(
+                    update={"catalog": catalog.model_copy(update={"products": filtered})}
+                )
+                result = PackOptimizer(bundle).optimize(
+                    ProfileState(version=state.profile.version, fields=adapted),
+                    candidates,
+                    constraints,
+                )
+                exclusions.update(result.exclusions)
+                cost, units = result.cost, result.units
+                for p in catalog.products:
+                    if p.id in result.selected:
+                        quantity = result.quantities[p.id]
+                        option = next(
+                            o for o in p.quantity_policy.options if o.units_per_day == quantity
+                        )
+                        linked = [r.id for r in rules if r.candidate_id in option.candidate_ids]
+                        products.append(
+                            {
+                                "id": p.id,
+                                "name": self.config.product_labels[p.id].model_dump(mode="json"),
+                                "daily_demo_units": quantity,
+                                "cost_30_days_cents": p.price.cost(30 * quantity),
+                                "rule_ids": linked,
+                                "sku": p.model_dump(mode="json"),
+                            }
+                        )
+        summaries = {
+            "review": Copy(
+                zh="需要专业确认：已整理你提供的信息，暂不自动生成补剂组合。",
+                en="Professional review needed. Your information is saved; no automatic pack.",
+            ),
+            "insufficient": Copy(
+                zh="信息尚不足：保留已知信息和已跳过项，暂不生成补剂组合。",
+                en="Information is insufficient. Known and skipped items are retained; no pack.",
+            ),
+            "ready": Copy(
+                zh="已生成模拟初步方案。没有合适商品时，可以不新增补剂。",
+                en="Your simulated initial plan is ready. Adding no supplement is a valid outcome.",
+            ),
+        }
+        if status == "insufficient" and self.unsupported_constraints(state):
+            summaries["insufficient"] = Copy(
+                zh="已保存你的预算条件。当前模拟目录仅支持人民币、30天、新增商品金额；未换算币种，也未自动更改你的预算。",
+                en="Your budget is saved. This catalog supports CNY, 30 days "
+                "and new products only. "
+                "your currency and budget have not been converted or changed.",
+            )
+        return Plan(
+            id=identifier(),
+            profile_version=state.profile.version,
+            created_at=now().isoformat(),
+            status=status,
+            summary=summaries[status],
+            insights=insights,
+            products=products,
+            missing_fields=missing,
+            review_rule_ids=reviews,
+            total_cents=cost,
+            daily_demo_units=units,
+            exclusions=exclusions,
+            config_version=self.config.version,
+            config_fingerprint=fingerprint,
+            snapshot={
+                "profile": state.profile.model_dump(mode="json"),
+                "config": self.config.model_dump(mode="json"),
+                "catalog": self.bundle.catalog.model_dump(mode="json"),
+                "skipped": state.demo2.skipped.copy(),
+            },
+        )
