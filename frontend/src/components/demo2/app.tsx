@@ -200,12 +200,13 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
               <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>{txt("说说你的目标、饮食和日常。明确的信息会直接记下，你随时可以修改；不清楚的地方我再补问。", "Tell me about your goals, diet and routine. Clear information saves directly and can be edited anytime. I will follow up where needed.")}</p></div>
               {!view ? <button className="button primary" disabled={busy || !configuration || !!lastAction} onClick={() => attempt(start())}>{txt("开始对话 · 写入", "Start conversation · Write")}<ArrowRight size={17}/></button> : <>
                 <div className="advisor-history" aria-label={txt("聊天记录", "Conversation history")}>{visibleTurns(view).map(turn => <article className="chat-turn" key={turn.id}>
-                  <div className="chat-user-message">{turn.text}</div>
+                  <div className="chat-user-message">{turn.display_text?.[locale] || turn.text}</div>
                   <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div><p>{turn.reply[locale]}</p>
                     {!!turn.saved_fields?.length && <p className="intake-saved">{turn.saved_fields.map(id => { const f = fields.find(f => f.id === id); return f ? <span key={id}><Check size={12}/>{fieldLabel(f, locale)}</span> : null; })}</p>}
                     {turn.status === "discarded" && <small>{txt("已放弃本次整理，未写入画像", "Discarded; not saved to your profile")}</small>}
                   </div></div>
                 </article>)}</div>
+                {view.status === "review" && view.question && !view.pending_input && <p className="notice subtle">{txt("目前暂不自动新增补剂，但可以继续整理资料。下面先补充尚未明确的信息；完成后仍需专业确认。", "No supplements will be added automatically, but we can keep collecting information. Continue below; professional review will still be needed.")}</p>}
                 {editedField ? <section className="intake-editor-panel" aria-label={txt("修改我的信息", "Edit my information")}>
                   <FieldEditor key={editedField.id + "-" + view.profile.version} field={editedField} value={profileFields[editedField.id]?.value} locale={locale} disabled={blocked}
                     onClose={() => setEditor(null)} onSave={async value => { await command("/profile", { updates: { [editedField.id]: value } }, "PATCH"); setEditor(null); }}/>
@@ -224,7 +225,7 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
                   </div>
                 </section>}
                 {!view.question && !view.pending_input && !activePlan && <p className="notice subtle">{view.status === "review" ? txt("已记录需要专业确认的情况，可以查看本次整理。", "Professional review is needed. You can view the overview.") : view.status === "ready" ? txt("目前需要的信息已经齐了，可以查看初步方案。", "The required information is complete. You can view the initial plan.") : txt("已停止重复提问，可以查看已知信息和未明确项。", "Repeated questions have stopped. View what is known and unresolved.")}</p>}
-                {!activePlan && view.history.length > 0 && <p className="notice stale">{txt("画像已更新或仍有操作待处理，旧方案不作为当前方案。请处理后重新生成。", "The profile changed or an input is pending. The old plan is no longer current. Resolve the input and regenerate.")}</p>}
+                {!activePlan && view.history.length > 0 && <p className="notice stale">{view.pending_input || lastAction ? txt("这条消息仍待处理，完成后将同步当前方案。", "This input is pending. The current plan will be synchronized afterwards.") : txt("画像已更新，旧方案仅保留在历史中。可以继续补充资料，或按当前信息重新生成。", "Your profile changed. The old plan is kept in history. Continue adding information, or regenerate using the current profile.")}</p>}
                 {activePlan && <div id="intake-current-plan"><PlanCard plan={activePlan} config={view.config} locale={locale} sessionId={view.id}/></div>}
                 {view.history.filter(p => p.id !== activePlan?.id).length > 0 && <details className="intake-history"><summary>{txt("历史方案", "Previous plans")}</summary>
                   {view.history.filter(p => p.id !== activePlan?.id).slice().reverse().map(p => <PlanCard key={p.id} plan={p} config={view.config} locale={locale} sessionId={view.id} historical/>)}</details>}

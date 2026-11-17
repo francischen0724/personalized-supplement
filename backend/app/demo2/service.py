@@ -16,6 +16,7 @@ from app.demo2.models import (
     PendingInput,
     Turn,
 )
+from app.demo2.presentation import edit_text, localized_turn
 from app.domain.runtime import SessionRecord
 from app.language.contracts import ProviderResult
 from app.language.providers import OpenAIProvider
@@ -81,12 +82,14 @@ class IntakeService:
         return IntakeView(
             id=state.id,
             profile=state.profile,
-            question=data.question,
+            question=controller.select_question(state),
             attempts=data.attempts,
             skipped=data.skipped,
-            turns=data.turns,
+            turns=[localized_turn(t, controller.fields) for t in data.turns],
             pending_input=data.pending_input,
-            plan=next((p for p in plans if p.id == data.current_plan_id), None),
+            plan=next((p for p in plans if p.id == data.current_plan_id), None)
+            if data.pending_input is None
+            else None,
             history=plans,
             missing_fields=controller.missing(state),
             status=controller.status(state),
@@ -178,21 +181,12 @@ class IntakeService:
             self.profiles.commit(state, work, values, unresolved=unresolved, source="user_edit")
             self.clear_skips(state, values)
             self.event(work, state, "user_edit", updates=values, unresolved=unresolved)
-            parts = []
-            for key, value in command.updates.items():
-                field = self.profiles.fields[key]
-                items = value if isinstance(value, list) else [value]
-                formatted = "; ".join(
-                    f"{field.options[str(v)]} / {field.options_en[str(v)]}"
-                    if str(v) in field.options
-                    else str(v)
-                    for v in items
-                )
-                parts.append(f"{field.label} / {field.label_en}: {formatted}")
+            display = edit_text(self.profiles.fields, command.updates)
             state.demo2.turns.append(
                 Turn(
                     id=command.request_id,
-                    text="\n".join(parts),
+                    text=display.zh,
+                    display_text=display,
                     status="completed",
                     reply=Copy(zh="已保存你的填写。", en="Your entry has been saved."),
                     saved_fields=sorted(values),
@@ -206,7 +200,7 @@ class IntakeService:
 
     def skip(self, session_id, command):
         def action(work, state):
-            question = state.demo2.question
+            question = self.controller.select_question(state)
             if not question or question.id != command.question_id:
                 raise ServiceError(409, "STALE_QUESTION_INSTANCE", "问题已变化，请同步后继续。")
             self.profiles.commit(
@@ -223,9 +217,12 @@ class IntakeService:
             state.demo2.turns.append(
                 Turn(
                     id=command.request_id,
-                    text="不清楚 / I don't know"
+                    text="不清楚"
                     if command.reason == "unknown"
-                    else "暂不提供 / Prefer not to say",
+                    else "暂不提供",
+                    display_text=Copy(zh="不清楚", en="I don't know")
+                    if command.reason == "unknown"
+                    else Copy(zh="暂不提供", en="Prefer not to say"),
                     status="completed",
                     reply=Copy(
                         zh="已跳过，保持未知，不再重复询问。",
@@ -253,24 +250,23 @@ class IntakeService:
 
         return self.mutate(session_id, "discard", command, action, allow_pending=True)
 
-    def generate(self, session_id, command):
-        def action(work, state):
-            plan = self.controller.build_plan(state, self.fingerprint)
-            plan.snapshot.update(
-                {
-                    "source_hash": self.legacy.source_hash,
-                    "code_revision": self.legacy.code_revision,
-                    "prompt_version": self.prompt.version,
-                    "evidence": [
-                        e.model_dump(mode="json") for e in work.evidence(state.id).values()
-                    ],
-                }
-            )
-            state.demo2.plans.append(plan)
-            state.demo2.current_plan_id = plan.id
-            self.event(work, state, "plan_generated", plan_id=plan.id, status=plan.status)
+    def save_plan(self, work, state):
+        plan = self.controller.build_plan(state, self.fingerprint)
+        plan.snapshot.update(
+            {
+                "source_hash": self.legacy.source_hash,
+                "code_revision": self.legacy.code_revision,
+                "prompt_version": self.prompt.version,
+                "evidence": [e.model_dump(mode="json") for e in work.evidence(state.id).values()],
+            }
+        )
+        state.demo2.plans.append(plan)
+        state.demo2.current_plan_id = plan.id
+        self.event(work, state, "plan_generated", plan_id=plan.id, status=plan.status)
+        return plan
 
-        return self.mutate(session_id, "generate", command, action)
+    def generate(self, session_id, command):
+        return self.mutate(session_id, "generate", command, self.save_plan)
 
     def export(self, session_id, plan_id):
         with self.repository.transaction(write=False) as work:
@@ -323,13 +319,19 @@ class IntakeService:
                 self.check(state, command)
                 if state.demo2.pending_input:
                     raise ServiceError(409, "INPUT_REVIEW_REQUIRED", "请先重试或放弃上次输入。")
-                question = state.demo2.question
+                question = self.controller.select_question(state)
                 if command.question_id != (question.id if question else None):
                     raise ServiceError(409, "STALE_QUESTION_INSTANCE", "问题已变化，请同步后继续。")
                 context = {
                     "current_text": command.text,
                     "profile": state.profile.model_dump(mode="json"),
                     "current_question": question.model_dump(mode="json") if question else None,
+                    "current_workflow": {
+                        "status": self.controller.status(state),
+                        "missing_fields": self.controller.missing(state),
+                        "skipped_fields": list(state.demo2.skipped),
+                        "has_current_plan": state.demo2.current_plan_id is not None,
+                    },
                 }
                 state.demo2.pending_input = PendingInput(
                     request_id=command.request_id,
@@ -347,8 +349,8 @@ class IntakeService:
                         created_at=now().isoformat(),
                     )
                 )
-                # Never show an old pack as current while a new statement is unprocessed.
-                state.demo2.current_plan_id = None
+                # The view/export hide the pack during processing. Preserve its pointer
+                # until an actual profile change, so a progress question cannot erase it.
                 self.event(
                     work,
                     state,
@@ -413,9 +415,29 @@ class IntakeService:
                 )
                 saved, unresolved = [], []
             else:
+                old_version = state.profile.version
                 saved, unresolved, reply = self.apply_extraction(work, state, command, extraction)
+                if state.profile.version != old_version:
+                    state.demo2.current_plan_id = None
+                    self.event(work, state, "plan_invalidated", from_version=old_version)
                 state.demo2.pending_input = None
                 state.demo2.question = self.controller.select_question(state)
+                if extraction.intent == "next_question" and (saved or unresolved):
+                    progress = self.workflow_reply(state)
+                    reply = Copy(zh=reply.zh + "\n" + progress.zh, en=reply.en + "\n" + progress.en)
+                if extraction.intent in {"generate_plan", "show_plan"}:
+                    plan = next(
+                        (p for p in state.demo2.plans if p.id == state.demo2.current_plan_id), None
+                    )
+                    if extraction.intent == "generate_plan" or plan is None:
+                        plan = self.save_plan(work, state)
+                    summary = self.workflow_reply(state, include_review=False)
+                    reply = Copy(
+                        zh=(reply.zh if saved or unresolved else "")
+                        + plan.summary.zh + "\n" + summary.zh,
+                        en=(reply.en if saved or unresolved else "")
+                        + plan.summary.en + "\n" + summary.en,
+                    )
             state.demo2.turns = [
                 t.model_copy(
                     update={
@@ -438,6 +460,7 @@ class IntakeService:
                 request_id=command.request_id,
                 saved_fields=saved,
                 unresolved_fields=unresolved,
+                intent=extraction.intent if extraction else None,
                 **metadata,
             )
             work.save(state)
@@ -464,7 +487,7 @@ class IntakeService:
                 unresolved[key] = "unknown" if status in {"unknown", "declined"} else status
                 if status in {"unknown", "declined"}:
                     skipped[key] = status
-        question = state.demo2.question
+        question = self.controller.select_question(state)
         self.reconcile(state, values, unresolved)
         answered = set(question.field_ids) if question else set()
         # Count completed, unsuccessful answers only, never reads, transport failures or retries.
@@ -494,13 +517,7 @@ class IntakeService:
                 skipped=skipped,
                 observations=[o.model_dump(mode="json") for o in extraction.observations],
             )
-        if extraction.intent == "explain":
-            reply = Copy(
-                zh="这项信息用于判断演示适用范围或选择相关问题。你可以直接回答，也可以跳过；未提供的信息不会被当成没有风险。",
-                en="This helps check the demo scope or choose relevant questions. "
-                "You can answer or skip; missing information is never treated as absence of risk.",
-            )
-        elif values or unresolved:
+        if values or unresolved:
             reply = Copy(
                 zh=f"已记录 {len(values)} 项明确信息。"
                 + (
@@ -518,9 +535,42 @@ class IntakeService:
                 + (f"Skipped {len(skipped)}; these will not be asked again." if skipped else ""),
             )
         else:
-            reply = Copy(
-                zh="可以直接描述你的情况，或问为什么需要这项信息。我会记录明确内容，并按缺少的信息继续。",
-                en="Describe your situation, or ask why a field is needed. "
-                "Clear information is saved, then we continue with what is missing.",
-            )
+            reply = self.workflow_reply(state, explain=extraction.intent == "explain")
         return sorted(values), sorted(unresolved), reply
+
+    def workflow_reply(self, state, *, explain=False, include_review=True):
+        question = self.controller.select_question(state)
+        missing = self.controller.missing(state)
+        reviews = [r for r in self.controller.triggered(state) if r.kind == "review"]
+        zh, en = [], []
+        if reviews and include_review:
+            zh.append("当前需要专业确认，暂不自动新增补剂；仍可继续补充资料。")
+            en.append("Professional review is needed, so no supplements will be added "
+                      "automatically. We can still collect information.")
+        if missing:
+            zh.append("尚未明确或需要调整：" + "、".join(
+                self.profiles.fields[k].label for k in missing
+            ) + "。")
+            en.append("Unresolved or needs adjustment: " + ", ".join(
+                self.profiles.fields[k].label_en for k in missing
+            ) + ".")
+        if question:
+            if explain:
+                domains = {self.profiles.fields[k].domain for k in question.field_ids}
+                zh.extend(d.purpose for d in self.config.domains if d.id in domains)
+                en.append("This information helps document your situation and check the "
+                          "simulation's scope; it does not establish a diagnosis.")
+            zh.append("接下来先了解：" + question.text.zh)
+            en.append("Next: " + question.text.en)
+        elif missing:
+            zh.append("这些项目已跳过或超出当前支持范围，不会反复追问。"
+                      "你可以主动补充或在“我的信息”修改，也可以查看当前摘要。")
+            en.append("These items were skipped or exceed the supported scope. "
+                      "They will not be asked repeatedly. Add details, edit My information, "
+                      "or view the current overview.")
+        else:
+            zh.append("当前需要的信息已齐，无需继续补问。可以查看"
+                      + ("专业沟通摘要。" if reviews else "或重新生成模拟初步方案。"))
+            en.append("The currently required information is complete. You can view "
+                      + ("the review summary." if reviews else "or regenerate the initial plan."))
+        return Copy(zh="\n".join(zh), en="\n".join(en))

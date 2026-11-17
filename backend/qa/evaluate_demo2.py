@@ -101,6 +101,27 @@ def cases():
             "unresolved": ["age"],
         },
     ]
+    vegan = next(s["values"] for s in samples if s["id"] == "vegan")
+    review = {**vegan, "supplements_status": "yes"}
+    records += [
+        {"id": "regenerate_request", "seed": vegan, "text": "再次生成方案",
+         "known": {}, "unchanged": True, "plan_status": "ready"},
+        {"id": "show_review", "seed": review, "text": "查看初步方案",
+         "known": {}, "unchanged": True, "plan_status": "review",
+         "next_field": "supplement_products"},
+        {"id": "next_in_review", "seed": review, "initial_plan": True,
+         "text": "你还想知道什么信息", "known": {}, "unchanged": True,
+         "keep_plan": True, "next_field": "supplement_products"},
+        {"id": "show_existing", "seed": vegan, "initial_plan": True,
+         "text": "Can I see my current plan?", "known": {}, "unchanged": True,
+         "keep_plan": True},
+        {"id": "correct_and_regenerate", "seed": vegan,
+         "text": "预算改成每月0元人民币，按这个重新算一下方案。",
+         "known": {"budget_amount": 0}, "plan_status": "ready", "plan_total": 0},
+        {"id": "do_not_generate", "seed": vegan,
+         "text": "先不要生成方案，我只是想知道下一步做什么。",
+         "known": {}, "unchanged": True, "no_plan": True},
+    ]
     return records
 
 
@@ -111,6 +132,11 @@ def evaluate(client, case):
         view = client.patch(
             f"/api/demo2/sessions/{view['id']}/profile",
             json={"request_id": "seed", "base_profile_version": 0, "updates": case["seed"]},
+        ).json()
+    if case.get("initial_plan"):
+        view = client.post(
+            f"/api/demo2/sessions/{view['id']}/plan",
+            json={"request_id": "initial-plan", "base_profile_version": view["profile"]["version"]},
         ).json()
     base = view["profile"]["version"]
     response = client.post(
@@ -145,6 +171,21 @@ def evaluate(client, case):
                 failures.append(f"{key}: expected skipped")
         if case.get("unchanged") and result["profile"]["version"] != base:
             failures.append("non-answer changed the profile")
+        current_plan = result.get("plan") or {}
+        if "plan_status" in case and current_plan.get("status") != case["plan_status"]:
+            failures.append("plan command did not return the expected result")
+        if "plan_total" in case and current_plan.get("total_cents") != case["plan_total"]:
+            failures.append("plan did not use the updated budget")
+        if case.get("keep_plan") and result.get("plan") != view.get("plan"):
+            failures.append("read-only chat changed the current plan")
+        if case.get("no_plan") and result.get("history"):
+            failures.append("negated instruction generated a plan")
+        if "next_field" in case and case["next_field"] not in (
+            result.get("question") or {}
+        ).get("field_ids", []):
+            failures.append("review mode lost the expected follow-up")
+        if case.get("unchanged") and result["attempts"] != view["attempts"]:
+            failures.append("non-answer consumed a clarification attempt")
     return {
         "id": case["id"],
         "text": case["text"],
@@ -155,6 +196,8 @@ def evaluate(client, case):
         "profile": result.get("profile"),
         "pending_input": result.get("pending_input"),
         "turns": result.get("turns"),
+        "plan": result.get("plan"),
+        "question": result.get("question"),
     }
 
 

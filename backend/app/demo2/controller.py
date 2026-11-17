@@ -55,8 +55,7 @@ class IntakeController:
 
     def select_question(self, state):
         data = state.demo2
-        if any(r.kind == "review" for r in self.triggered(state)):
-            return None
+        # Review blocks automatic products, not collection of the remaining information.
         if self.unsupported_constraints(state):
             return None  # Clear but unsupported constraints are not an unclear answer.
         missing = set(self.missing(state)) - data.skipped.keys()
@@ -98,6 +97,14 @@ class IntakeController:
             for k in targets
         )
         text = q.text
+        # The frozen draft offered an upload that the text demo does not implement.
+        # Adapt only that exact legacy wording; custom configured text stays intact.
+        if text.zh == "可以上传这些产品的正面和完整成分标签，或手动填写产品名称与版本吗？":
+            text = Copy(
+                zh="请填写正在使用的补剂名称与规格，也可以直接输入标签上的文字。",
+                en="Please type the names and specifications of your current supplements. "
+                "You can also type the text from their labels.",
+            )
         if clarify or targets != q.targets:
             zh = "、".join(self.fields[k].label for k in targets)
             en = ", ".join(self.fields[k].label_en for k in targets)

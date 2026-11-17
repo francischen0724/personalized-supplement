@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Demo2App } from "@/components/demo2/app";
 import { FieldEditor } from "@/components/demo2/field-editor";
+import { LanguageSwitch, LocaleProvider } from "@/lib/i18n";
 import { visibleTurns, type IntakeConfig, type IntakeView } from "@/lib/demo2";
 
 const config = JSON.parse(readFileSync("../backend/app/data/demo2.json", "utf8")) as IntakeConfig;
@@ -28,6 +29,20 @@ function mockFetch(message: (body: Record<string, unknown>) => unknown = () => s
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
 describe("Demo 2 intake", () => {
+  it("renders structured history in the selected language and keeps review follow-ups visible", async () => {
+    const view = { ...saved(), status: "review", question: { id: "Q17", field_ids: ["supplement_products"], text: { zh: "你在吃什么补剂？", en: "Which supplements do you take?" } },
+      turns: [{ ...saved().turns[0], text: "已有补剂情况 / Current supplements: 有 / Yes", display_text: { zh: "已有补剂情况: 有", en: "Current supplements: Yes" } }] };
+    localStorage.setItem("abl.demo2.session", "s");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => jsonResponse(url.endsWith("/config") ? { config, provider: "mock", examples: [] } : view)));
+    render(<LocaleProvider><LanguageSwitch/><Demo2App/></LocaleProvider>);
+    await screen.findByRole("heading", { name: "你在吃什么补剂？" });
+    expect(screen.getByText("已有补剂情况: 有")).toBeInTheDocument();
+    expect(screen.queryByText(/已有补剂情况 \/ Current supplements/)).toBeNull();
+    expect(screen.getByText(/目前暂不自动新增补剂，但可以继续整理资料/)).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "EN" })[0]);
+    expect(await screen.findByText("Current supplements: Yes")).toBeInTheDocument();
+    expect(screen.queryByText("已有补剂情况: 有")).toBeNull();
+  });
   it("saves a sent statement and shows the next question without a confirmation step", async () => {
     const fetch = mockFetch(); vi.stubGlobal("fetch", fetch);
     render(<Demo2App/>);
@@ -131,7 +146,7 @@ describe("Demo 2 intake", () => {
     fireEvent.click(screen.getByRole("button", { name: "预算金额 180 修改" }));
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("button", { name: "保存 · 写入" }));
-    await screen.findByText(/画像已更新或仍有操作待处理/);
+    await screen.findByText(/画像已更新，旧方案仅保留在历史中/);
     expect(within(screen.getByRole("complementary")).queryByText("B12（模拟）")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "查看初步方案 · 写入" }));
     await waitFor(() => expect(within(screen.getByRole("complementary")).getByText("新的零预算方案")).toBeInTheDocument());

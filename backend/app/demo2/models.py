@@ -89,7 +89,9 @@ class Observation(Contract):
 
 
 class Extraction(Contract):
-    intent: Literal["answer", "update", "explain", "other"]
+    intent: Literal[
+        "answer", "update", "explain", "other", "show_plan", "generate_plan", "next_question"
+    ]
     observations: list[Observation] = Field(max_length=80)
 
 
@@ -103,6 +105,7 @@ class IntakeQuestion(Contract):
 class Turn(Contract):
     id: str
     text: str
+    display_text: Copy | None = None
     reply: Copy
     status: Literal["processing", "completed", "failed", "discarded"]
     saved_fields: list[str] = Field(default_factory=list)

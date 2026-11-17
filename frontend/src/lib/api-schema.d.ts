@@ -1649,6 +1649,7 @@ export interface components {
             id: string;
             /** Text */
             text: string;
+            display_text?: components["schemas"]["Copy"] | null;
             reply: components["schemas"]["Copy"];
             /**
              * Status

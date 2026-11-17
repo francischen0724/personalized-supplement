@@ -400,3 +400,110 @@ def test_no_duplicate_network_calls_and_late_result_cannot_overwrite_edit(tmp_pa
             assert future.result().json()["profile"] == saved["profile"]
         assert provider.calls == 1
         assert client.get(f"/api/demo2/sessions/{view['id']}").json()["profile"] == saved["profile"]
+
+
+def test_review_keeps_collecting_details_without_authorizing_a_pack(tmp_path):
+    with TestClient(create_app(tmp_path / "test.sqlite")) as client:
+        view = client.post("/api/demo2/sessions").json()
+        seed = json.loads(Path("app/data/demo2_examples.json").read_text(encoding="utf-8"))[1]
+        view = edit(client, view, {**seed["values"], "supplements_status": "yes"}).json()
+        assert view["status"] == "review"
+        assert view["question"]["field_ids"] == ["supplement_products"]
+        for index in range(4):
+            field = view["question"]["field_ids"][0]
+            assert field.startswith("supplement_")
+            view = edit(client, view, {field: ["虚构标签信息"]}, f"detail-{index}").json()
+        assert view["question"] is None
+        result = plan(client, view).json()["plan"]
+        assert result["status"] == "review" and result["products"] == []
+
+
+@pytest.mark.parametrize("intent", ["next_question", "explain", "other", "show_plan"])
+def test_read_only_chat_preserves_plan_and_attempts(tmp_path, intent):
+    provider = ScriptedProvider([{"intent": intent, "observations": []}])
+    with TestClient(create_app(tmp_path / "test.sqlite", demo2_provider=provider)) as client:
+        view = client.post("/api/demo2/sessions").json()
+        view = plan(client, view).json()
+        original = view["plan"]
+        result = send(client, view, "还需要了解什么信息？").json()
+        assert not result["pending_input"]
+        assert result["plan"] == original
+        assert result["profile"] == view["profile"] and result["attempts"] == {}
+        assert result["question"]["field_ids"] == ["age"]
+        assert "年龄" in result["turns"][-1]["reply"]["zh"]
+
+
+def test_chat_regeneration_applies_edits_once_and_respects_review(tmp_path):
+    text = "预算改成0元，再次生成方案"
+    extraction = output(text, budget_amount=0)
+    extraction["intent"] = "generate_plan"
+    extraction["observations"][0]["correction"] = True
+    provider = ScriptedProvider([extraction, {"intent": "generate_plan", "observations": []}])
+    with TestClient(create_app(tmp_path / "test.sqlite", demo2_provider=provider)) as client:
+        view = client.post("/api/demo2/sessions").json()
+        seed = json.loads(Path("app/data/demo2_examples.json").read_text(encoding="utf-8"))[1]
+        view = edit(client, view, seed["values"]).json()
+        view = plan(client, view).json()
+        old = view["plan"]
+        changed = send(client, view, text).json()
+        assert not changed["pending_input"]
+        assert changed["plan"]["total_cents"] == 0
+        assert changed["plan"]["profile_version"] == changed["profile"]["version"]
+        assert changed["history"][0] == old
+        assert len(changed["history"]) == 2
+        assert send(client, view, text).json() == changed
+        assert provider.calls == 1
+        changed = edit(client, changed, {"supplements_status": "yes"}, "review").json()
+        result = send(client, changed, "再次生成方案", "review-plan").json()
+        assert result["plan"]["status"] == "review"
+        assert result["plan"]["products"] == []
+        assert result["question"]["field_ids"] == ["supplement_products"]
+        assert "专业确认" in result["turns"][-1]["reply"]["zh"]
+
+
+def test_structured_choices_have_separate_language_display(tmp_path):
+    with TestClient(create_app(tmp_path / "test.sqlite")) as client:
+        view = client.post("/api/demo2/sessions").json()
+        view = edit(client, view, {"medical_conditions": "none"}).json()
+        turn = view["turns"][-1]
+        assert turn["display_text"]["zh"] == "疾病、治疗或营养限制: 没有"
+        assert turn["display_text"]["en"] == "Conditions, treatment or restrictions: None"
+
+
+def test_old_stopped_session_recovers_question_and_localized_history_without_rewriting(tmp_path):
+    app = create_app(tmp_path / "test.sqlite")
+    with TestClient(app) as client:
+        view = client.post("/api/demo2/sessions").json()
+        seed = json.loads(Path("app/data/demo2_examples.json").read_text(encoding="utf-8"))[1]
+        view = edit(client, view, {**seed["values"], "supplements_status": "yes"}).json()
+        service = app.state.demo2
+        with service.repository.transaction() as work:
+            state = work.load(view["id"])
+            state.demo2.question = None  # A session stopped by the previous implementation.
+            turn = state.demo2.turns[-1]
+            state.demo2.turns[-1] = turn.model_copy(update={
+                "text": "已有补剂情况 / Current supplements: 有 / Yes", "display_text": None,
+            })
+            work.save(state)
+            before = state.model_dump(mode="json")
+        restored = client.get(f"/api/demo2/sessions/{view['id']}").json()
+        assert restored["question"]["field_ids"] == ["supplement_products"]
+        assert "上传" not in restored["question"]["text"]["zh"]
+        assert restored["turns"][-1]["display_text"]["zh"] == "已有补剂情况: 有"
+        with service.repository.transaction(write=False) as work:
+            assert work.load(view["id"]).model_dump(mode="json") == before
+        answered = edit(client, restored, {"supplement_products": ["测试补剂"]}, "resume").json()
+        assert answered["question"]["field_ids"] == ["supplement_label"]
+
+
+def test_review_details_still_skip_after_two_unclear_answers(tmp_path):
+    provider = ScriptedProvider([{"intent": "answer", "observations": []}] * 2)
+    with TestClient(create_app(tmp_path / "test.sqlite", demo2_provider=provider)) as client:
+        view = client.post("/api/demo2/sessions").json()
+        seed = json.loads(Path("app/data/demo2_examples.json").read_text(encoding="utf-8"))[1]
+        view = edit(client, view, {**seed["values"], "supplements_status": "yes"}).json()
+        first = send(client, view, "说不准").json()
+        second = send(client, first, "还是说不准", "again").json()
+        assert second["skipped"]["supplement_products"] == "two_unclear_answers"
+        assert second["question"]["field_ids"] == ["supplement_label"]
+        assert plan(client, second).json()["plan"]["products"] == []
