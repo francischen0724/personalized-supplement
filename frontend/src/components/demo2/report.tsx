@@ -51,6 +51,11 @@ export function Demo2Report({ view, plan, locale, disabled, cartOpen, onCloseCar
       <div className="report-head-actions"><button className="button secondary small" onClick={onChat}><MessageCircle size={16}/>{t("继续聊天补充", "Continue the conversation")}</button>
         {plan && <a className="button ghost small" href={`/backend/api/demo2/sessions/${view.id}/plans/${plan.id}/export`} download><Download size={16}/>{t("保存方案记录", "Save plan record")}</a>}</div>
     </header>
+    {(!plan || plan.status !== "ready") && <section className="intake-report-status" role="status">
+      <p>{view.pending_input ? t("上一条信息还没有处理完成。已保存的资料仍在，请回到聊天重试或放弃那条输入。", "Your last message is still unresolved. Saved information is retained; return to chat to retry or discard it.") : plan?.summary[locale] || t("资料已更新，报告内容已保留。生成新方案后，营养包会同步更新。", "Your profile has changed. The report is retained; generate a new plan to update your pack.")}</p>
+      {plan?.missing_fields?.length ? <p>{t("还需了解：", "Still to clarify: ")}{plan.missing_fields.map(id => { const f = view.config.fields.find(f => f.id === id); return f ? fieldLabel(f, locale) : id; }).join(locale === "zh" ? "、" : ", ")}</p> : null}
+      <button className="text-button" onClick={onChat}>{t("回到聊天继续", "Continue in chat")}</button>
+    </section>}
     <div className="report-layout"><div className="report-main">
       <section id="report-overview" className="report-label"><h2>{t("你的生活节奏", "Your routine")}</h2>
         <p className="report-label-note">{t("展示已记录的信息；没有足够依据时，不生成健康评分或判断缺乏。", "A summary of saved information. No health score or deficiency is inferred from missing evidence.")}</p>
@@ -103,7 +108,7 @@ export function Demo2Report({ view, plan, locale, disabled, cartOpen, onCloseCar
         <button className="button primary full" disabled={disabled || !kept.length} onClick={() => setPreview(v => !v)}>{t("查看模拟清单", "Preview demo cart")}</button>
         {preview && <div className="notice subtle">{t(`清单：${kept.map(p => p.name.zh).join("、")}，合计 ${money(total)}。仅展示，不会下单或扣款。`, `Items: ${kept.map(p => p.name.en).join(", ")}. Total ${money(total)}. Preview only; no order or payment.`)}</div>}
       </>}
-      <div className="pack-cart-more"><button className="button secondary full" disabled={disabled} onClick={onGenerate}>{t("按当前资料生成 / 更新 · 写入", "Generate / update from current profile · Write")}</button><button className="text-button" disabled={disabled} onClick={() => onEdit("budget_amount")}>{t("修改预算", "Edit budget")}</button><button className="text-button" onClick={onChat}>{t("继续聊天补充", "Continue the conversation")}</button></div>
+      <div className="pack-cart-more">{!plan && !view.pending_input && <button className="button secondary full" disabled={disabled} onClick={onGenerate}>{t("更新我的方案", "Update my plan")}</button>}<button className="text-button" disabled={disabled} onClick={() => onEdit("budget_amount")}>{t("修改预算", "Edit budget")}</button><button className="text-button" onClick={onChat}>{t("继续聊天补充", "Continue the conversation")}</button></div>
     </aside></div>
     <ReferenceLibrary library={demoData.referenceCatalog}/>
     {cartOpen && <div className="cart-backdrop" onClick={onCloseCart} aria-hidden="true"/>}

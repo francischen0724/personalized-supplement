@@ -18,12 +18,13 @@ def test_module_partial_and_cross_module_answers_do_not_consume_untouched_attemp
     ) as client:
         view = client.post("/api/demo2/sessions", json={"request_id": "new"}).json()
         assert view["question"]["id"] == "M01"
-        assert {"age", "life_stage", "supplements_status"} <= set(view["question"]["field_ids"])
+        assert view["question"]["field_ids"] == ["age", "life_stage"]
+        assert "本轮还需要" not in view["question"]["text"]["zh"]
         saved = send(client, view, text).json()
         assert saved["profile"]["fields"]["diet_type"]["value"] == "vegan"
         assert not saved["attempts"]
         assert "age" not in saved["question"]["field_ids"]
-        assert "Age" not in saved["question"]["text"]["en"].split("Still needed: ")[1].split(", ")
+        assert "How old" not in saved["question"]["text"]["en"]
 
 
 def test_standard_batch_saves_and_skips_atomically_and_restart_keeps_source(tmp_path):

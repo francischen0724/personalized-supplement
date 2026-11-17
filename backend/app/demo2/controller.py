@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from app.demo2.models import Copy, IntakeQuestion, Plan
+from app.demo2.presentation import text_question
 from app.domain.assessment import CandidateDecision
 from app.domain.config import PackConstraints
 from app.domain.expressions import dependencies
@@ -71,22 +72,35 @@ class IntakeController:
                 targets = [k for k in module.targets if k in pool]
                 if not targets:
                     continue
+                # Use at most two configured question prompts per chat turn. Module
+                # membership still selects the topic; volunteered facts remain welcome.
+                prompts = []
+                asked = []
+                for question in sorted(self.config.questions, key=lambda q: (q.priority, q.id)):
+                    if question.mode not in {"required", "conditional", "optional"}:
+                        continue
+                    selected = [k for k in question.targets if k in targets and k not in asked]
+                    if question.enabled and selected:
+                        prompts.append(text_question(question.text))
+                        asked.extend(selected)
+                    if len(prompts) == 2:
+                        break
+                if prompts:
+                    targets = asked
+                else:
+                    prompts = [Copy(
+                        zh="可以再说说" + self.fields[targets[0]].label + "吗？",
+                        en="Could you tell me about " + self.fields[targets[0]].label_en + "?",
+                    )]
+                    targets = targets[:1]
                 clarify = any(data.attempts.get(k, 0) for k in targets)
                 return IntakeQuestion(
                     id=module.id, field_ids=targets, clarification=clarify,
                     text=Copy(
-                        zh=("核心问题已处理，可以先查看当前整理；以下是补剂细节，"
-                            "未明确的信息仍会限制对应候选。\n" if not core else "")
-                        + module.text.zh + "\n本轮还需要："
-                        + "、".join(self.fields[k].label for k in targets)
-                        + "。可以一次说明多项，也可以先说你知道的；其他模块的信息也会记下。",
-                        en=("Core questions are handled; you can view the initial overview. "
-                            "These supplement details can be added later; unknowns still "
-                            "restrict affected candidates.\n" if not core else "")
-                        + module.text.en + "\nStill needed: "
-                        + ", ".join(self.fields[k].label_en for k in targets)
-                        + ". Answer several together or share what you know. "
-                        "Information from other modules is welcome too.",
+                        zh=("初步资料已齐，补剂细节可以慢慢补充。" if not core else "")
+                        + " ".join(p.zh for p in prompts),
+                        en=("You can view the overview and add supplement details later. "
+                            if not core else "") + " ".join(p.en for p in prompts),
                     ),
                 )
         candidates = []
@@ -126,15 +140,7 @@ class IntakeController:
             or state.profile.get(k).status in {"ambiguous", "conflicted"}
             for k in targets
         )
-        text = q.text
-        # The frozen draft offered an upload that the text demo does not implement.
-        # Adapt only that exact legacy wording; custom configured text stays intact.
-        if text.zh == "可以上传这些产品的正面和完整成分标签，或手动填写产品名称与版本吗？":
-            text = Copy(
-                zh="请填写正在使用的补剂名称与规格，也可以直接输入标签上的文字。",
-                en="Please type the names and specifications of your current supplements. "
-                "You can also type the text from their labels.",
-            )
+        text = text_question(q.text)
         if clarify or targets != q.targets:
             zh = "、".join(self.fields[k].label for k in targets)
             en = ", ".join(self.fields[k].label_en for k in targets)

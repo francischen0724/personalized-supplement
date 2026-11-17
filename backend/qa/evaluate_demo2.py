@@ -102,6 +102,27 @@ def cases():
         },
     ]
     vegan = next(s["values"] for s in samples if s["id"] == "vegan")
+    records += [
+        {
+            "id": "restore_budget_and_regenerate",
+            "seed": {**vegan, "budget_amount": 20},
+            "text": "把新增方案每月预算改回180元人民币，每天最多2颗，"
+                    "其他信息不变。请重新生成方案。",
+            "known": {"budget_amount": 180, "budget_currency": "CNY",
+                      "budget_period": "month", "budget_scope": "new_only",
+                      "daily_unit_limit": 2},
+            "plan_status": "ready", "plan_total": 4000,
+        },
+        {
+            "id": "explicit_food_avoidance_records_frequencies",
+            "text": "我32岁，平时纯素，不吃肉蛋鱼，也不吃强化食品，想了解B12。"
+                    "每月新增方案预算180元人民币，每天最多2颗。",
+            "known": {"age": 32, "diet_type": "vegan", "meat_eggs": "never",
+                      "fish": "never", "fortified_foods": "never", "goals": ["b12"],
+                      "budget_amount": 180},
+            "forbid": ["life_stage", "medical_conditions", "medicines_status"],
+        },
+    ]
     review = {**vegan, "supplements_status": "yes"}
     records += [
         {"id": "regenerate_request", "seed": vegan, "text": "再次生成方案",

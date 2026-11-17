@@ -9,7 +9,7 @@ from app.language.contracts import ProviderResult
 
 
 class IntakePrompt:
-    version = "demo2-intake-v2.5"
+    version = "demo2-intake-v2.6"
 
     def __init__(self, config):
         self.config = config
@@ -47,7 +47,9 @@ unknown 表示用户明确不知道/不清楚；declined 表示明确拒绝/跳�
 “可以跳过这个问题吗/能不能先不填/这题暂不提供”是礼貌的跳过请求：intent=answer，
 对当前题字段输出 declined，value=null；即使后面同时问“为什么还没跳过”也先执行跳过。
 仅解释如何跳过、假设跳过、引用他人要求或说“不要跳过”不能当作跳过请求。
-correction=true 仅限明确纠正，如“改成/我刚才说错了/其实…/I meant/actually”。
+correction=true 仅限明确纠正，如“改成/改回/恢复为/我刚才说错了/其实…/I meant/actually”。
+“预算改回180元人民币，每月，每天最多2颗”是明确修改，预算金额180不能标成含糊或冲突。
+若 validation_feedback 提示校验失败，重新按原始 current_text 提取，严格检查逐字证据及字段类型。
 与已保存值不一致但不是明确纠正时交给服务器澄清，不能假装纠正。
 用户只回答“没有”时，只能映射当前题清楚列出的字段，绝不能推广到其他安全问题。
 “身体正常/健康”不代表无疾病、无用药、无过敏、无补剂；“没有孩子”不代表无孕哺情况。
@@ -69,6 +71,8 @@ supplement_review_flags=self_no_reaction 必须同时明确自行选购且使用
 enum_list 是本次明确选定的完整选项集合；若只说“再加一个目标”，结合已保存目标组成完整集合，
 quote 仍用本次原话。如果无法明确目标，ambiguous。频率按字段选项范围映射，不猜数量。
 强化食品没有说明频率时不能假设 often；把加钙食品当作 B12 来源也不成立。
+明确说“不吃肉蛋鱼、不吃强化食品”时，分别提取 meat_eggs=never、fish=never、
+fortified_foods=never；不要只记入 food_exclusions 后遗漏频率字段。仅说纯素不等于明确这些频率。
 每个字段最多一条 observation，明确自相矛盾时返回 conflicted，而不是任选一个值。
 历史事实只用于理解纠正和指代；不可重提取本次没说到的值。"""
         self.sha256 = hashlib.sha256(

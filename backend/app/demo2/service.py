@@ -17,7 +17,7 @@ from app.demo2.models import (
     PendingInput,
     Turn,
 )
-from app.demo2.presentation import edit_text, localized_turn
+from app.demo2.presentation import edit_text, localized_turn, text_question
 from app.domain.runtime import SessionRecord
 from app.language.contracts import ProviderResult
 from app.language.providers import OpenAIProvider
@@ -224,6 +224,21 @@ class IntakeService:
     def edit(self, session_id, command):
         def action(work, state):
             asked_question = self.controller.select_question(state)
+            entered = set(command.updates) | set(command.skipped_fields)
+            if (asked_question and len(entered) == 1 and len(asked_question.field_ids) > 1
+                    and any(q.id == asked_question.id and q.mode == "module"
+                            for q in self.config.questions)):
+                key = next(iter(entered))
+                if key in asked_question.field_ids:
+                    template = next((q for q in self.config.questions if q.enabled
+                                     and q.mode in {"required", "conditional", "optional"}
+                                     and q.targets == [key]), None)
+                    field = self.profiles.fields[key]
+                    asked_question = asked_question.model_copy(update={
+                        "field_ids": [key],
+                        "text": text_question(template.text) if template else Copy(
+                            zh=field.label, en=field.label_en),
+                    })
             values, unresolved = dict(command.updates), {}
             if not command.skipped_fields.keys() <= self.profiles.fields.keys():
                 raise ServiceError(422, "INVALID_FIELD", "未知字段。")
@@ -398,7 +413,7 @@ class IntakeService:
                     request_id=command.request_id,
                     status="processing",
                     expires_at=(
-                        now() + timedelta(seconds=self.provider.timeout_seconds + 15)
+                        now() + timedelta(seconds=self.provider.timeout_seconds * 2 + 15)
                     ).isoformat(),
                 )
                 state.demo2.turns.append(
@@ -426,6 +441,7 @@ class IntakeService:
                 )
                 work.save(state)
                 work.remember(session_id, command.request_id, fingerprint, {"_demo2_pending": True})
+        repair_attempt = None
         if expired:
             result = ProviderResult(reason_code="PROVIDER_TIMEOUT")
         else:
@@ -433,13 +449,34 @@ class IntakeService:
                 result = self.provider.extract(context)
                 if not isinstance(result, ProviderResult):
                     result = ProviderResult(reason_code="PROVIDER_ERROR")
+                # Repair malformed model output once, before any profile mutation. The
+                # replacement passes the same evidence/schema checks again in finish.
+                if self.provider.name == "openai" and not result.reason_code:
+                    try:
+                        self.validate_extraction(result.payload, command.text)
+                    except (ValueError, TypeError):
+                        repair_attempt = {
+                            "reason_code": "INVALID_OUTPUT",
+                            "response_id": result.response_id,
+                            "model": result.model,
+                            "input_tokens": result.input_tokens,
+                            "output_tokens": result.output_tokens,
+                        }
+                        result = self.provider.extract({
+                            **context,
+                            "validation_feedback": "Previous output failed validation. "
+                            "Extract again from current_text only. Use unique valid fields, "
+                            "valid values and exact verbatim quotes. Never invent evidence.",
+                        })
+                        if not isinstance(result, ProviderResult):
+                            result = ProviderResult(reason_code="PROVIDER_ERROR")
             except TimeoutError:
                 result = ProviderResult(reason_code="PROVIDER_TIMEOUT")
             except Exception:
                 result = ProviderResult(reason_code="PROVIDER_ERROR")
-        return self.finish(session_id, command, fingerprint, result)
+        return self.finish(session_id, command, fingerprint, result, repair_attempt)
 
-    def finish(self, session_id, command, fingerprint, result):
+    def finish(self, session_id, command, fingerprint, result, repair_attempt=None):
         with self.repository.transaction() as work:
             state = self.load(work, session_id)
             cached = work.cached(session_id, command.request_id, fingerprint)
@@ -467,6 +504,8 @@ class IntakeService:
                 "output_tokens": result.output_tokens,
                 "total_tokens": result.total_tokens,
             }
+            if repair_attempt:
+                metadata["validation_repair"] = repair_attempt
             if reason:
                 state.demo2.pending_input = pending.model_copy(
                     update={"status": "failed", "reason_code": reason}
@@ -552,7 +591,7 @@ class IntakeService:
                 if status == "known" and old.status == "known" and old.value != item.value:
                     # A model's correction flag alone cannot silently overwrite a conflict.
                     explicit = re.search(
-                        r"修改|更正|纠正|改成|改为|换成|说错|填错|写错|其实|实际|漏说|漏填|不再|已经停"
+                        r"修改|更正|纠正|改成|改为|改回|恢复为|恢复到|调回|换成|说错|填错|写错|其实|实际|漏说|漏填|不再|已经停"
                         r"|\b(actually|correct|correction|change|update|instead)\b|I meant",
                         command.text, re.IGNORECASE,
                     )
@@ -599,14 +638,14 @@ class IntakeService:
             )
         if values or unresolved:
             reply = Copy(
-                zh=f"已记录 {len(values)} 项明确信息。"
+                zh=("好，已经记下了。" if values else "这部分还没有说清楚。")
                 + (
                     f"{len(unresolved) - len(skipped)} 项仍待澄清。"
                     if len(unresolved) > len(skipped)
                     else ""
                 )
                 + (f"{len(skipped)} 项已跳过，不再重复询问。" if skipped else ""),
-                en=f"Saved {len(values)} clear fields. "
+                en=("Got it, I've saved that. " if values else "This still needs clarification. ")
                 + (
                     f"{len(unresolved) - len(skipped)} need clarification. "
                     if len(unresolved) > len(skipped)
@@ -641,7 +680,7 @@ class IntakeService:
             (remaining, "待补充：", "To clarify: "),
             (skipped, "已跳过，保持未知且不再追问：", "Skipped; still unknown, not asked again: "),
         ]:
-            if keys:
+            if keys and (explain or not question):
                 zh.append(prefix_zh + "、".join(self.profiles.fields[k].label for k in keys) + "。")
                 en.append(prefix_en + ", ".join(
                     self.profiles.fields[k].label_en for k in keys
@@ -652,8 +691,8 @@ class IntakeService:
                 zh.extend(d.purpose for d in self.config.domains if d.id in domains)
                 en.append("This information helps document your situation and check the "
                           "simulation's scope; it does not establish a diagnosis.")
-            zh.append("接下来先了解：" + question.text.zh)
-            en.append("Next: " + question.text.en)
+            zh.append(question.text.zh)
+            en.append(question.text.en)
         elif missing:
             if remaining:
                 zh.append("其余未明确项目前没有适用的补问题目。")

@@ -452,7 +452,7 @@ def test_read_only_chat_preserves_plan_and_attempts(tmp_path, intent):
         assert result["plan"] == original
         assert result["profile"] == view["profile"] and result["attempts"] == {}
         assert result["question"]["field_ids"] == ["age"]
-        assert "年龄" in result["turns"][-1]["reply"]["zh"]
+        assert result["question"]["text"]["zh"] in result["turns"][-1]["reply"]["zh"]
 
 
 def test_chat_regeneration_applies_edits_once_and_respects_review(tmp_path):

@@ -30,8 +30,8 @@ it("routes the existing Advisor entry to Demo 2 without creating a legacy questi
 
 it("routes standard entry to the same Demo 2 profile and supports switching to chat", async () => {
   render(<DemoApp/>);
-  fireEvent.click(screen.getByRole("button", { name: "按模块填写问卷" }));
-  await screen.findByRole("heading", { name: "按模块填写" });
+  fireEvent.click(screen.getByRole("button", { name: "逐题完成标准测评" }));
+  await screen.findByRole("region", { name: "标准评估" });
   expect(legacy.create).not.toHaveBeenCalled();
   expect(localStorage.getItem("abl.demo2.session")).toBe("ai-session");
   fireEvent.click(screen.getByRole("button", { name: "切换到引导对话" }));

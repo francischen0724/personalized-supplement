@@ -2061,3 +2061,10 @@ footer {
   white-space: normal;
   cursor: pointer;
 }
+/* Demo 2: one question per standard assessment step. */
+.intake-v2 .intake-step-form .standard-questionnaire { min-height: 0; padding: 48px 24px; }
+.intake-v2 .intake-step-form .quiz-inner { max-width: 640px; margin: 0 auto; }
+.intake-v2 .intake-step-form h1 { font-size: clamp(24px, 3vw, 36px); margin-bottom: 32px; }
+.intake-v2 .intake-step-form .quiz-actions { display: flex; gap: 24px; margin: 24px 0; }
+.intake-v2 .intake-report-status { padding: 20px; margin-bottom: 32px; background: #f4f5ee; border-radius: 12px; }
+.intake-v2 #intake-current-plan { padding: 20px 0; }

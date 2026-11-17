@@ -3,6 +3,17 @@
 from app.demo2.models import Copy
 
 
+def text_question(text):
+    """Adapt the draft upload prompt to the currently available text input."""
+    if text.zh == "可以上传这些产品的正面和完整成分标签，或手动填写产品名称与版本吗？":
+        return Copy(
+            zh="请填写正在使用的补剂名称与规格，也可以直接输入标签上的文字。",
+            en="Please type the names and specifications of your current supplements. "
+            "You can also type the text from their labels.",
+        )
+    return text
+
+
 def edit_text(fields, values):
     lines = {"zh": [], "en": []}
     for key, value in values.items():

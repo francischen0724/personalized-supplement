@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Demo2App } from "@/components/demo2/app";
 import { FieldEditor } from "@/components/demo2/field-editor";
+import { Demo2Report } from "@/components/demo2/report";
 import { LanguageSwitch, LocaleProvider } from "@/lib/i18n";
 import { visibleTurns, type IntakeConfig, type IntakeView } from "@/lib/demo2";
 
@@ -29,6 +30,16 @@ function mockFetch(message: (body: Record<string, unknown>) => unknown = () => s
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
 describe("Demo 2 intake", () => {
+  it("retains the report and gives a recovery route when extraction is pending", () => {
+    const view = { ...saved(), pending_input: { request_id: "failed", status: "failed" as const, reason_code: "INVALID_OUTPUT", expires_at: "2026-11-17" } };
+    const onChat = vi.fn();
+    render(<Demo2Report view={view} plan={null} locale="zh" disabled cartOpen={false} onCloseCart={vi.fn()} onChat={onChat} onEdit={vi.fn()} onGenerate={vi.fn()}/>);
+    expect(screen.getByRole("heading", { name: "个人营养报告", level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("已保存的资料仍在");
+    fireEvent.click(screen.getByRole("button", { name: "回到聊天继续" }));
+    expect(onChat).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "更新我的方案" })).toBeNull();
+  });
   it("restarts from the visible action without overwriting the earlier assessment", async () => {
     localStorage.setItem("abl.demo2.session", "s");
     sessionStorage.setItem("abl.demo2.report.s", "open");
@@ -43,22 +54,34 @@ describe("Demo 2 intake", () => {
     expect(fetch.mock.calls.some(([, req]) => req?.method === "DELETE")).toBe(false);
   });
 
-  it("saves several standard answers and a field skip in one shared profile command", async () => {
+  it("shows one standard question and preserves its draft across mode changes", async () => {
     const view = { ...initial(), question: { id: "M01", field_ids: ["age", "life_stage", "medicines_status"], text: { zh: "基本情况一起填写", en: "Your context" } } };
     localStorage.setItem("abl.demo2.session", "s");
     const fetch = vi.fn(async (url: string, options?: { body?: string }) => jsonResponse(url.endsWith("/config") ? { config, provider: "mock", examples: [] } : url.endsWith("/profile") ? saved() : view));
     vi.stubGlobal("fetch", fetch); render(<Demo2App initialMode="standard"/>);
     fireEvent.change(await screen.findByRole("spinbutton", { name: /^年龄/ }), { target: { value: "32" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "孕期、哺乳或备孕情况" }), { target: { value: "none" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "正在用药情况 回答状态" }), { target: { value: "__declined" } });
+    expect(within(screen.getByRole("region", { name: "标准评估" })).queryAllByRole("combobox")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "切换到引导对话" }));
     fireEvent.click(screen.getByRole("button", { name: "使用标准测评" }));
     expect(screen.getByRole("spinbutton", { name: /^年龄/ })).toHaveValue(32);
-    fireEvent.click(screen.getByRole("button", { name: "保存本组回答 · 写入" }));
+    fireEvent.click(screen.getByRole("button", { name: "下一题" }));
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/profile"))).toHaveLength(1));
     const [, req] = fetch.mock.calls.find(([url]) => url.endsWith("/profile"))!;
-    expect(JSON.parse(req?.body || "{}")).toMatchObject({ updates: { age: 32, life_stage: "none" }, skipped_fields: { medicines_status: "declined" } });
+    expect(JSON.parse(req?.body || "{}")).toMatchObject({ updates: { age: 32 }, skipped_fields: {} });
     expect(localStorage.getItem("abl.demo2.session")).toBe("s");
+  });
+  it("keeps chat visible after generation until the report is explicitly opened", async () => {
+    const plan = { id: "new-plan", status: "ready", products: [], total_cents: 0, summary: { zh: "已生成", en: "Ready" }, insights: [], missing_fields: [], candidate_decisions: [], created_at: "2026-11-17", config_version: "2.2.0" };
+    localStorage.setItem("abl.demo2.session", "s");
+    vi.stubGlobal("fetch", mockFetch(() => ({ ...saved(), plan, history: [plan] })));
+    render(<Demo2App/>);
+    fireEvent.change(await screen.findByRole("textbox", { name: "描述你的情况" }), { target: { value: "请重新生成方案" } });
+    fireEvent.click(screen.getByRole("button", { name: "发送并记录" }));
+    await screen.findByText("方案已整理好，你可以继续聊，也可以查看报告。");
+    expect(screen.queryByRole("heading", { name: "个人营养报告", level: 1 })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "描述你的情况" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "查看报告" }));
+    expect(await screen.findByRole("heading", { name: "个人营养报告", level: 1 })).toBeInTheDocument();
   });
   it("opens a personal report with a cart and keeps the same conversation available", async () => {
     const plan = { id: "report-plan", status: "ready", products: [{ id: "b12", name: { zh: "B12（模拟）", en: "B12 demo" }, daily_demo_units: 1, cost_30_days_cents: 4000 }], total_cents: 4000, summary: { zh: "模拟报告", en: "Demo report" }, insights: [], missing_fields: [], candidate_decisions: [], created_at: "2026-11-17", config_version: "2.1.0" };

@@ -137,7 +137,7 @@ export function Demo2App({ onHome = () => {}, onBusyChange, autoStart = false, i
     if (state.pending_input?.status === "failed") state = await discard();
     const next = await command("/messages", { text, question_id: state.question?.id || null }, "POST", state);
     if (!next.pending_input) updateDraft("");
-    if (next.plan && next.plan.id !== state.plan?.id) setReportOpen(true);
+
   }
   async function retryInput() {
     if (lastAction) {
@@ -232,7 +232,7 @@ export function Demo2App({ onHome = () => {}, onBusyChange, autoStart = false, i
         <div className={'conversation-scroll' + (opening ? ' opening-conversation' : '')} ref={scroll}>
           <div className="conversation-content" aria-live="polite" aria-busy={busy}>
             {loading ? <p role="status">{txt("正在恢复进度…", "Restoring progress…")}</p> : <>
-              <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>{txt("说说你的目标、饮食和日常。明确的信息会直接记下，你随时可以修改；不清楚的地方我再补问。", "Tell me about your goals, diet and routine. Clear information saves directly and can be edited anytime. I will follow up where needed.")}</p></div>
+              <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>{txt("你好，我们聊聊你的日常吧。想到什么都可以说，记下的信息也能随时修改。", "Hi, let’s talk about your everyday routine. Share whatever comes to mind; you can edit saved information anytime.")}</p></div>
               {!view ? <button className="button primary" disabled={busy || !configuration || !!lastAction} onClick={() => attempt(start())}>{txt("开始对话 · 写入", "Start conversation · Write")}<ArrowRight size={17}/></button> : <>
                 <div className="advisor-history" aria-label={txt("聊天记录", "Conversation history")}>{turns.map((turn, index) => <article className="chat-turn" key={turn.id}>
                   {turn.asked_question && questionKey(turn.asked_question) !== questionKey(turns[index - 1]?.question) && pastQuestion(turn.asked_question)}
@@ -270,7 +270,7 @@ export function Demo2App({ onHome = () => {}, onBusyChange, autoStart = false, i
                   {view.status === "review" && <p>{txt("“需要专业确认”是当前模拟规则对方案的限制，不表示你还必须回答这些已跳过的问题。可以查看当前整理摘要。", "Professional review is a restriction on the simulated plan, not a requirement to answer skipped questions. You can view the current overview.")}</p>}
                 </details>}
                 {!activePlan && view.history.length > 0 && <p className="notice stale">{view.pending_input || lastAction ? txt("这条消息仍待处理，完成后将同步当前方案。", "This input is pending. The current plan will be synchronized afterwards.") : txt("画像已更新，旧方案仅保留在历史中。可以继续补充资料，或按当前信息重新生成。", "Your profile changed. The old plan is kept in history. Continue adding information, or regenerate using the current profile.")}</p>}
-                {activePlan && !reportOpen && <div id="intake-current-plan"><PlanCard plan={activePlan} config={view.config} locale={locale} sessionId={view.id}/></div>}
+                {activePlan && !reportOpen && <div id="intake-current-plan"><p>{activePlan.status === "ready" ? txt("方案已整理好，你可以继续聊，也可以查看报告。", "Your plan is ready. Keep chatting or view your report.") : activePlan.summary[locale]}</p><button className="button secondary" onClick={openPlan}>{txt("查看报告", "View report")}</button></div>}
                 {view.history.filter(p => p.id !== activePlan?.id).length > 0 && <details className="intake-history"><summary>{txt("历史方案", "Previous plans")}</summary>
                   {view.history.filter(p => p.id !== activePlan?.id).slice().reverse().map(p => <PlanCard key={p.id} plan={p} config={view.config} locale={locale} sessionId={view.id} historical/>)}</details>}
               </>}

@@ -38,3 +38,12 @@ Canonical repository: `D:\Personalized Supplement`.
 - Standard form values and per-field skips save atomically through the Demo 2 profile command; switching presentation must not create a session or discard saved profile/history. Restart explicitly creates an empty session without deleting the original.
 - Report and assessment canvases are mutually exclusive in page flow. Continue-chat restores the existing conversation. Preserve the Demo 1 report sections, visual assets and shared reference library; do not fabricate health scores.
 - See docs/DEMO2_MODULES.md for acceptance and evidence. Remain in the text round; no main merge or deployment.
+
+
+## Current conversation UX correction
+
+- Standard assessment presents one key field at a time using Demo 1 option buttons; no answer-status dropdowns. It still uses the shared Demo 2 profile command.
+- Chat chooses up to two configured prompts within the active module and accepts facts from any module. Do not expose full field inventories as the normal chat prompt.
+- Generating a plan from chat must not navigate to the report or expand the entire plan. Open the report only after explicit navigation.
+- Explicit budget restore wording (改回) is a correction, not an unresolved conflict. Invalid OpenAI output may be repaired once, with the same evidence validation and no partial save; failed repair cannot consume answer attempts.
+- Preserve report content and show missing/pending reasons. No main merge, production deployment or voice phase in this revision.
