@@ -76,6 +76,11 @@ def generate(session_id: str, body: IntakeCommand, request: Request):
     return view(request.app.state.demo2.generate(session_id, body))
 
 
+@router.post("/sessions/{session_id}/continue-latest", response_model=IntakeView)
+def continue_latest(session_id: str, body: IntakeCommand, request: Request):
+    return view(request.app.state.demo2.continue_latest(session_id, body))
+
+
 @router.get("/sessions/{session_id}/plans/{plan_id}/export")
 def export(session_id: str, plan_id: str, request: Request):
     payload = request.app.state.demo2.export(session_id, plan_id)

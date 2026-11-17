@@ -41,7 +41,7 @@ class Question(Contract):
 
 class Rule(Contract):
     id: str
-    kind: Literal["review", "insight", "candidate"]
+    kind: Literal["review", "insight", "candidate", "eligibility", "candidate_hold"]
     when: Expression
     message: Copy
     candidate_id: str | None = None
@@ -136,6 +136,7 @@ class Plan(Contract):
     total_cents: int
     daily_demo_units: int
     exclusions: dict[str, list[str]]
+    candidate_decisions: list[dict[str, JsonValue]] = Field(default_factory=list)
     config_version: str
     config_fingerprint: str
     # Immutable snapshots are kept in storage; consumer responses omit the bulky snapshots.

@@ -2126,3 +2126,19 @@ li[data-state=waiting] .pack-progress-text strong {
   .intake-v2 .intake-editor-panel { padding: 16px; }
   .intake-v2 .stage-track-meta .helper { font-size: var(--fs-xs); }
 }
+
+/* Demo 2 report reuses the original report and cart styles, with chat below it. */
+.intake-v2 .intake-report { max-width: 1400px; margin: 0 auto; padding: 40px 32px; }
+.intake-v2 .intake-report .report-block { overflow-wrap: anywhere; }
+.intake-v2 .intake-report .goal-observations dd .text-button { margin-left: 10px; font-size: var(--fs-xs); }
+.intake-v2 .intake-report .intake-future { margin-top: 24px; }
+.intake-v2 .intake-future h3 { display: flex; align-items: center; gap: 8px; }
+.intake-v2 .intake-future p { margin: 12px 0; }
+.intake-v2 .intake-report-chat { display: block; border-top: 1px solid var(--c-line); }
+.intake-v2 .intake-report-chat .advisor-conversation { max-width: 1100px; margin: 0 auto; }
+.intake-v2 #advisor-dialog, .intake-v2 #intake-personal-report { scroll-margin-top: 80px; }
+@media (max-width: 640px) {
+  .intake-v2 .intake-report { padding: 24px 16px; }
+  .intake-v2 .intake-report .report-head h1 { font-size: 30px; }
+  .intake-v2 .intake-report .report-label { padding: 20px 16px; }
+}

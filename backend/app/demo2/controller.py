@@ -126,9 +126,43 @@ class IntakeController:
             return "collecting" if self.select_question(state) else "insufficient"
         return "ready"
 
+    def candidate_checks(self, state, rules):
+        """Versioned config gates, separate from whole-assessment review rules."""
+        gates = [r for r in self.config.rules if r.kind == "eligibility"]
+        if not gates:
+            return [], self.missing(state)  # Frozen 2.0 behavior and replay remain intact.
+        scoped = set().union(*(dependencies(r.when) for r in gates)) - {"supplements_status"}
+        missing = [k for k in self.missing(state) if k not in scoped]
+        global_review = [r for r in rules if r.kind == "review"]
+        decisions = []
+        for candidate in [r for r in rules if r.kind == "candidate"]:
+            checks = [r for r in gates if r.candidate_id == candidate.candidate_id]
+            holds = [r for r in rules if r.kind == "candidate_hold"
+                     and r.candidate_id == candidate.candidate_id]
+            reasons = global_review + holds + [r for r in checks
+                        if evaluate(r.when, state.profile).truth is not True]
+            if missing:
+                message = Copy(zh="基础安全或预算信息尚未明确，暂不加入模拟组合。",
+                               en="Basic safety or budget information is unresolved; not added.")
+            elif reasons:
+                message = reasons[0].message
+            else:
+                message = Copy(zh="通过当前模拟条件检查，可参与组合选择；不代表临床适用性已确认。",
+                               en="Eligible under the simulation rules, not clinically cleared.")
+            decisions.append({
+                "candidate_id": candidate.candidate_id,
+                "status": "held" if reasons or missing else "eligible",
+                "message": message.model_dump(mode="json"),
+                "rule_ids": [r.id for r in reasons] or [r.id for r in checks],
+                "source_ids": sorted({s for r in [candidate, *checks, *reasons]
+                                      for s in r.source_ids}),
+            })
+        return decisions, missing
+
     def build_plan(self, state, fingerprint):
         rules = self.triggered(state)
-        missing = self.missing(state)
+        all_missing = self.missing(state)
+        decisions, missing = self.candidate_checks(state, rules)
         reviews = [r.id for r in rules if r.kind == "review"]
         status = "review" if reviews else "insufficient" if missing else "ready"
         candidates = [
@@ -139,7 +173,9 @@ class IntakeController:
                 evidence_ids=sorted(evaluate(r.when, state.profile).evidence),
             )
             for r in rules
-            if r.kind == "candidate"
+            if r.kind == "candidate" and not any(
+                d["candidate_id"] == r.candidate_id and d["status"] == "held" for d in decisions
+            )
         ]
         values = {k: v.value for k, v in state.profile.fields.items() if v.status == "known"}
         insights = [
@@ -151,7 +187,7 @@ class IntakeController:
                 "evidence_status": r.evidence_status,
                 "field_ids": sorted(dependencies(r.when)),
             }
-            for r in rules
+            for r in rules if r.kind not in {"eligibility", "candidate_hold"}
         ]
         products, exclusions, cost, units = [], {}, 0, 0
         if status == "ready" and candidates:
@@ -159,15 +195,25 @@ class IntakeController:
             catalog = self.bundle.catalog
             form = values.get("form_preference", "any")
             source = values.get("source_preference", "any")
+            held = {d["candidate_id"] for d in decisions if d["status"] == "held"}
+            existing_tags = set(values.get("supplement_ingredients", [])) \
+                if values.get("supplements_status") == "yes" and decisions else set()
             filtered = [
                 p
                 for p in catalog.products
                 if (form == "any" or p.form == form)
                 and (source != "vegan" or "vegan" in p.suitable_diets)
+                and not (set(p.ingredient_tags) & existing_tags)
+                and not any(set(o.candidate_ids) & held for o in p.quantity_policy.options)
             ]
             for p in catalog.products:
                 if p not in filtered:
-                    exclusions[p.id] = ["USER_FORM_OR_SOURCE_PREFERENCE"]
+                    exclusions[p.id] = [
+                        "EXISTING_INGREDIENT_OVERLAP" if set(p.ingredient_tags) & existing_tags
+                        else "CANDIDATE_HELD" if any(set(o.candidate_ids) & held
+                                                    for o in p.quantity_policy.options)
+                        else "USER_FORM_OR_SOURCE_PREFERENCE"
+                    ]
             # ProductCatalog requires at least one SKU; an empty filter is a valid empty pack.
             if filtered:
                 adapted = dict(state.profile.fields)
@@ -175,7 +221,7 @@ class IntakeController:
                     "supplements_status"
                 ).model_copy(
                     update={"value": []}
-                )  # Only reached after explicit supplements_status=none.
+                )  # Existing tags were checked above; never fabricate an existing catalog SKU.
                 budget = int(Decimal(str(values["budget_amount"])) * 100)
                 constraints = PackConstraints(
                     monthly_budget_cents=budget, max_daily_demo_units=values["daily_unit_limit"]
@@ -228,6 +274,24 @@ class IntakeController:
                 "and new products only. "
                 "your currency and budget have not been converted or changed.",
             )
+        selected = {cid for p in products for option in p["sku"]["quantity_policy"]["options"]
+                    if option["units_per_day"] == p["daily_demo_units"]
+                    for cid in option["candidate_ids"]}
+        for decision in decisions:
+            if decision["status"] == "eligible" and decision["candidate_id"] in selected:
+                decision["status"] = "selected"
+            elif decision["status"] == "eligible":
+                decision["message"] = Copy(
+                    zh="符合模拟准入条件，但未进入本次商品组合；目录、预算、份数及偏好会影响选择。",
+                    en="Eligible under simulation rules but not selected in this pack. "
+                       "Catalog, budget, unit limits and preferences affect selection.",
+                ).model_dump(mode="json")
+        if status == "ready" and any(d["status"] == "held" for d in decisions):
+            summaries["ready"] = Copy(
+                zh="已整理个人报告。部分候选因重叠或待核对信息暂缓；仅符合条件的候选参与模拟组合。",
+                en="Your report is ready. Some candidates are held for overlap or missing details; "
+                   "only eligible candidates enter the simulated pack.",
+            )
         return Plan(
             id=identifier(),
             profile_version=state.profile.version,
@@ -236,11 +300,12 @@ class IntakeController:
             summary=summaries[status],
             insights=insights,
             products=products,
-            missing_fields=missing,
+            missing_fields=all_missing,
             review_rule_ids=reviews,
             total_cents=cost,
             daily_demo_units=units,
             exclusions=exclusions,
+            candidate_decisions=decisions,
             config_version=self.config.version,
             config_fingerprint=fingerprint,
             snapshot={

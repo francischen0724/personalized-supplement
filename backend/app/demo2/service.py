@@ -1,6 +1,7 @@
 """Transactional Demo 2 commands over the existing SQLite/PostgreSQL repository."""
 
 import json
+import re
 from datetime import timedelta
 
 from app.contracts import ContractError, validate_value
@@ -35,7 +36,7 @@ class IntakeService:
             c for p in catalog for o in p.quantity_policy.options for c in o.candidate_ids
         }
         if any(
-            r.candidate_id not in candidate_ids for r in self.config.rules if r.kind == "candidate"
+            r.candidate_id not in candidate_ids for r in self.config.rules if r.candidate_id
         ):
             raise ValueError("Demo 2 rule references an unknown catalog candidate")
         if {p.id for p in catalog} - self.config.product_labels.keys():
@@ -58,6 +59,7 @@ class IntakeService:
     def event(self, work, state, kind, **payload):
         event_kind = {
             "created": "state_changed",
+            "continued_from": "state_changed",
             "user_edit": "profile_updated",
             "skipped": "answer_received",
             "plan_generated": "recommendation_generated",
@@ -120,6 +122,52 @@ class IntakeService:
     def get(self, session_id):
         with self.repository.transaction(write=False) as work:
             return self.view(self.load(work, session_id))
+
+    def continue_latest(self, session_id, command):
+        """Explicit new assessment; preserve the old record and immutable plan snapshots."""
+        fingerprint = digest({"operation": "continue_latest", "command": command.model_dump(),
+                              "config": self.fingerprint})
+        with self.repository.transaction() as work:
+            cached = work.cached(session_id, command.request_id, fingerprint)
+            if cached:
+                return cached
+            old = self.load(work, session_id)
+            if old.profile.version != command.base_profile_version:
+                raise ServiceError(409, "STALE_PROFILE_VERSION", "资料已变化，请同步后继续。")
+            if old.demo2.pending_input:
+                raise ServiceError(409, "INPUT_REVIEW_REQUIRED", "请先处理上次输入。")
+            state = SessionRecord(id=identifier(), config_fingerprint=self.fingerprint,
+                demo2=IntakeState(config_snapshot=self.config.model_dump(mode="json")))
+            work.save(state)
+            values, unresolved = {}, {}
+            for key, value in old.profile.fields.items():
+                if key not in self.profiles.fields:
+                    continue
+                if value.status == "known":
+                    try:
+                        validate_value(self.profiles.fields[key], value.value)
+                        values[key] = value.value
+                    except ContractError:
+                        unresolved[key] = "ambiguous"
+                else:
+                    unresolved[key] = value.status
+            if values or unresolved:
+                self.profiles.commit(state, work, values, unresolved=unresolved, source="user_edit",
+                    raw_text=f"User requested continuation from assessment {old.id}; "
+                             "carried self-reports, not a new clinical confirmation.")
+            state.demo2.turns = [t.model_copy(deep=True) for t in old.demo2.turns]
+            state.demo2.plans = [p.model_copy(deep=True) for p in old.demo2.plans]
+            state.demo2.skipped = {k: v for k, v in old.demo2.skipped.items()
+                                  if k in unresolved}
+            state.demo2.attempts = {k: v for k, v in old.demo2.attempts.items()
+                                   if k in self.profiles.fields}
+            state.demo2.question = self.controller.select_question(state)
+            self.event(work, state, "continued_from", source_session_id=old.id,
+                       source_profile_version=old.profile.version)
+            work.save(state)
+            response = self.view(state)
+            work.remember(session_id, command.request_id, fingerprint, response)
+            return response
 
     def check(self, state, command):
         if state.config_fingerprint != self.fingerprint:
@@ -483,7 +531,13 @@ class IntakeService:
                     status = "ambiguous"
                 old = state.profile.get(key)
                 if status == "known" and old.status == "known" and old.value != item.value:
-                    if not item.correction:
+                    # A model's correction flag alone cannot silently overwrite a conflict.
+                    explicit = re.search(
+                        r"修改|更正|纠正|改成|改为|换成|说错|填错|写错|其实|实际|漏说|漏填|不再|已经停"
+                        r"|\b(actually|correct|correction|change|update|instead)\b|I meant",
+                        command.text, re.IGNORECASE,
+                    )
+                    if not item.correction or not explicit:
                         status = "conflicted"
                 if status == "known":
                     values[key] = item.value

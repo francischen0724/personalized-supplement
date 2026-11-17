@@ -1,10 +1,37 @@
 {
-  "version": "2.0.0",
+  "version": "2.1.0",
   "relationships": [
-    {"flag": "medicines_status", "details": ["medicine_details"], "absent_value": "none"},
-    {"flag": "allergies_status", "details": ["allergy_details"], "absent_value": "none"},
-    {"flag": "medical_conditions", "details": ["condition_details"], "absent_value": "none"},
-    {"flag": "supplements_status", "details": ["supplement_products", "supplement_label", "supplement_use", "supplement_supervision"], "absent_value": "none"}
+    {
+      "flag": "medicines_status",
+      "details": [
+        "medicine_details"
+      ],
+      "absent_value": "none"
+    },
+    {
+      "flag": "allergies_status",
+      "details": [
+        "allergy_details"
+      ],
+      "absent_value": "none"
+    },
+    {
+      "flag": "medical_conditions",
+      "details": [
+        "condition_details"
+      ],
+      "absent_value": "none"
+    },
+    {
+      "flag": "supplements_status",
+      "details": [
+        "supplement_products",
+        "supplement_label",
+        "supplement_use",
+        "supplement_supervision"
+      ],
+      "absent_value": "none"
+    }
   ],
   "demo_only": true,
   "max_unclear_answers": 2,
@@ -1224,6 +1251,90 @@
       "safety_critical": false,
       "purpose": "用户自述的精简优先考虑，仅用于模拟信息整理。Do not infer unmentioned facts.",
       "unit": null
+    },
+    {
+      "id": "supplement_ingredients",
+      "domain": "F07",
+      "label": "已有补剂的全部活性成分",
+      "label_en": "All active ingredients in existing supplements",
+      "value_type": "enum_list",
+      "options": {
+        "vitamin_c": "维生素 C",
+        "b12": "维生素 B12",
+        "omega3": "Omega-3 / 鱼油 / 藻油",
+        "vitamin_d": "维生素 D",
+        "calcium": "钙",
+        "iron": "铁",
+        "magnesium": "镁",
+        "zinc": "锌",
+        "other": "其他或未识别成分"
+      },
+      "options_en": {
+        "vitamin_c": "Vitamin C",
+        "b12": "Vitamin B12",
+        "omega3": "Omega-3 / fish or algae oil",
+        "vitamin_d": "Vitamin D",
+        "calcium": "Calcium",
+        "iron": "Iron",
+        "magnesium": "Magnesium",
+        "zinc": "Zinc",
+        "other": "Other or unidentified ingredients"
+      },
+      "minimum": null,
+      "maximum": null,
+      "min_items": 1,
+      "max_items": null,
+      "safety_critical": false,
+      "purpose": "逐候选模拟核对；必须来自明确自述，不从产品名称推断完整配方。",
+      "unit": null
+    },
+    {
+      "id": "supplement_inventory_complete",
+      "domain": "F07",
+      "label": "是否已列全所有补剂及活性成分",
+      "label_en": "Have all supplements and active ingredients been listed?",
+      "value_type": "enum",
+      "options": {
+        "yes": "已核对并列全",
+        "no": "尚未列全 / 标签不完整"
+      },
+      "options_en": {
+        "yes": "Checked and complete",
+        "no": "Incomplete inventory or label"
+      },
+      "minimum": null,
+      "maximum": null,
+      "min_items": 0,
+      "max_items": null,
+      "safety_critical": false,
+      "purpose": "逐候选模拟核对；必须来自明确自述，不从产品名称推断完整配方。",
+      "unit": null
+    },
+    {
+      "id": "supplement_review_flags",
+      "domain": "F07",
+      "label": "已有补剂的医嘱与不适情况",
+      "label_en": "Clinician direction and reactions for current supplements",
+      "value_type": "enum",
+      "options": {
+        "self_no_reaction": "均为自行选购，使用后无不适",
+        "clinician_directed": "有按医嘱使用的产品",
+        "reaction": "使用后曾出现不适",
+        "both": "有医嘱产品且曾出现不适"
+      },
+      "options_en": {
+        "self_no_reaction": "All self-selected; no unwanted effects",
+        "clinician_directed": "At least one clinician-directed product",
+        "reaction": "Experienced unwanted effects",
+        "both": "Clinician-directed and unwanted effects"
+      },
+      "minimum": null,
+      "maximum": null,
+      "min_items": 0,
+      "max_items": null,
+      "safety_critical": false,
+      "purpose": "逐候选模拟核对；必须来自明确自述，不从产品名称推断完整配方。",
+      "unit": null
     }
   ],
   "questions": [
@@ -1583,11 +1694,13 @@
     {
       "id": "Q17",
       "text": {
-        "zh": "请核对每份包含多少粒或多少量，以及每份各成分含量和单位。",
-        "en": "Please verify the serving size and the amount and unit of each ingredient per serving."
+        "zh": "请按标签列出所有已有补剂的活性成分、每份含量和单位；这些是否已覆盖你正在使用的全部产品？不清楚的部分可以跳过。",
+        "en": "List every active ingredient, amount and unit from your supplement labels. Does this cover all products you take? You can skip unknown details."
       },
       "targets": [
-        "supplement_label"
+        "supplement_label",
+        "supplement_ingredients",
+        "supplement_inventory_complete"
       ],
       "mode": "conditional",
       "priority": 0,
@@ -1635,7 +1748,8 @@
         "en": "Which products are clinician-directed, and have you experienced any unwanted effects after taking them?"
       },
       "targets": [
-        "supplement_supervision"
+        "supplement_supervision",
+        "supplement_review_flags"
       ],
       "mode": "conditional",
       "priority": 0,
@@ -2677,7 +2791,7 @@
     },
     {
       "id": "R_SUPPLEMENTS_STATUS",
-      "kind": "review",
+      "kind": "insight",
       "when": {
         "kind": "predicate",
         "field": "supplements_status",
@@ -2685,12 +2799,14 @@
         "value": "yes"
       },
       "message": {
-        "zh": "你提到了已有补剂，需要结合具体资料专业确认；模拟规则暂不新增补剂。",
-        "en": "Current supplements requires professional review of details; this simulation does not add supplements."
+        "zh": "已有补剂会逐项核对；有重叠或资料不足的候选暂缓，其他符合模拟条件的候选可继续评估。不会建议停用已有产品。",
+        "en": "Existing supplements are checked by candidate. Overlap or missing details hold the affected candidates; other eligible candidates can proceed in this simulation. No existing product is stopped."
       },
       "candidate_id": null,
       "score": 1,
       "source_ids": [
+        "S05",
+        "S16",
         "D01"
       ],
       "evidence_status": "simulation_not_approved"
@@ -2959,6 +3075,380 @@
         "D01"
       ],
       "evidence_status": "simulation_not_approved"
+    },
+    {
+      "id": "R_B12_DETAILS",
+      "kind": "eligibility",
+      "when": {
+        "kind": "any",
+        "clauses": [
+          {
+            "kind": "predicate",
+            "field": "supplements_status",
+            "operator": "eq",
+            "value": "none"
+          },
+          {
+            "kind": "all",
+            "clauses": [
+              {
+                "kind": "predicate",
+                "field": "supplements_status",
+                "operator": "eq",
+                "value": "yes"
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_inventory_complete",
+                "operator": "eq",
+                "value": "yes"
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_review_flags",
+                "operator": "eq",
+                "value": "self_no_reaction"
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_products",
+                "operator": "not_empty",
+                "value": null
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_label",
+                "operator": "not_empty",
+                "value": null
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_use",
+                "operator": "not_empty",
+                "value": null
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_supervision",
+                "operator": "not_empty",
+                "value": null
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_ingredients",
+                "operator": "not_empty",
+                "value": null
+              }
+            ]
+          }
+        ]
+      },
+      "message": {
+        "zh": "已有补剂清单、标签或医嘱与反应信息尚未明确，暂缓此候选；可继续补充。",
+        "en": "Current supplement inventory, labels or clinician/reaction information is incomplete. Hold this candidate pending clarification."
+      },
+      "candidate_id": "b12",
+      "score": 1,
+      "source_ids": [
+        "S05",
+        "S16",
+        "D01"
+      ],
+      "evidence_status": "simulation_not_approved"
+    },
+    {
+      "id": "R_B12_OVERLAP",
+      "kind": "candidate_hold",
+      "when": {
+        "kind": "all",
+        "clauses": [
+          {
+            "kind": "predicate",
+            "field": "supplements_status",
+            "operator": "eq",
+            "value": "yes"
+          },
+          {
+            "kind": "predicate",
+            "field": "supplement_ingredients",
+            "operator": "contains_any",
+            "value": [
+              "b12"
+            ]
+          }
+        ]
+      },
+      "message": {
+        "zh": "已有补剂含同类活性成分，本次不重复添加；不代表已有用量已满足需求。",
+        "en": "Existing supplements contain the same active ingredient. No duplicate is added; this does not establish adequate intake."
+      },
+      "candidate_id": "b12",
+      "score": 1,
+      "source_ids": [
+        "S05",
+        "S16",
+        "D01"
+      ],
+      "evidence_status": "simulation_not_approved"
+    },
+    {
+      "id": "R_B12_UNSUPPORTED",
+      "kind": "candidate_hold",
+      "when": {
+        "kind": "all",
+        "clauses": [
+          {
+            "kind": "predicate",
+            "field": "supplements_status",
+            "operator": "eq",
+            "value": "yes"
+          },
+          {
+            "kind": "predicate",
+            "field": "supplement_ingredients",
+            "operator": "contains_any",
+            "value": [
+              "other"
+            ]
+          }
+        ]
+      },
+      "message": {
+        "zh": "存在尚未识别的成分，需要进一步核对后再判断此候选。",
+        "en": "Unidentified ingredients require further review before considering this candidate."
+      },
+      "candidate_id": "b12",
+      "score": 1,
+      "source_ids": [
+        "S05",
+        "S16",
+        "D01"
+      ],
+      "evidence_status": "simulation_not_approved"
+    },
+    {
+      "id": "R_B12_SUPERVISION",
+      "kind": "candidate_hold",
+      "when": {
+        "kind": "all",
+        "clauses": [
+          {
+            "kind": "predicate",
+            "field": "supplements_status",
+            "operator": "eq",
+            "value": "yes"
+          },
+          {
+            "kind": "predicate",
+            "field": "supplement_review_flags",
+            "operator": "in",
+            "value": [
+              "clinician_directed",
+              "reaction",
+              "both"
+            ]
+          }
+        ]
+      },
+      "message": {
+        "zh": "存在医嘱使用或使用后不适，先专业确认，不自动调整已有产品。",
+        "en": "Clinician-directed use or unwanted effects require professional review; existing products are not changed."
+      },
+      "candidate_id": "b12",
+      "score": 1,
+      "source_ids": [
+        "S05",
+        "S16",
+        "D01"
+      ],
+      "evidence_status": "simulation_not_approved"
+    },
+    {
+      "id": "R_OMEGA3_DETAILS",
+      "kind": "eligibility",
+      "when": {
+        "kind": "any",
+        "clauses": [
+          {
+            "kind": "predicate",
+            "field": "supplements_status",
+            "operator": "eq",
+            "value": "none"
+          },
+          {
+            "kind": "all",
+            "clauses": [
+              {
+                "kind": "predicate",
+                "field": "supplements_status",
+                "operator": "eq",
+                "value": "yes"
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_inventory_complete",
+                "operator": "eq",
+                "value": "yes"
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_review_flags",
+                "operator": "eq",
+                "value": "self_no_reaction"
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_products",
+                "operator": "not_empty",
+                "value": null
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_label",
+                "operator": "not_empty",
+                "value": null
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_use",
+                "operator": "not_empty",
+                "value": null
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_supervision",
+                "operator": "not_empty",
+                "value": null
+              },
+              {
+                "kind": "predicate",
+                "field": "supplement_ingredients",
+                "operator": "not_empty",
+                "value": null
+              }
+            ]
+          }
+        ]
+      },
+      "message": {
+        "zh": "已有补剂清单、标签或医嘱与反应信息尚未明确，暂缓此候选；可继续补充。",
+        "en": "Current supplement inventory, labels or clinician/reaction information is incomplete. Hold this candidate pending clarification."
+      },
+      "candidate_id": "omega3",
+      "score": 1,
+      "source_ids": [
+        "S05",
+        "S16",
+        "D01"
+      ],
+      "evidence_status": "simulation_not_approved"
+    },
+    {
+      "id": "R_OMEGA3_OVERLAP",
+      "kind": "candidate_hold",
+      "when": {
+        "kind": "all",
+        "clauses": [
+          {
+            "kind": "predicate",
+            "field": "supplements_status",
+            "operator": "eq",
+            "value": "yes"
+          },
+          {
+            "kind": "predicate",
+            "field": "supplement_ingredients",
+            "operator": "contains_any",
+            "value": [
+              "omega3"
+            ]
+          }
+        ]
+      },
+      "message": {
+        "zh": "已有补剂含同类活性成分，本次不重复添加；不代表已有用量已满足需求。",
+        "en": "Existing supplements contain the same active ingredient. No duplicate is added; this does not establish adequate intake."
+      },
+      "candidate_id": "omega3",
+      "score": 1,
+      "source_ids": [
+        "S05",
+        "S16",
+        "D01"
+      ],
+      "evidence_status": "simulation_not_approved"
+    },
+    {
+      "id": "R_OMEGA3_UNSUPPORTED",
+      "kind": "candidate_hold",
+      "when": {
+        "kind": "all",
+        "clauses": [
+          {
+            "kind": "predicate",
+            "field": "supplements_status",
+            "operator": "eq",
+            "value": "yes"
+          },
+          {
+            "kind": "predicate",
+            "field": "supplement_ingredients",
+            "operator": "contains_any",
+            "value": [
+              "other"
+            ]
+          }
+        ]
+      },
+      "message": {
+        "zh": "存在尚未识别的成分，需要进一步核对后再判断此候选。",
+        "en": "Unidentified ingredients require further review before considering this candidate."
+      },
+      "candidate_id": "omega3",
+      "score": 1,
+      "source_ids": [
+        "S05",
+        "S16",
+        "D01"
+      ],
+      "evidence_status": "simulation_not_approved"
+    },
+    {
+      "id": "R_OMEGA3_SUPERVISION",
+      "kind": "candidate_hold",
+      "when": {
+        "kind": "all",
+        "clauses": [
+          {
+            "kind": "predicate",
+            "field": "supplements_status",
+            "operator": "eq",
+            "value": "yes"
+          },
+          {
+            "kind": "predicate",
+            "field": "supplement_review_flags",
+            "operator": "in",
+            "value": [
+              "clinician_directed",
+              "reaction",
+              "both"
+            ]
+          }
+        ]
+      },
+      "message": {
+        "zh": "存在医嘱使用或使用后不适，先专业确认，不自动调整已有产品。",
+        "en": "Clinician-directed use or unwanted effects require professional review; existing products are not changed."
+      },
+      "candidate_id": "omega3",
+      "score": 1,
+      "source_ids": [
+        "S05",
+        "S16",
+        "D01"
+      ],
+      "evidence_status": "simulation_not_approved"
     }
   ],
   "sources": [
@@ -3073,6 +3563,13 @@
       "title": "模拟评估框架 v0.1",
       "url": "不适用：本稿自拟",
       "note": "15 个信息域、50 道模板、必填性、P0—P3、分组、确认方法、成人演示边界和保守转审核策略均为设计提案，未经临床验证。"
+    },
+    {
+      "id": "S16",
+      "kind": "权威消费者资料",
+      "title": "FDA: Mixing Medications and Dietary Supplements",
+      "url": "https://www.fda.gov/consumers/consumer-updates/mixing-medications-and-dietary-supplements-can-endanger-your-health",
+      "note": "支持采集全部产品、药物和相互作用信息；不证明候选组合适用。候选准入与暂缓阈值是本项目模拟假设。"
     }
   ],
   "product_labels": {

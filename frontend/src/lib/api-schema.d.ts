@@ -135,6 +135,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo2/sessions/{session_id}/continue-latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continue Latest */
+        post: operations["continue_latest_api_demo2_sessions__session_id__continue_latest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/demo2/sessions/{session_id}/plans/{plan_id}/export": {
         parameters: {
             query?: never;
@@ -1258,6 +1275,10 @@ export interface components {
             exclusions: {
                 [key: string]: string[];
             };
+            /** Candidate Decisions */
+            candidate_decisions?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            }[];
             /** Config Version */
             config_version: string;
             /** Config Fingerprint */
@@ -1524,7 +1545,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "review" | "insight" | "candidate";
+            kind: "review" | "insight" | "candidate" | "eligibility" | "candidate_hold";
             /** When */
             when: components["schemas"]["Predicate"] | components["schemas"]["AllOf"] | components["schemas"]["AnyOf"];
             message: components["schemas"]["Copy"];
@@ -2125,6 +2146,41 @@ export interface operations {
         };
     };
     generate_api_demo2_sessions__session_id__plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeCommand"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    continue_latest_api_demo2_sessions__session_id__continue_latest_post: {
         parameters: {
             query?: never;
             header?: never;

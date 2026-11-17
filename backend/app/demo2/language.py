@@ -9,7 +9,7 @@ from app.language.contracts import ProviderResult
 
 
 class IntakePrompt:
-    version = "demo2-intake-v2.3"
+    version = "demo2-intake-v2.4"
 
     def __init__(self, config):
         self.config = config
@@ -56,6 +56,12 @@ string_list 存用户清晰描述的项目（可用原话），不得猜补剂�
 补剂颜色、包装、粉剂/冲剂外观不能识别产品名称、规格、成分或含量，不能覆盖或冲突化已知产品名。
 当前核对标签时，“紫色小袋，每天一包”只明确服用频率 supplement_use；
 supplement_label 仍 ambiguous/null，不能据颜色猜含量，不要把外观重新提取到 supplement_products。
+supplement_ingredients 记录所有明确列出的活性成分，不能从商品名猜完整配方，未识别成分用 other。
+supplement_inventory_complete=yes 必须明确说“全部产品和活性成分已经列全/只有这些”；
+只说“我吃维C”不能当作清单已完整。没有完整标签/还有产品没列出则 no。
+supplement_review_flags=self_no_reaction 必须同时明确自行选购且使用后无不适；
+只说“没有不适”不代表非医嘱；只说“自行购买”也不代表没有不适。医嘱、反应未知则保持未知。
+补剂详细文字 supplement_supervision 和对应的明确枚举可一起提取，不能漏掉其一。
 enum_list 是本次明确选定的完整选项集合；若只说“再加一个目标”，结合已保存目标组成完整集合，
 quote 仍用本次原话。如果无法明确目标，ambiguous。频率按字段选项范围映射，不猜数量。
 强化食品没有说明频率时不能假设 often；把加钙食品当作 B12 来源也不成立。

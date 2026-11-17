@@ -10,6 +10,8 @@ import { PackGlyph } from "../art";
 import { FieldEditor } from "./field-editor";
 import { PlanCard } from "./plan";
 import { IntakeProgress } from "./progress";
+import { Demo2Report } from "./report";
+import { useCart } from "@/lib/cart";
 
 const SESSION = "abl.demo2.session";
 const ACTION = "abl.demo2.action";
@@ -30,6 +32,8 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
   const [lastAction, setLastAction] = useState<SavedAction | null>(null);
   const [editor, setEditor] = useState<string | null>(null);
   const [moreField, setMoreField] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
   const starting = useRef(false);
   const scroll = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -37,6 +41,9 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
   function adopt(next: IntakeView) {
     current.current = next; setView(next); localStorage.setItem(SESSION, next.id);
   }
+  useEffect(() => { if (view?.id) setReportOpen(sessionStorage.getItem(`abl.demo2.report.${view.id}`) === "open"); }, [view?.id]);
+  useEffect(() => { if (view?.id) sessionStorage.setItem(`abl.demo2.report.${view.id}`, reportOpen ? "open" : "closed"); }, [reportOpen, view?.id]);
+  useEffect(() => { if (reportOpen) document.getElementById("intake-personal-report")?.scrollIntoView?.({ block: "start" }); }, [reportOpen]);
   function setAction(action: SavedAction | null) {
     setLastAction(action);
     if (action) sessionStorage.setItem(ACTION, JSON.stringify(action));
@@ -68,7 +75,10 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
     }
     void init(); return () => { active = false; };
   }, []);
-  useEffect(() => { bottom.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }); }, [view?.turns.length, view?.question?.id, busy]);
+  useEffect(() => {
+    if (reportOpen) scroll.current?.scrollTo?.({ top: scroll.current.scrollHeight, behavior: "smooth" });
+    else bottom.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  }, [view?.turns.length, view?.question?.id, busy, reportOpen]);
   useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false); }, [busy, onBusyChange]);
   useEffect(() => {
     if (autoStart && !loading && configuration && !view && !error && !lastAction && !starting.current) {
@@ -123,6 +133,7 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
     if (state.pending_input?.status === "failed") state = await discard();
     const next = await command("/messages", { text, question_id: state.question?.id || null }, "POST", state);
     if (!next.pending_input) updateDraft("");
+    if (next.plan && next.plan.id !== state.plan?.id) setReportOpen(true);
   }
   async function retryInput() {
     if (lastAction) {
@@ -164,6 +175,7 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
     </button>;
   }
   const activePlan = !blocked ? view?.plan : null;
+  const cart = useCart(activePlan?.id);
   const turns = view ? visibleTurns(view) : [];
   const skippedMissing = view?.missing_fields.filter(id => view.skipped[id]) || [];
   const questionKey = (q: IntakeView["question"] | undefined) => q ? JSON.stringify(q) : "";
@@ -173,9 +185,16 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
   const products = (activePlan?.products || []) as { id: string; name: { zh: string; en: string }; daily_demo_units: number }[];
   const opening = !view?.turns.length && !editor;
   function openPlan() {
-    if (!view || blocked) return;
-    if (!view.plan) attempt(command("/plan"));
-    else document.getElementById("intake-current-plan")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    if (!view || busy) return;
+    setReportOpen(true);
+    if (!view.plan && !blocked) attempt(command("/plan"));
+    else document.getElementById("intake-personal-report")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }
+  function openCart() { openPlan(); setCartOpen(true); }
+  function continueChat() {
+    setCartOpen(false);
+    document.getElementById("advisor-dialog")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    document.getElementById("advisor-message")?.focus({ preventScroll: true });
   }
   const info = <div className="intake-info">
     <p className="helper">{txt("明确的信息已直接保存，点击即可修改。两种评估分别保留进度。", "Clear information saves directly. Click to edit. Each assessment keeps its own progress.")}</p>
@@ -190,14 +209,16 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
       <button className="button secondary small" disabled={blocked} onClick={() => attempt(start())}>{txt("开始新的对话", "Start a new conversation")}</button></>}
   </div>;
   return <div className="advisor-workspace persona-intake intake-v2">
-    <WorkspaceBar title={s("titleChat")} switchLabel={s("switchToQuiz")} disabled={busy || !!lastAction} showReport={!!view && !blocked}
-      pack={{ count: products.length, onOpen: openPlan }} onHome={onHome} onSwitch={onSwitch} onReport={openPlan} info={info}/>
+    <WorkspaceBar title={reportOpen ? s("report") : s("titleChat")} switchLabel={s("switchToQuiz")} disabled={busy || !!lastAction} showReport={!!view}
+      pack={{ count: products.filter(p => !cart.state.skipped.includes(p.id)).length, onOpen: openCart }} onHome={onHome} onSwitch={onSwitch} onReport={openPlan} info={info}/>
     {error && <div className="global-error" role="alert"><p>{error}</p>
       {lastAction ? <button className="button secondary small" onClick={() => attempt(retryInput())} disabled={busy}>{txt("重试同一次操作", "Retry same action")}</button>
         : <button className="text-button" onClick={() => void sync()} disabled={busy}><RefreshCw size={15}/>{txt("重新连接 / 同步进度", "Reconnect / sync progress")}</button>}</div>}
-    {view?.configuration_changed && <div className="notice amber">{txt("规则配置已更新。历史信息仍可查看，请开始新对话体验新规则。", "Rules have changed. History remains readable; start a new conversation to use the new rules.")}
-      <button className="text-button" disabled={busy || !!lastAction} onClick={() => attempt(start())}>{txt("开始新的对话", "Start a new conversation")}</button></div>}
-    <div className="advisor-layout chat-layout assessment-only guided-assessment">
+    {view?.configuration_changed && <div className="notice amber">{txt("模拟规则已更新。可沿用已保存资料进入新版评估；原会话和历史方案保留。", "Simulation rules changed. Continue in a new assessment with your saved information; the original conversation and plans remain available.")}
+      <button className="text-button" disabled={busy || !!lastAction || !!view.pending_input} onClick={() => attempt(command("/continue-latest"))}>{txt("沿用资料进入新版评估 · 写入", "Continue with saved information · Write")}</button></div>}
+    {reportOpen && view && <Demo2Report view={view} plan={activePlan || null} locale={locale} disabled={blocked} cartOpen={cartOpen}
+      onCloseCart={() => setCartOpen(false)} onChat={continueChat} onEdit={id => { setEditor(id); continueChat(); }} onGenerate={() => attempt(command("/plan"))}/>}
+    <div className={`advisor-layout chat-layout assessment-only guided-assessment${reportOpen ? " intake-report-chat" : ""}`}>
       <section className="advisor-conversation" aria-label={txt("营养评估对话", "Nutrition assessment chat")} id="advisor-dialog">
         <IntakeProgress view={view} locale={locale}/>
         <div className={'conversation-scroll' + (opening ? ' opening-conversation' : '')} ref={scroll}>
@@ -241,7 +262,7 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
                   {view.status === "review" && <p>{txt("“需要专业确认”是当前模拟规则对方案的限制，不表示你还必须回答这些已跳过的问题。可以查看当前整理摘要。", "Professional review is a restriction on the simulated plan, not a requirement to answer skipped questions. You can view the current overview.")}</p>}
                 </details>}
                 {!activePlan && view.history.length > 0 && <p className="notice stale">{view.pending_input || lastAction ? txt("这条消息仍待处理，完成后将同步当前方案。", "This input is pending. The current plan will be synchronized afterwards.") : txt("画像已更新，旧方案仅保留在历史中。可以继续补充资料，或按当前信息重新生成。", "Your profile changed. The old plan is kept in history. Continue adding information, or regenerate using the current profile.")}</p>}
-                {activePlan && <div id="intake-current-plan"><PlanCard plan={activePlan} config={view.config} locale={locale} sessionId={view.id}/></div>}
+                {activePlan && !reportOpen && <div id="intake-current-plan"><PlanCard plan={activePlan} config={view.config} locale={locale} sessionId={view.id}/></div>}
                 {view.history.filter(p => p.id !== activePlan?.id).length > 0 && <details className="intake-history"><summary>{txt("历史方案", "Previous plans")}</summary>
                   {view.history.filter(p => p.id !== activePlan?.id).slice().reverse().map(p => <PlanCard key={p.id} plan={p} config={view.config} locale={locale} sessionId={view.id} historical/>)}</details>}
               </>}
@@ -274,7 +295,7 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
           </details>
         </div></section>}
       </section>
-      <aside className="pack-progress" aria-label={txt("你的每日营养包", "Your daily pack")}>
+      {!reportOpen && <aside className="pack-progress" aria-label={txt("你的每日营养包", "Your daily pack")}>
         <div className="pack-progress-head"><PackGlyph size={52} fill="#FFFFFF"/><div><h2>{s("packTitle")}</h2><p>{activePlan ? txt("根据本次已记录的信息", "Based on your saved information") : txt("随着了解，逐步准备", "Taking shape as we learn")}</p></div></div>
         {activePlan ? <div className="intake-pack-result"><p>{activePlan.summary[locale]}</p>
           {products.map(product => <div key={product.id} className="intake-pack-item"><strong>{product.name[locale]}</strong><small>{txt("模拟商品 · 非实际服用建议", "Fictional product · Not dosing advice")}</small></div>)}
@@ -285,7 +306,7 @@ export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange,
           {view && <button className="button primary full pack-progress-open" disabled={blocked || !!editor} onClick={openPlan}>{txt("查看初步方案", "View initial plan")}<ArrowRight size={16}/></button>}
           <p className="pack-progress-note">{txt("仅按当前信息生成模拟整理；未明确的信息不会视为没有风险。", "A simulation based on current information. Unknown information is never treated as no risk.")}</p>
         </>}
-      </aside>
+      </aside>}
     </div>
   </div>;
 }

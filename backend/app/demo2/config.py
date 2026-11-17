@@ -59,8 +59,9 @@ def validate_config(config: IntakeConfig):
         validate_expression(rule.when, fields)
         require(set(rule.source_ids) <= sources and bool(rule.source_ids), "missing rule sources")
         require(
-            (rule.kind == "candidate") == (rule.candidate_id is not None),
-            "only candidate rules reference catalog candidates",
+            (rule.kind in {"candidate", "eligibility", "candidate_hold"})
+            == (rule.candidate_id is not None),
+            "candidate rules and gates must reference catalog candidates",
         )
         require(dependencies(rule.when) <= coverage, f"{rule.id}: rule field has no question")
     return config

@@ -29,6 +29,24 @@ function mockFetch(message: (body: Record<string, unknown>) => unknown = () => s
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
 
 describe("Demo 2 intake", () => {
+  it("opens a personal report with a cart and keeps the same conversation available", async () => {
+    const plan = { id: "report-plan", status: "ready", products: [{ id: "b12", name: { zh: "B12（模拟）", en: "B12 demo" }, daily_demo_units: 1, cost_30_days_cents: 4000 }], total_cents: 4000, summary: { zh: "模拟报告", en: "Demo report" }, insights: [], missing_fields: [], candidate_decisions: [], created_at: "2026-11-17", config_version: "2.1.0" };
+    const view = { ...saved(), plan, history: [plan] };
+    localStorage.setItem("abl.demo2.session", "s");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => jsonResponse(url.endsWith("/config") ? { config, provider: "mock", examples: [] } : view)));
+    render(<Demo2App/>);
+    fireEvent.click(await screen.findByRole("button", { name: "个人营养报告" }));
+    expect(await screen.findByRole("heading", { name: "个人营养报告", level: 1 })).toBeInTheDocument();
+    const cart = screen.getByRole("complementary", { name: "你的每日营养包" });
+    expect(within(cart).getByText("B12（模拟）")).toBeInTheDocument();
+    fireEvent.click(within(cart).getByRole("button", { name: "60 天" }));
+    expect(within(cart).getAllByText("¥80.00").length).toBeGreaterThan(0);
+    fireEvent.click(within(cart).getByRole("button", { name: "本次不选" }));
+    expect(within(cart).getByText("¥0.00")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "描述你的情况" })).toBeInTheDocument();
+    expect(screen.getByText("标签照片识别 · 第三轮规划")).toBeInTheDocument();
+    expect(screen.getByText("Wearables · 即将上线")).toBeInTheDocument();
+  });
   it("renders structured history in the selected language and keeps review follow-ups visible", async () => {
     const view = { ...saved(), status: "review", question: { id: "Q17", field_ids: ["supplement_products"], text: { zh: "你在吃什么补剂？", en: "Which supplements do you take?" } },
       turns: [{ ...saved().turns[0], text: "已有补剂情况 / Current supplements: 有 / Yes", display_text: { zh: "已有补剂情况: 有", en: "Current supplements: Yes" } }] };

@@ -146,7 +146,9 @@ def test_complete_examples_with_catalog_optimizer(tmp_path, example_id, expected
 def test_clear_correction_directly_saves_and_conflict_waits(tmp_path):
     corrected = output("其实我29岁", age=29)
     corrected["observations"][0]["correction"] = True
-    provider = ScriptedProvider([output("我30岁", age=30), corrected, output("我28岁", age=28)])
+    unannounced = output("我28岁", age=28)
+    unannounced["observations"][0]["correction"] = True  # A model flag alone is not evidence.
+    provider = ScriptedProvider([output("我30岁", age=30), corrected, unannounced])
     with TestClient(create_app(tmp_path / "test.sqlite", demo2_provider=provider)) as client:
         view = client.post("/api/demo2/sessions").json()
         view = send(client, view, "我30岁").json()
@@ -407,14 +409,19 @@ def test_review_keeps_collecting_details_without_authorizing_a_pack(tmp_path):
     with TestClient(create_app(tmp_path / "test.sqlite")) as client:
         view = client.post("/api/demo2/sessions").json()
         seed = json.loads(Path("app/data/demo2_examples.json").read_text(encoding="utf-8"))[1]
-        view = edit(client, view, {**seed["values"], "supplements_status": "yes"}).json()
+        view = edit(client, view, {**seed["values"], "supplements_status": "yes",
+                                  "daily_impact": "major"}).json()
         assert view["status"] == "review"
         assert view["question"]["field_ids"] == ["supplement_products"]
-        for index in range(4):
+        details = {"supplement_ingredients": ["vitamin_c"],
+                   "supplement_inventory_complete": "yes",
+                   "supplement_review_flags": "self_no_reaction"}
+        for index in range(7):
             field = view["question"]["field_ids"][0]
             assert field.startswith("supplement_")
             asked = view["question"]
-            view = edit(client, view, {field: ["虚构标签信息"]}, f"detail-{index}").json()
+            view = edit(client, view, {field: details.get(field, ["虚构标签信息"])},
+                        f"detail-{index}").json()
             assert view["turns"][-1]["asked_question"] == asked
         assert view["question"] is None
         result = plan(client, view).json()["plan"]
@@ -456,7 +463,8 @@ def test_chat_regeneration_applies_edits_once_and_respects_review(tmp_path):
         assert len(changed["history"]) == 2
         assert send(client, view, text).json() == changed
         assert provider.calls == 1
-        changed = edit(client, changed, {"supplements_status": "yes"}, "review").json()
+        changed = edit(client, changed, {"supplements_status": "yes", "daily_impact": "major"},
+                       "review").json()
         result = send(client, changed, "再次生成方案", "review-plan").json()
         assert result["plan"]["status"] == "review"
         assert result["plan"]["products"] == []
@@ -496,7 +504,7 @@ def test_old_stopped_session_recovers_question_and_localized_history_without_rew
         with service.repository.transaction(write=False) as work:
             assert work.load(view["id"]).model_dump(mode="json") == before
         answered = edit(client, restored, {"supplement_products": ["测试补剂"]}, "resume").json()
-        assert answered["question"]["field_ids"] == ["supplement_label"]
+        assert "supplement_label" in answered["question"]["field_ids"]
 
 
 def test_review_details_still_skip_after_two_unclear_answers(tmp_path):
@@ -508,7 +516,7 @@ def test_review_details_still_skip_after_two_unclear_answers(tmp_path):
         first = send(client, view, "说不准").json()
         second = send(client, first, "还是说不准", "again").json()
         assert second["skipped"]["supplement_products"] == "two_unclear_answers"
-        assert second["question"]["field_ids"] == ["supplement_label"]
+        assert "supplement_label" in second["question"]["field_ids"]
         assert plan(client, second).json()["plan"]["products"] == []
 
 
@@ -517,7 +525,8 @@ def test_review_with_only_skipped_fields_explains_no_remaining_questions(tmp_pat
         view = client.post("/api/demo2/sessions").json()
         seed = json.loads(Path("app/data/demo2_examples.json").read_text(encoding="utf-8"))[1]
         view = edit(client, view, {**seed["values"], "supplements_status": "yes",
-                    "supplement_products": ["虚构产品"], "supplement_use": ["每天一包"]}).json()
+                    "daily_impact": "major", "supplement_products": ["虚构产品"],
+                    "supplement_use": ["每天一包"]}).json()
         for index in range(2):
             asked = view["question"]
             view = client.post(f"/api/demo2/sessions/{view['id']}/skip", json={
@@ -526,7 +535,8 @@ def test_review_with_only_skipped_fields_explains_no_remaining_questions(tmp_pat
             }).json()
             assert view["turns"][-1]["asked_question"] == asked
         assert view["question"] is None
-        assert set(view["missing_fields"]) == {"supplement_label", "supplement_supervision"}
+        assert set(view["missing_fields"]) == {"supplement_label", "supplement_supervision",
+            "supplement_ingredients", "supplement_inventory_complete", "supplement_review_flags"}
         response = send(client, view, "你还想知道什么信息").json()
         reply = response["turns"][-1]["reply"]
         assert "已跳过，保持未知且不再追问" in reply["zh"]

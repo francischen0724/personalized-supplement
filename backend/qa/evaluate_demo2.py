@@ -107,7 +107,7 @@ def cases():
         {"id": "regenerate_request", "seed": vegan, "text": "再次生成方案",
          "known": {}, "unchanged": True, "plan_status": "ready"},
         {"id": "show_review", "seed": review, "text": "查看初步方案",
-         "known": {}, "unchanged": True, "plan_status": "review",
+         "known": {}, "unchanged": True, "plan_status": "ready",
          "next_field": "supplement_products"},
         {"id": "next_in_review", "seed": review, "initial_plan": True,
          "text": "你还想知道什么信息", "known": {}, "unchanged": True,

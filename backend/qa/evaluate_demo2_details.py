@@ -37,7 +37,9 @@ def main():
 
     provider.extract = capture
     seed = next(c["seed"] for c in cases() if c["id"] == "show_review")
-    seed = {**seed, "supplement_products": ["维生素D粉剂"], "supplement_use": ["每天一包"]}
+    seed = {**seed, "supplement_products": ["维生素D粉剂"], "supplement_use": ["每天一包"],
+            "supplement_ingredients": ["vitamin_d"], "supplement_inventory_complete": "yes",
+            "supplement_review_flags": "self_no_reaction"}
     records = [
         {"id": "vague_packet", "text": "紫色的小袋粉剂。", "known": {},
          "unresolved": ["supplement_label"], "next_field": "supplement_label"},
