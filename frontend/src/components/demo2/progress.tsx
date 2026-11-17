@@ -15,9 +15,11 @@ export function IntakeProgress({ view, locale, sidebar = false }: { view: Intake
     const fields = view?.config.fields.filter(f => group.domains.includes(f.domain)) || [];
     const known = fields.filter(f => view?.profile.fields?.[f.id]?.status === "known");
     const missing = fields.filter(f => view?.missing_fields.includes(f.id));
+    const skipped = missing.filter(f => view?.skipped[f.id]);
+    const pending = missing.filter(f => !view?.skipped[f.id]);
     const current = fields.some(f => view?.question?.field_ids.includes(f.id));
     const done = Boolean(view && known.length && !missing.length);
-    return { ...group, known, missing, current, done, state: done ? "done" : current ? "current" : "waiting" };
+    return { ...group, known, missing, skipped, pending, current, done, state: done ? "done" : current ? "current" : "waiting" };
   });
   const saved = Object.values(view?.profile.fields || {}).filter(v => v.status === "known").length;
   if (sidebar) return <ol className="pack-progress-list">{stages.map(stage => <li key={stage.id} data-state={stage.state}>
@@ -25,7 +27,8 @@ export function IntakeProgress({ view, locale, sidebar = false }: { view: Intake
     <span className="pack-progress-text"><strong>{stage[locale]}</strong><span>
       {stage.known.slice(0, 2).map(f => `${fieldLabel(f, locale)}: ${fieldValue(f, view?.profile.fields?.[f.id]?.value, locale)}`).join(" · ")
         || (stage.current ? (locale === "zh" ? "正在了解" : "In progress") : (locale === "zh" ? "按需补充" : "As needed"))}
-    </span>{stage.missing.length > 0 && <span>{locale === "zh" ? `待明确 ${stage.missing.length} 项` : `${stage.missing.length} unresolved`}</span>}</span>
+    </span>{stage.pending.length > 0 && <span>{locale === "zh" ? `待补充 ${stage.pending.length} 项` : `${stage.pending.length} to clarify`}</span>}
+      {stage.skipped.length > 0 && <span>{locale === "zh" ? `已跳过 ${stage.skipped.length} 项 · 保持未知` : `${stage.skipped.length} skipped · Still unknown`}</span>}</span>
   </li>)}</ol>;
   return <div className="stage-track" style={{ "--stage-count": 4 } as CSSProperties}>
     <ol className="stage-track-steps" aria-label={locale === "zh" ? "信息整理进度" : "Information progress"}>

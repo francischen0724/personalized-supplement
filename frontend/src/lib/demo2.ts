@@ -33,7 +33,6 @@ export function parseFieldInput(field: IntakeField, input: string): unknown {
 }
 
 export function visibleTurns(view: IntakeView) {
-  // Discarded attempts remain in the server audit, but do not duplicate a successfully retried bubble.
-  return view.turns.filter((turn, index) => turn.status !== "discarded" ||
-    !view.turns.slice(index + 1).some(later => later.text === turn.text));
+  // Retain failed/discarded messages too: a retry must not erase the conversation.
+  return view.turns;
 }

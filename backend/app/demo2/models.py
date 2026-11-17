@@ -110,6 +110,7 @@ class Turn(Contract):
     status: Literal["processing", "completed", "failed", "discarded"]
     saved_fields: list[str] = Field(default_factory=list)
     unresolved_fields: list[str] = Field(default_factory=list)
+    asked_question: IntakeQuestion | None = None
     question: IntakeQuestion | None = None
     created_at: str
     reason_code: str | None = None

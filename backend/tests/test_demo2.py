@@ -63,6 +63,7 @@ def test_clear_multi_field_statement_saves_without_confirmation(tmp_path):
         assert saved["profile"]["fields"]["sleep_hours"]["value"] == 6
         assert saved["profile"]["fields"]["age"]["confirmed"] is True
         assert saved["question"]["id"] == "Q03"
+        assert saved["turns"][0]["asked_question"] == view["question"]
         assert not saved["pending_input"]
         assert send(client, view, text).json() == saved
         assert provider.calls == 1
@@ -412,7 +413,9 @@ def test_review_keeps_collecting_details_without_authorizing_a_pack(tmp_path):
         for index in range(4):
             field = view["question"]["field_ids"][0]
             assert field.startswith("supplement_")
+            asked = view["question"]
             view = edit(client, view, {field: ["虚构标签信息"]}, f"detail-{index}").json()
+            assert view["turns"][-1]["asked_question"] == asked
         assert view["question"] is None
         result = plan(client, view).json()["plan"]
         assert result["status"] == "review" and result["products"] == []
@@ -507,3 +510,27 @@ def test_review_details_still_skip_after_two_unclear_answers(tmp_path):
         assert second["skipped"]["supplement_products"] == "two_unclear_answers"
         assert second["question"]["field_ids"] == ["supplement_label"]
         assert plan(client, second).json()["plan"]["products"] == []
+
+
+def test_review_with_only_skipped_fields_explains_no_remaining_questions(tmp_path):
+    with TestClient(create_app(tmp_path / "test.sqlite")) as client:
+        view = client.post("/api/demo2/sessions").json()
+        seed = json.loads(Path("app/data/demo2_examples.json").read_text(encoding="utf-8"))[1]
+        view = edit(client, view, {**seed["values"], "supplements_status": "yes",
+                    "supplement_products": ["虚构产品"], "supplement_use": ["每天一包"]}).json()
+        for index in range(2):
+            asked = view["question"]
+            view = client.post(f"/api/demo2/sessions/{view['id']}/skip", json={
+                "request_id": f"skip-{index}", "base_profile_version": view["profile"]["version"],
+                "question_id": asked["id"], "reason": "declined",
+            }).json()
+            assert view["turns"][-1]["asked_question"] == asked
+        assert view["question"] is None
+        assert set(view["missing_fields"]) == {"supplement_label", "supplement_supervision"}
+        response = send(client, view, "你还想知道什么信息").json()
+        reply = response["turns"][-1]["reply"]
+        assert "已跳过，保持未知且不再追问" in reply["zh"]
+        assert "不表示必须回答已跳过的问题" in reply["zh"]
+        assert "待补充：" not in reply["zh"]
+        assert response["attempts"] == view["attempts"]
+        assert plan(client, response).json()["plan"]["products"] == []

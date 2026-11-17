@@ -15,7 +15,7 @@ const initial = (): IntakeView => ({ id: "s", profile: { version: 0, fields: {} 
 function saved(): IntakeView {
   return { ...initial(), profile: { version: 1, fields: { age: { status: "known", value: 30, confirmed: true } } },
     question: { id: "Q03", text: { zh: "孕哺或备孕情况？", en: "Life stage?" }, field_ids: ["life_stage"], clarification: false },
-    turns: [{ id: "t", text: "我30岁", reply: { zh: "已记录 1 项明确信息。", en: "Saved 1 field." }, status: "completed", saved_fields: ["age"], created_at: "2026-11-16" }] };
+    turns: [{ id: "t", text: "我30岁", asked_question: initial().question, reply: { zh: "已记录 1 项明确信息。", en: "Saved 1 field." }, status: "completed", saved_fields: ["age"], created_at: "2026-11-16" }] };
 }
 const jsonResponse = (payload: unknown, status = 200) => ({ ok: status < 400, status, json: async () => payload });
 function mockFetch(message: (body: Record<string, unknown>) => unknown = () => saved()) {
@@ -51,6 +51,7 @@ describe("Demo 2 intake", () => {
     fireEvent.click(screen.getByRole("button", { name: "发送并记录" }));
     await screen.findByText("已记录 1 项明确信息。");
     expect(screen.getByRole("heading", { name: "孕哺或备孕情况？" })).toBeInTheDocument();
+    expect(within(screen.getByLabelText("聊天记录")).getByText("你今年多少岁？")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^确认/ })).not.toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "描述你的情况" })).toHaveValue("");
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/messages"))).toHaveLength(1);
@@ -115,10 +116,33 @@ describe("Demo 2 intake", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith(0));
   });
 
-  it("does not render a discarded retry as a second copy of the same message", () => {
+  it("preserves discarded attempts in the conversation history", () => {
     const view = saved();
     view.turns.unshift({ ...view.turns[0], id: "failed", status: "discarded" });
-    expect(visibleTurns(view)).toHaveLength(1);
+    expect(visibleTurns(view)).toHaveLength(2);
+  });
+
+  it("restores past assistant questions in order and separates skipped items from follow-ups", async () => {
+    const labelQuestion = { id: "Q17", text: { zh: "请核对标签含量", en: "Check the label amounts" }, field_ids: ["supplement_label"], clarification: false };
+    const nextQuestion = { id: "Q19", text: { zh: "是否按医嘱使用？", en: "Is it clinician-directed?" }, field_ids: ["supplement_supervision"], clarification: false };
+    const view = { ...saved(), status: "review", question: null, missing_fields: ["supplement_label", "supplement_supervision"],
+      skipped: { supplement_label: "declined", supplement_supervision: "declined" },
+      turns: [
+        { ...saved().turns[0], question: labelQuestion },
+        { ...saved().turns[0], id: "skip1", text: "先跳过标签", question: nextQuestion },
+        { ...saved().turns[0], id: "skip2", text: "医嘱情况暂不提供", question: null },
+      ] };
+    localStorage.setItem("abl.demo2.session", "s");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => jsonResponse(url.endsWith("/config") ? { config, provider: "mock", examples: [] } : view)));
+    render(<Demo2App/>);
+    const history = await screen.findByLabelText("聊天记录");
+    expect(within(history).getByText("请核对标签含量")).toBeInTheDocument();
+    expect(history.textContent!.indexOf("请核对标签含量")).toBeLessThan(history.textContent!.indexOf("先跳过标签"));
+    expect(history.textContent!.indexOf("是否按医嘱使用？")).toBeLessThan(history.textContent!.indexOf("医嘱情况暂不提供"));
+    expect(within(screen.getByRole("complementary")).getByText("已跳过 2 项 · 保持未知")).toBeInTheDocument();
+    expect(screen.queryByText("待明确 2 项")).toBeNull();
+    expect(screen.getByText(/已跳过的信息不会重复询问/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "暂不提供" })).toBeNull();
   });
 
   it("edits through My information, removes the current pack and generates from the new profile", async () => {

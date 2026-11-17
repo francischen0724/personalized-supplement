@@ -1660,6 +1660,7 @@ export interface components {
             saved_fields?: string[];
             /** Unresolved Fields */
             unresolved_fields?: string[];
+            asked_question?: components["schemas"]["IntakeQuestion"] | null;
             question?: components["schemas"]["IntakeQuestion"] | null;
             /** Created At */
             created_at: string;

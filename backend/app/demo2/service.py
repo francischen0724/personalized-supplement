@@ -175,6 +175,7 @@ class IntakeService:
 
     def edit(self, session_id, command):
         def action(work, state):
+            asked_question = self.controller.select_question(state)
             values, unresolved = dict(command.updates), {}
             self.profiles.check_values(values)
             self.reconcile(state, values, unresolved)
@@ -192,6 +193,7 @@ class IntakeService:
                     saved_fields=sorted(values),
                     unresolved_fields=sorted(unresolved),
                     created_at=now().isoformat(),
+                    asked_question=asked_question,
                     question=self.controller.select_question(state),
                 )
             )
@@ -229,6 +231,7 @@ class IntakeService:
                         en="Skipped. Kept unknown; this will not be asked again.",
                     ),
                     unresolved_fields=question.field_ids,
+                    asked_question=question,
                     created_at=now().isoformat(),
                     question=self.controller.select_question(state),
                 )
@@ -344,6 +347,7 @@ class IntakeService:
                     Turn(
                         id=command.request_id,
                         text=command.text,
+                        asked_question=question,
                         reply=Copy(zh="正在整理…", en="Organizing…"),
                         status="processing",
                         created_at=now().isoformat(),
@@ -547,13 +551,17 @@ class IntakeService:
             zh.append("当前需要专业确认，暂不自动新增补剂；仍可继续补充资料。")
             en.append("Professional review is needed, so no supplements will be added "
                       "automatically. We can still collect information.")
-        if missing:
-            zh.append("尚未明确或需要调整：" + "、".join(
-                self.profiles.fields[k].label for k in missing
-            ) + "。")
-            en.append("Unresolved or needs adjustment: " + ", ".join(
-                self.profiles.fields[k].label_en for k in missing
-            ) + ".")
+        skipped = [k for k in missing if k in state.demo2.skipped]
+        remaining = [k for k in missing if k not in state.demo2.skipped]
+        for keys, prefix_zh, prefix_en in [
+            (remaining, "待补充：", "To clarify: "),
+            (skipped, "已跳过，保持未知且不再追问：", "Skipped; still unknown, not asked again: "),
+        ]:
+            if keys:
+                zh.append(prefix_zh + "、".join(self.profiles.fields[k].label for k in keys) + "。")
+                en.append(prefix_en + ", ".join(
+                    self.profiles.fields[k].label_en for k in keys
+                ) + ".")
         if question:
             if explain:
                 domains = {self.profiles.fields[k].domain for k in question.field_ids}
@@ -563,11 +571,16 @@ class IntakeService:
             zh.append("接下来先了解：" + question.text.zh)
             en.append("Next: " + question.text.en)
         elif missing:
-            zh.append("这些项目已跳过或超出当前支持范围，不会反复追问。"
-                      "你可以主动补充或在“我的信息”修改，也可以查看当前摘要。")
-            en.append("These items were skipped or exceed the supported scope. "
-                      "They will not be asked repeatedly. Add details, edit My information, "
-                      "or view the current overview.")
+            if remaining:
+                zh.append("其余未明确项目前没有适用的补问题目。")
+                en.append("No applicable follow-up is currently configured "
+                          "for the other unresolved items.")
+            if reviews:
+                zh.append("需要专业确认是当前模拟规则对方案的限制，不表示必须回答已跳过的问题。")
+                en.append("Professional review restricts the simulated plan; "
+                          "it does not require answers to skipped questions.")
+            zh.append("你可以主动补充或在“我的信息”修改，也可以查看当前摘要。")
+            en.append("Add details, edit My information, or view the current overview.")
         else:
             zh.append("当前需要的信息已齐，无需继续补问。可以查看"
                       + ("专业沟通摘要。" if reviews else "或重新生成模拟初步方案。"))

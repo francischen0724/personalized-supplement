@@ -9,7 +9,7 @@ from app.language.contracts import ProviderResult
 
 
 class IntakePrompt:
-    version = "demo2-intake-v2.2"
+    version = "demo2-intake-v2.3"
 
     def __init__(self, config):
         self.config = config
@@ -35,7 +35,14 @@ current_workflow 说明当前缺口和审核状态，只用于理解请求，不
 明确表示“想了解补剂 / 想了解整体营养”但没有具体方向时，goals=["general"]；
 这只是探索意向，不代表需要补剂，也不能据此补出任何营养素目标。
 status=known 仅限明确值；ambiguous 表示不够具体或多种解释；conflicted 表示本次自相矛盾；
-unknown 表示用户明确不知道/不清楚；declined 表示明确拒绝/跳过。后三者 value=null。
+unknown 表示用户明确不知道/不清楚；declined 表示明确拒绝/跳过。
+只有 known 可以有非空 value；ambiguous、conflicted、unknown、declined 四种都必须 value=null，
+不够确定的描述只放在 quote 中，绝不能给 ambiguous 附上候选 value。
+没提到含量不等于说不知道：答了外观但未说清成分或含量是 ambiguous；
+明确“不知道/无法确定含量”才是 unknown。
+“可以跳过这个问题吗/能不能先不填/这题暂不提供”是礼貌的跳过请求：intent=answer，
+对当前题字段输出 declined，value=null；即使后面同时问“为什么还没跳过”也先执行跳过。
+仅解释如何跳过、假设跳过、引用他人要求或说“不要跳过”不能当作跳过请求。
 correction=true 仅限明确纠正，如“改成/我刚才说错了/其实…/I meant/actually”。
 与已保存值不一致但不是明确纠正时交给服务器澄清，不能假装纠正。
 用户只回答“没有”时，只能映射当前题清楚列出的字段，绝不能推广到其他安全问题。
@@ -46,6 +53,9 @@ life_stage 不根据性别、称谓推断；必须明确自述。明确“这些
 budget_scope 只有明确提到新方案或包含已有补剂时提取。0预算/0份数是有效值。
 年龄按明确实岁，睡眠小时不从“作息正常/不睡觉”猜测；“睡6-8小时”是 ambiguous。
 string_list 存用户清晰描述的项目（可用原话），不得猜补剂成分、单位、剂量或疾病。
+补剂颜色、包装、粉剂/冲剂外观不能识别产品名称、规格、成分或含量，不能覆盖或冲突化已知产品名。
+当前核对标签时，“紫色小袋，每天一包”只明确服用频率 supplement_use；
+supplement_label 仍 ambiguous/null，不能据颜色猜含量，不要把外观重新提取到 supplement_products。
 enum_list 是本次明确选定的完整选项集合；若只说“再加一个目标”，结合已保存目标组成完整集合，
 quote 仍用本次原话。如果无法明确目标，ambiguous。频率按字段选项范围映射，不猜数量。
 强化食品没有说明频率时不能假设 often；把加钙食品当作 B12 来源也不成立。
