@@ -20,7 +20,7 @@ export function FieldEditor({ field, value, locale, disabled, onSave, onClose }:
       <option value="">{locale === "zh" ? "请选择" : "Choose"}</option>
       {Object.entries(options).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select> : field.value_type === "enum_list" ? <fieldset id={id} className="d2-checks">
-      <legend className="d2-sr">{fieldLabel(field, locale)}</legend>
+      <legend className="sr-only">{fieldLabel(field, locale)}</legend>
       {Object.entries(options).map(([key, label]) => <label key={key}><input type="checkbox" checked={list.includes(key)} disabled={disabled}
         onChange={e => setDraft((e.target.checked ? [...list, key] : list.filter(v => v !== key)).join("\n"))} />{label}</label>)}
     </fieldset> : field.value_type.endsWith("_list") ? <textarea id={id} value={draft} rows={3} disabled={disabled}
@@ -29,7 +29,7 @@ export function FieldEditor({ field, value, locale, disabled, onSave, onClose }:
       min={field.minimum ?? undefined} max={field.maximum ?? undefined} step={field.value_type === "integer" ? 1 : "any"}
       onChange={e => setDraft(e.target.value)} />}
     {error && <p role="alert" className="d2-error">{locale === "zh" ? "请检查选项或数值范围，未保存的内容仍在这里。" : "Check the selection or range. Your unsaved entry is retained."}</p>}
-    <div className="d2-actions"><button type="submit" className="d2-primary" disabled={disabled || !draft.trim()}>{locale === "zh" ? "保存 · 写入" : "Save · Write"}</button>
-      <button type="button" onClick={onClose} disabled={disabled}>{locale === "zh" ? "取消" : "Cancel"}</button></div>
+    <div className="actions"><button type="submit" className="button primary small" disabled={disabled || !draft.trim()}>{locale === "zh" ? "保存 · 写入" : "Save · Write"}</button>
+      <button type="button" className="button secondary small" onClick={onClose} disabled={disabled}>{locale === "zh" ? "取消" : "Cancel"}</button></div>
   </form>;
 }

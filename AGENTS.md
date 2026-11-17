@@ -20,6 +20,7 @@ Canonical repository: `D:\Personalized Supplement`.
 
 ## Demo 2.0 text intake (2026-11-16 user-authorized policy)
 
+- The original home AI entry and `/demo2` now share the 1.0 Advisor shell. Preserve its style/layout; do not redesign the site. The standard questionnaire and its report stay unchanged. AI and standard modes retain separate session IDs and progress. See `docs/GIT_WORKFLOW.md` for the pushed Demo 1 baseline and Demo 2 feature branch; do not merge main or deploy without authorization.
 - `/demo2` and `/api/demo2` use `docs/DEMO2_TEXT.md`. Clear, validated self-reports and explicit corrections save immediately, including safety fields and budget. No routine confirmation card. Ambiguity and unannounced conflicts remain unresolved; missing safety information is never a negative answer.
 - Two unsuccessful answers to the same atomic field stop further asking, regardless of template wording. Explicit unknown/decline skips immediately. Reads, retries, explanation requests and provider failures never consume attempts. A later clear answer can resolve a skipped field.
 - `app/data/demo2.json` is the versioned source for domains, fields, templates, relationships and simulation rules. Keep `products.json` as the sole SKU/price/quantity source. Q50 is a disabled historical confirmation template. Existing V0/V1 routes retain their contracts.

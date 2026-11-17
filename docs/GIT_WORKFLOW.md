@@ -1,5 +1,35 @@
 # Git 基线与日常使用
 
+## Demo 2.0 当前开发线（2026-11-16）
+
+同一个仓库、同一个正式目录 `D:\Personalized Supplement`，不另建项目。用户已授权提交和推送，未授权合并 main 或线上部署。
+
+| 保存点 | 引用 | 用途 |
+|---|---|---|
+| 1.0 原界面与标准问卷 | 已推送标签 `demo1-baseline-20261116` → `50322e2` | 固定基线，不移动标签 |
+| 2.0 独立文字流程 | 已推送提交 `c2db921` | 保留 UI 整合前的完整可追溯实现 |
+| 2.0 接回原 AI 界面 | `codex/demo2-text-intake` 后续独立提交 | 当前待用户验收版本 |
+
+本轮读取远端时 main 为 `a1f8809`，本轮不更新该引用。后续讨论、修复和验收继续在 2.0 分支；验收完成后另行决定合并与部署。
+
+另一台电脑已有此仓库时，先保证没有未保存的修改，再获取这一分支：
+
+```powershell
+git fetch origin --tags
+git switch codex/demo2-text-intake
+git pull --ff-only origin codex/demo2-text-intake
+```
+
+保留现有工作区并单独查看 1.0，可在目标目录不存在时使用：
+
+```powershell
+git worktree add --detach 'D:\Personalized Supplement Demo1' demo1-baseline-20261116
+```
+
+不要用强制推送或覆盖 main 来更新 Demo。Git 只备份代码、模拟配置、测试与文档；本地评估数据库和密钥不随 `git pull` 同步。演示数据需要单独备份，切换代码不等同于回退数据库。
+
+## 历史阶段记录
+
 当前分支 `codex/standard-questionnaire-report`，基于 `3bc3ec6`（Lemonbox 研究），未合并 main。标准问卷、统一报告和测试使用独立提交，见 [本轮说明](STANDARD_QUESTIONNAIRE_REPORT.md)。运行数据、研究截图、导出和密钥不提交。以下保留历史阶段记录，文中的「当前」指当时的阶段。
 
 历史引导优先分支 `codex/guided-onboarding`，基于 `a6c77d3`；说明与验证见 [引导优先](GUIDED_ONBOARDING.md)。

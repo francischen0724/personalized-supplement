@@ -2082,3 +2082,47 @@ li[data-state=waiting] .pack-progress-text strong {
   background: transparent;
   box-shadow: none;
 }
+
+/* Demo 2 intake uses the existing Advisor canvas; standard questionnaire is unchanged. */
+.intake-v2 .intake-question-actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+.intake-v2 .intake-saved { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--c-muted); }
+.intake-v2 .intake-saved span { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); }
+.intake-v2 .d2-profile-row { display: flex; align-items: baseline; gap: 12px; width: 100%; text-align: left; color: var(--c-ink); }
+.intake-v2 .d2-profile-row > span:first-child { display: none; }
+.intake-v2 .d2-profile-row strong { font-weight: 400; overflow-wrap: anywhere; }
+.intake-v2 .d2-edit-hint { margin-left: auto; font-size: var(--fs-xs); text-decoration: underline; white-space: nowrap; }
+.intake-v2 .d2-profile-row.pending { color: var(--c-amber); }
+.intake-v2 .intake-info { display: grid; gap: 16px; }
+.intake-v2 .intake-info select, .intake-v2 .d2-editor :is(input[type=number], select, textarea) {
+  width: 100%; max-width: 100%; border: 1px solid var(--c-line-strong); border-radius: var(--r-md);
+  padding: 12px; background: var(--c-white); color: var(--c-ink);
+}
+.intake-v2 .intake-editor-panel { margin: 24px 0; padding: 24px; border: 1px solid var(--c-line); border-radius: var(--r-lg); }
+.intake-v2 .d2-editor { display: grid; gap: 16px; }
+.intake-v2 .d2-checks { display: grid; gap: 10px; border: 0; }
+.intake-v2 .d2-checks label { display: flex; align-items: center; gap: 10px; }
+.intake-v2 .d2-error { color: var(--c-clay); }
+.intake-v2 .intake-history { margin-top: 24px; }
+.intake-v2 .d2-plan { padding: 24px 0; border-top: 1px solid var(--c-line); margin-top: 24px; }
+.intake-v2 .d2-plan h2 { font-size: var(--fs-lg); margin: 10px 0; }
+.intake-v2 .d2-plan p { margin: 12px 0; line-height: var(--lh-body); }
+.intake-v2 .d2-eyebrow, .intake-v2 .d2-plan small { font-size: var(--fs-xs); color: var(--c-muted); }
+.intake-v2 .d2-note { padding: 14px; background: var(--c-tint-2); border-radius: var(--r-md); margin: 14px 0; }
+.intake-v2 .d2-insight { margin: 16px 0; }
+.intake-v2 .d2-insight details { font-size: var(--fs-xs); color: var(--c-muted); }
+.intake-v2 .d2-plan a { text-decoration: underline; }
+.intake-v2 .d2-product, .intake-v2 .d2-total { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--c-line); }
+.intake-v2 .d2-product small { display: block; margin-top: 4px; }
+.intake-v2 .d2-plan footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 16px 0 0; margin: 20px 0 0; border-top: 1px solid var(--c-line); font-size: var(--fs-xs); }
+.intake-v2 .intake-pack-result { display: grid; gap: 24px; font-size: var(--fs-base); line-height: var(--lh-body); }
+.intake-v2 .intake-pack-item { display: grid; gap: 8px; border-top: 1px solid var(--c-line-strong); padding-top: 18px; }
+.intake-v2 .intake-pack-item small { color: var(--c-muted); }
+.intake-v2 .intake-pack-total { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.intake-v2 .intake-pack-total strong { font-family: var(--font-figure); font-size: 28px; }
+.intake-v2 .pack-progress { overflow-y: auto; }
+.intake-v2 .composer-input-row textarea { min-height: 44px; max-height: 120px; }
+.intake-v2 .composer-footer .text-button { font-size: var(--fs-xs); white-space: nowrap; }
+@media (max-width: 640px) {
+  .intake-v2 .intake-editor-panel { padding: 16px; }
+  .intake-v2 .stage-track-meta .helper { font-size: var(--fs-xs); }
+}

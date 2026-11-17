@@ -1,8 +1,12 @@
 # Personalized Supplement — A+ Demo
 
-**当前体验：分阶段标准问卷 + AI 引导对话 → 统一个人营养报告。** 标准问卷采用单题、大选项、进度和返回修改，覆盖研究中的 13 类目标与 29 道目标追问。报告包含自定义生活习惯演示分、BMI、目标、每日行动、提醒、饮食作息及原有模拟方案；20 种补剂参考类型可单独浏览。见 [本轮范围、验证与验收](docs/STANDARD_QUESTIONNAIRE_REPORT.md)。
+**当前体验：Demo 2.0 已接回 1.0 的 AI 聊天页面，标准问卷保持原样。** 从首页「和 Advisor 聊聊」进入：文字多字段直接保存 → 动态补问 → 同一字段两次未明确后跳过 → 模拟初步方案；从「我的信息」修改后重新生成。沿用 ABL 原风格、页头、聊天画布、输入框与营养包侧栏。AI 与标准问卷各自保存进度，不自动互相覆盖。
 
-当前开发分支：`codex/standard-questionnaire-report`，基于 `3bc3ec6`。标准问卷不调用 LLM；AI 模式继续支持自然多轮与真实流式回答，明确新事实可直接记录，歧义追问，已知事实冲突与预算仍需确认。模型配置沿用 GPT-6 Luna，本轮没有更换 Provider 或接入 RAG；历史流式与模型验证见 [语言交互](docs/GUIDED_ONBOARDING.md) 和 [模型说明](docs/ADVISOR_CHATBOX_AND_MODEL.md)。
+当前分支 `codex/demo2-text-intake`。1.0 固定标签 `demo1-baseline-20261116`（50322e2），2.0 独立流程保存于 c2db921，原 UI 整合作为后续提交。未合并 main、未部署线上。见 [交付与验收说明](docs/DEMO2_TEXT.md) 和 [Git 更新方式](docs/GIT_WORKFLOW.md)。
+
+运行 `.\scripts\start-demo2.ps1 -Provider openai` 后访问 http://127.0.0.1:3010 ，`/demo2` 同样进入原风格 AI 页面。配置仍为模拟规则，模型沿用现有服务；没有接入公司正式营养知识库。
+
+以下保留早期阶段记录；与当前接受策略不一致的批量确认和旧入口描述，以 Demo 2.0 交付说明为准。
 
 基于已确认用户信息、显式规则和可追溯决策的个性化营养配置 Demo。
 

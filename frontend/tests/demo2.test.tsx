@@ -1,6 +1,6 @@
 import React from "react";
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Demo2App } from "@/components/demo2/app";
 import { FieldEditor } from "@/components/demo2/field-editor";
@@ -104,5 +104,60 @@ describe("Demo 2 intake", () => {
     const view = saved();
     view.turns.unshift({ ...view.turns[0], id: "failed", status: "discarded" });
     expect(visibleTurns(view)).toHaveLength(1);
+  });
+
+  it("edits through My information, removes the current pack and generates from the new profile", async () => {
+    const oldPlan = { id: "old-plan", status: "ready", products: [{ id: "b12", name: { zh: "B12（模拟）", en: "B12 demo" }, daily_demo_units: 1, cost_30_days_cents: 4000 }],
+      total_cents: 4000, summary: { zh: "之前的模拟方案", en: "Previous simulated plan" }, insights: [], missing_fields: [], created_at: "2026-11-17", config_version: "2.0.0" };
+    let view = { ...saved(), question: null, plan: oldPlan, history: [oldPlan], profile: { version: 1, fields: {
+      age: { status: "known", value: 30, confirmed: true }, budget_amount: { status: "known", value: 180, confirmed: true },
+    } } };
+    const fetch = vi.fn(async (url: string, options?: { method: string; body?: string }) => {
+      if (url.endsWith("/config")) return jsonResponse({ config, provider: "mock", examples: [] });
+      if (url.endsWith("/profile") && options?.method === "PATCH") {
+        const body = JSON.parse(options.body!); expect(body.updates).toEqual({ budget_amount: 0 });
+        view = { ...view, plan: null!, profile: { version: 2, fields: { ...view.profile.fields, budget_amount: { status: "known", value: 0, confirmed: true } } } };
+      }
+      if (url.endsWith("/plan")) {
+        expect(JSON.parse(options!.body!).base_profile_version).toBe(2);
+        const next = { ...oldPlan, id: "new-plan", products: [], total_cents: 0, summary: { zh: "新的零预算方案", en: "New zero-budget plan" } };
+        view = { ...view, plan: next, history: [oldPlan, next] };
+      }
+      return jsonResponse(view);
+    });
+    localStorage.setItem("abl.demo2.session", "s"); vi.stubGlobal("fetch", fetch); render(<Demo2App/>);
+    await screen.findByRole("button", { name: "营养包，1 件商品" });
+    fireEvent.click(screen.getByLabelText("我的信息", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "预算金额 180 修改" }));
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存 · 写入" }));
+    await screen.findByText(/画像已更新或仍有操作待处理/);
+    expect(within(screen.getByRole("complementary")).queryByText("B12（模拟）")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "查看初步方案 · 写入" }));
+    await waitFor(() => expect(within(screen.getByRole("complementary")).getByText("新的零预算方案")).toBeInTheDocument());
+    expect(within(screen.getByRole("complementary")).getByText("¥0.00")).toBeInTheDocument();
+    expect(oldPlan.total_cents).toBe(4000);
+    expect(screen.getByText("历史方案")).toBeInTheDocument();
+  });
+
+  it("shows the second unclear answer as skipped and presents only the next question", async () => {
+    let count = 0;
+    const fetch = mockFetch(() => {
+      count++;
+      return { ...initial(), profile: { version: count, fields: { age: { status: "ambiguous", value: null, confirmed: false } } },
+        attempts: { age: count }, skipped: count === 2 ? { age: "two_unclear_answers" } : {},
+        question: count === 2 ? saved().question : { ...initial().question, text: { zh: "请再说明年龄", en: "Please clarify your age" } } };
+    });
+    vi.stubGlobal("fetch", fetch); render(<Demo2App/>);
+    fireEvent.click(await screen.findByRole("button", { name: "开始对话 · 写入" }));
+    for (const [index, text] of ["应该差不多吧", "反正就是差不多"].entries()) {
+      fireEvent.change(await screen.findByRole("textbox", { name: "描述你的情况" }), { target: { value: text } });
+      fireEvent.click(screen.getByRole("button", { name: "发送并记录" }));
+      await screen.findByRole("heading", { name: index === 0 ? "请再说明年龄" : "孕哺或备孕情况？" });
+    }
+    expect(screen.queryByRole("heading", { name: "请再说明年龄" })).toBeNull();
+    expect(screen.getByText("两次未明确 · 已跳过")).toBeInTheDocument();
+    expect(screen.getByText("已记录 0 项")).toBeInTheDocument();
+    expect(count).toBe(2);
   });
 });

@@ -7,7 +7,7 @@ export function PlanCard({ plan, config, locale, sessionId, historical = false }
 }) {
   const insights = plan.insights as unknown as Insight[];
   const products = plan.products as unknown as Product[];
-  return <section className={`d2-plan ${plan.status}`} aria-label={locale === "zh" ? "模拟初步方案" : "Simulated initial plan"}>
+  return <section className={`report-block d2-plan ${plan.status}`} aria-label={locale === "zh" ? "模拟初步方案" : "Simulated initial plan"}>
     <div className="d2-eyebrow">{historical ? (locale === "zh" ? "历史快照" : "Historical snapshot") : (locale === "zh" ? "你的初步整理" : "Your initial overview")}</div>
     <h2>{plan.status === "ready" ? (locale === "zh" ? "从了解自己开始。" : "Start with understanding.") : plan.status === "review" ?
       (locale === "zh" ? "这一步，需要专业确认。" : "This step needs professional review.") : (locale === "zh" ? "先保留已经知道的。" : "Keep what we know so far.")}</h2>

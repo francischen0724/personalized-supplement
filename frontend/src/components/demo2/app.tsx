@@ -1,18 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, Check, ChevronDown, CircleHelp, LoaderCircle, MessageCircle, RefreshCw, SlidersHorizontal, X } from "lucide-react";
+import { ArrowRight, Check, Leaf, RefreshCw, Send } from "lucide-react";
 import { api, ApiError, newRequestId } from "@/lib/api";
-import { fieldLabel, fieldValue, visibleTurns, type ConfigResponse, type IntakeField, type IntakeView, type Locale, type SavedAction } from "@/lib/demo2";
+import { fieldLabel, fieldValue, visibleTurns, type ConfigResponse, type IntakeField, type IntakeView, type SavedAction } from "@/lib/demo2";
+import { useLocale } from "@/lib/i18n";
+import { WorkspaceBar } from "../workspace-bar";
+import { PackGlyph } from "../art";
 import { FieldEditor } from "./field-editor";
 import { PlanCard } from "./plan";
+import { IntakeProgress } from "./progress";
 
 const SESSION = "abl.demo2.session";
 const ACTION = "abl.demo2.action";
 const DRAFT = "abl.demo2.draft";
 
-export function Demo2App() {
-  const [locale, setLocale] = useState<Locale>("zh");
+export function Demo2App({ onHome = () => {}, onSwitch = () => {}, onBusyChange, autoStart = false }: {
+  onHome?: () => void; onSwitch?: () => void; onBusyChange?: (busy: boolean) => void; autoStart?: boolean;
+}) {
+  const { locale, s } = useLocale();
   const [configuration, setConfiguration] = useState<ConfigResponse | null>(null);
   const [view, setView] = useState<IntakeView | null>(null);
   const current = useRef<IntakeView | null>(null);
@@ -24,7 +30,8 @@ export function Demo2App() {
   const [lastAction, setLastAction] = useState<SavedAction | null>(null);
   const [editor, setEditor] = useState<string | null>(null);
   const [moreField, setMoreField] = useState("");
-  const [showProfile, setShowProfile] = useState(false);
+  const starting = useRef(false);
+  const scroll = useRef<HTMLDivElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const txt = (zh: string, en: string) => locale === "zh" ? zh : en;
   function adopt(next: IntakeView) {
@@ -40,8 +47,6 @@ export function Demo2App() {
     let active = true;
     async function init() {
       try {
-        const savedLocale = localStorage.getItem("abl.demo2.locale");
-        if (savedLocale === "en") setLocale("en");
         setDraft(sessionStorage.getItem(DRAFT) || "");
         try {
           const action = sessionStorage.getItem(ACTION);
@@ -64,7 +69,13 @@ export function Demo2App() {
     void init(); return () => { active = false; };
   }, []);
   useEffect(() => { bottom.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }); }, [view?.turns.length, view?.question?.id, busy]);
-  useEffect(() => { document.documentElement.lang = locale === "zh" ? "zh-CN" : "en"; }, [locale]);
+  useEffect(() => { onBusyChange?.(busy); return () => onBusyChange?.(false); }, [busy, onBusyChange]);
+  useEffect(() => {
+    if (autoStart && !loading && configuration && !view && !error && !lastAction && !starting.current) {
+      starting.current = true;
+      void start().catch(() => {});
+    }
+  }, [autoStart, loading, configuration, view, error, lastAction]);
   useEffect(() => { document.querySelector(".d2-editor")?.scrollIntoView?.({ behavior: "smooth", block: "nearest" }); }, [editor]);
 
   async function execute(action: SavedAction): Promise<IntakeView> {
@@ -90,7 +101,7 @@ export function Demo2App() {
   }
   async function start() {
     await execute({ path: "/api/demo2/sessions", method: "POST", body: { request_id: newRequestId() } });
-    setEditor(null); setShowProfile(false);
+    setEditor(null); setMoreField(""); updateDraft("");
   }
   async function sync() {
     if (locked.current) return;
@@ -147,86 +158,118 @@ export function Demo2App() {
   function row(field: IntakeField, value: unknown, pending = false) {
     return <button className={`d2-profile-row ${pending ? "pending" : ""}`} key={field.id} disabled={blocked}
       aria-label={`${fieldLabel(field, locale)} ${pending ? statusText(field.id) : fieldValue(field, value, locale)} ${txt("修改", "Edit")}`}
-      onClick={() => { setEditor(field.id); setShowProfile(true); }}>
+      onClick={() => setEditor(field.id)}>
       <span>{fieldLabel(field, locale)}</span><strong>{pending ? statusText(field.id) : fieldValue(field, value, locale)}</strong>
       <span className="d2-edit-hint">{txt("修改", "Edit")}</span>
     </button>;
   }
-  return <main className="d2-root">
-    <header className="d2-header"><a href="/demo2" className="d2-brand" aria-label="ABL Demo 2.0">ABL<span>nutrition, considered.</span></a>
-      <div className="d2-header-center"><span className="d2-dot" />{txt("营养对话", "Nutrition conversation")}<span className="d2-badge">DEMO 2.0</span></div>
-      <nav><button onClick={() => { const next = locale === "zh" ? "en" : "zh"; setLocale(next); localStorage.setItem("abl.demo2.locale", next); }} aria-label={txt("切换为英文", "Switch to Chinese")}>{locale === "zh" ? "EN" : "中文"}</button>
-        <a href="/">{txt("原版演示", "Classic demo")} ↗</a></nav>
-    </header>
-    <div className="d2-workspace">
-      <div className="d2-toolbar"><div><div className="d2-eyebrow">{txt("你的日常，是了解你的开始", "YOUR ROUTINE IS OUR STARTING POINT")}</div><h1>{txt("一次说完，慢慢补齐。", "Your story, at your pace.")}</h1></div>
-        <div className="d2-actions">{view && <button className="d2-mobile-profile" onClick={() => setShowProfile(!showProfile)}><SlidersHorizontal size={16} />{txt("我的信息", "My information")} <span>{saved.length}</span></button>}
-          <button onClick={() => void sync()} disabled={busy} title={txt("同步进度", "Sync progress")}><RefreshCw size={15} /><span>{txt("同步", "Sync")}</span></button>
-          {view && <button onClick={() => attempt(start())} disabled={busy || !!lastAction}>{txt("新评估 · 写入", "New · Write")}</button>}</div>
-      </div>
-      {error && <div className="d2-alert" role="alert"><span>{error}</span>{lastAction && <button onClick={() => attempt(retryInput())} disabled={busy}>{txt("重试同一次操作", "Retry same action")}</button>}</div>}
-      {view?.configuration_changed && <div className="d2-alert">{txt("规则配置已更新。历史信息仍可查看，请开始新评估体验新规则。", "The configuration has changed. History is readable; start a new assessment to use the new rules.")}</div>}
-      <div className="d2-grid">
-        <section className="d2-chat" aria-label={txt("营养评估对话", "Nutrition assessment chat")}>
-          <div className="d2-chat-top"><MessageCircle size={18}/><strong>{txt("和 ABL 聊聊", "Talk with ABL")}</strong><span>{txt("文字体验", "Text experience")}</span></div>
-          <div className="d2-messages" aria-live="polite" aria-busy={busy}>
-            <div className="d2-intro"><div className="d2-orbit" aria-hidden="true"><span>abl.</span></div><h2>{txt("不用从一张长问卷开始。", "No long form to begin with.")}</h2>
-              <p>{txt("说说你的目标、饮食和日常。明确的信息发送即保存，你随时可以修改；只对没说清楚的地方补问。", "Tell us about your goals, diet and routine. Clear information saves when you send it, and you can edit it anytime. We only clarify what is unclear.")}</p>
-              <div className="d2-pills"><span><Check size={13}/>{txt("一句话，多项记录", "Multiple fields at once")}</span><span><Check size={13}/>{txt("不重复确认", "No routine confirmations")}</span><span><Check size={13}/>{txt("最多两次澄清", "At most two attempts")}</span></div>
-            </div>
-            {loading ? <p className="d2-loading"><LoaderCircle className="d2-spin" size={20}/>{txt("正在恢复进度…", "Restoring progress…")}</p> : !view ? <div className="d2-start"><button className="d2-primary" disabled={busy || !configuration || !!lastAction} onClick={() => attempt(start())}>{txt("开始对话 · 写入", "Start conversation · Write")}<ArrowRight size={17}/></button><small>{txt("这是一份模拟评估，不提供诊断或真实服用剂量。", "A simulated assessment, without diagnoses or actual dosing instructions.")}</small></div> : <>
-              {visibleTurns(view).map(turn => <div className="d2-turn" key={turn.id}>
-                <div className="d2-user"><small>{txt("你", "You")}</small><p>{turn.text}</p></div>
-                <div className={`d2-assistant ${turn.status === "failed" ? "failed" : ""}`}><span className="d2-avatar">a</span><div><small>ABL</small><p>{turn.reply[locale]}</p>
-                  {(turn.saved_fields || []).length > 0 && <div className="d2-saved-chips">{(turn.saved_fields || []).map(id => { const f = fields.find(f => f.id === id); return f ? <span key={id}><Check size={12}/>{fieldLabel(f, locale)}</span> : null; })}</div>}
-                  {turn.status === "discarded" && <small>{txt("已放弃本次整理，未写入画像", "Discarded; not saved to your profile")}</small>}
-                </div></div>
-              </div>)}
-              {!view.pending_input && view.question && <div className="d2-question" key={`${view.question.id}-${view.profile.version}`}>
-                <div className="d2-eyebrow">{view.question.clarification ? txt("再说明一下就好", "A LITTLE CLARIFICATION") : txt("接下来，只补这一点", "JUST THE NEXT RELEVANT QUESTION")}</div>
-                <h3>{view.question.text[locale]}</h3>
-                {view.question.field_ids.length === 1 && (() => { const f = fields.find(f => f.id === view.question!.field_ids[0]);
-                  return f?.value_type === "enum" ? <div className="d2-options">{Object.entries((locale === "zh" ? f.options : f.options_en) || {}).map(([key, label]) =>
-                    <button key={key} disabled={blocked} onClick={() => attempt(command("/profile", { updates: { [f.id]: key } }, "PATCH"))}>{label}<Check size={12}/></button>)}</div> : null;
-                })()}
-                <div className="d2-question-actions"><button disabled={blocked} onClick={() => attempt(command("/skip", { question_id: view.question!.id, reason: "unknown" }))}>{txt("不清楚", "I don't know")}</button><button disabled={blocked} onClick={() => attempt(command("/skip", { question_id: view.question!.id, reason: "declined" }))}>{txt("暂不提供", "Prefer not to say")}</button>
-                  <button disabled={blocked} onClick={() => { setEditor(view.question!.field_ids[0]); setShowProfile(true); }}>{txt("直接填写 · 写入", "Enter directly · Write")}</button></div>
-                <small>{txt("选项点击即保存；跳过的内容保持未知，不计为已完成。", "Selections save immediately. Skipped information stays unknown and is not complete.")}</small>
-              </div>}
-              {!view.question && !view.pending_input && !view.plan && <div className="d2-note">{view.status === "review" ? txt("已记录需要专业确认的情况，可以查看本次整理。", "A situation needing professional review was recorded. You can view the overview.") : view.status === "ready" ? txt("目前需要的信息已经齐了，可以查看初步方案。", "The currently required information is complete. You can view the initial plan.") : txt("已停止重复提问，可以查看已知信息和未明确项。", "Repeated questions have stopped. View what is known and unresolved.")}</div>}
-              {view.plan && <PlanCard plan={view.plan} config={view.config} locale={locale} sessionId={view.id}/>}
-              {view.history.filter(p => p.id !== view.plan?.id).length > 0 && <details className="d2-history"><summary>{txt("历史方案", "Previous plans")} <ChevronDown size={14}/></summary>
-                {view.history.filter(p => p.id !== view.plan?.id).slice().reverse().map(p => <PlanCard key={p.id} plan={p} config={view.config} locale={locale} sessionId={view.id} historical/>)}</details>}
+  const activePlan = !blocked ? view?.plan : null;
+  const products = (activePlan?.products || []) as { id: string; name: { zh: string; en: string }; daily_demo_units: number }[];
+  const opening = !view?.turns.length && !editor;
+  function openPlan() {
+    if (!view || blocked) return;
+    if (!view.plan) attempt(command("/plan"));
+    else document.getElementById("intake-current-plan")?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }
+  const info = <div className="intake-info">
+    <p className="helper">{txt("明确的信息已直接保存，点击即可修改。两种评估分别保留进度。", "Clear information saves directly. Click to edit. Each assessment keeps its own progress.")}</p>
+    <dl className="known-answers">{fields.filter(f => profileFields[f.id]).map(f => <div key={f.id}><dt>{fieldLabel(f, locale)}</dt><dd>{row(f, profileFields[f.id].value, profileFields[f.id].status !== "known")}</dd></div>)}</dl>
+    {!saved.length && !unresolved.length && <p className="muted">{s("noAnswers")}</p>}
+    {view && <><label htmlFor="d2-add-field">{txt("补充其他信息（可选）", "Add other information (optional)")}</label>
+      <select id="d2-add-field" value={moreField} disabled={blocked} onChange={e => setMoreField(e.target.value)}>
+        <option value="">{txt("选择要补充的内容", "Choose a field")}</option>{config?.domains.map(d => <optgroup key={d.id} label={d.name[locale]}>
+          {fields.filter(f => f.domain === d.id).map(f => <option key={f.id} value={f.id}>{fieldLabel(f, locale)}</option>)}</optgroup>)}
+      </select>
+      <button className="text-button" disabled={blocked || !moreField} onClick={() => setEditor(moreField)}>{txt("填写所选信息", "Enter selected information")}</button>
+      <button className="button secondary small" disabled={blocked} onClick={() => attempt(start())}>{txt("开始新的对话", "Start a new conversation")}</button></>}
+  </div>;
+  return <div className="advisor-workspace persona-intake intake-v2">
+    <WorkspaceBar title={s("titleChat")} switchLabel={s("switchToQuiz")} disabled={busy || !!lastAction} showReport={!!view && !blocked}
+      pack={{ count: products.length, onOpen: openPlan }} onHome={onHome} onSwitch={onSwitch} onReport={openPlan} info={info}/>
+    {error && <div className="global-error" role="alert"><p>{error}</p>
+      {lastAction ? <button className="button secondary small" onClick={() => attempt(retryInput())} disabled={busy}>{txt("重试同一次操作", "Retry same action")}</button>
+        : <button className="text-button" onClick={() => void sync()} disabled={busy}><RefreshCw size={15}/>{txt("重新连接 / 同步进度", "Reconnect / sync progress")}</button>}</div>}
+    {view?.configuration_changed && <div className="notice amber">{txt("规则配置已更新。历史信息仍可查看，请开始新对话体验新规则。", "Rules have changed. History remains readable; start a new conversation to use the new rules.")}
+      <button className="text-button" disabled={busy || !!lastAction} onClick={() => attempt(start())}>{txt("开始新的对话", "Start a new conversation")}</button></div>}
+    <div className="advisor-layout chat-layout assessment-only guided-assessment">
+      <section className="advisor-conversation" aria-label={txt("营养评估对话", "Nutrition assessment chat")} id="advisor-dialog">
+        <IntakeProgress view={view} locale={locale}/>
+        <div className={'conversation-scroll' + (opening ? ' opening-conversation' : '')} ref={scroll}>
+          <div className="conversation-content" aria-live="polite" aria-busy={busy}>
+            {loading ? <p role="status">{txt("正在恢复进度…", "Restoring progress…")}</p> : <>
+              <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>{txt("说说你的目标、饮食和日常。明确的信息会直接记下，你随时可以修改；不清楚的地方我再补问。", "Tell me about your goals, diet and routine. Clear information saves directly and can be edited anytime. I will follow up where needed.")}</p></div>
+              {!view ? <button className="button primary" disabled={busy || !configuration || !!lastAction} onClick={() => attempt(start())}>{txt("开始对话 · 写入", "Start conversation · Write")}<ArrowRight size={17}/></button> : <>
+                <div className="advisor-history" aria-label={txt("聊天记录", "Conversation history")}>{visibleTurns(view).map(turn => <article className="chat-turn" key={turn.id}>
+                  <div className="chat-user-message">{turn.text}</div>
+                  <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div><p>{turn.reply[locale]}</p>
+                    {!!turn.saved_fields?.length && <p className="intake-saved">{turn.saved_fields.map(id => { const f = fields.find(f => f.id === id); return f ? <span key={id}><Check size={12}/>{fieldLabel(f, locale)}</span> : null; })}</p>}
+                    {turn.status === "discarded" && <small>{txt("已放弃本次整理，未写入画像", "Discarded; not saved to your profile")}</small>}
+                  </div></div>
+                </article>)}</div>
+                {editedField ? <section className="intake-editor-panel" aria-label={txt("修改我的信息", "Edit my information")}>
+                  <FieldEditor key={editedField.id + "-" + view.profile.version} field={editedField} value={profileFields[editedField.id]?.value} locale={locale} disabled={blocked}
+                    onClose={() => setEditor(null)} onSave={async value => { await command("/profile", { updates: { [editedField.id]: value } }, "PATCH"); setEditor(null); }}/>
+                </section> : !view.pending_input && view.question && <section className="chat-assistant-message" aria-label={txt("当前对话", "Current question")}>
+                  <span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div className="message-body">
+                    <h2 className="revealed-question">{view.question.text[locale]}</h2>
+                    {view.question.field_ids.length === 1 && (() => { const f = fields.find(f => f.id === view.question!.field_ids[0]);
+                      return f?.value_type === "enum" ? <div className="chat-options">{Object.entries((locale === "zh" ? f.options : f.options_en) || {}).map(([key, label]) =>
+                        <button key={key} disabled={blocked} onClick={() => attempt(command("/profile", { updates: { [f.id]: key } }, "PATCH"))}>{label}</button>)}</div> : null;
+                    })()}
+                    <div className="intake-question-actions">
+                      <button className="text-button" disabled={blocked} onClick={() => attempt(command("/skip", { question_id: view.question!.id, reason: "unknown" }))}>{txt("不清楚", "I don't know")}</button>
+                      <button className="text-button" disabled={blocked} onClick={() => attempt(command("/skip", { question_id: view.question!.id, reason: "declined" }))}>{txt("暂不提供", "Prefer not to say")}</button>
+                      <button className="text-button" disabled={blocked} onClick={() => setEditor(view.question!.field_ids[0])}>{txt("直接填写", "Enter directly")}</button>
+                    </div>
+                  </div>
+                </section>}
+                {!view.question && !view.pending_input && !activePlan && <p className="notice subtle">{view.status === "review" ? txt("已记录需要专业确认的情况，可以查看本次整理。", "Professional review is needed. You can view the overview.") : view.status === "ready" ? txt("目前需要的信息已经齐了，可以查看初步方案。", "The required information is complete. You can view the initial plan.") : txt("已停止重复提问，可以查看已知信息和未明确项。", "Repeated questions have stopped. View what is known and unresolved.")}</p>}
+                {!activePlan && view.history.length > 0 && <p className="notice stale">{txt("画像已更新或仍有操作待处理，旧方案不作为当前方案。请处理后重新生成。", "The profile changed or an input is pending. The old plan is no longer current. Resolve the input and regenerate.")}</p>}
+                {activePlan && <div id="intake-current-plan"><PlanCard plan={activePlan} config={view.config} locale={locale} sessionId={view.id}/></div>}
+                {view.history.filter(p => p.id !== activePlan?.id).length > 0 && <details className="intake-history"><summary>{txt("历史方案", "Previous plans")}</summary>
+                  {view.history.filter(p => p.id !== activePlan?.id).slice().reverse().map(p => <PlanCard key={p.id} plan={p} config={view.config} locale={locale} sessionId={view.id} historical/>)}</details>}
+              </>}
             </>}
+            {busy && <p className="guided-thinking" role="status"><span/>{txt("正在整理你的信息…", "Organizing your information…")}</p>}
             <div ref={bottom}/>
           </div>
-          {view && <div className="d2-composer-area">
-            {view.pending_input && <div className="d2-pending"><p>{view.pending_input.status === "processing" ? txt("这段话仍在整理中，可同步查看进度。", "This input is still processing. Sync to check progress.") : txt("这段话还未写入。可以重试、改写后发送，或放弃后手动填写。", "This input is not saved. Retry, rephrase, or discard it and enter fields manually.")}</p>
-              <div className="d2-actions"><button disabled={busy} onClick={() => attempt(retryInput())}>{txt("重试整理", "Retry")}</button><button disabled={busy} onClick={() => attempt(discard())}>{txt("放弃本次整理", "Discard input")}</button></div></div>}
-            <form className="d2-composer" onSubmit={e => { e.preventDefault(); attempt(send()); }}><label className="d2-sr" htmlFor="d2-message">{txt("描述你的情况", "Describe your situation")}</label>
-              <textarea id="d2-message" value={draft} maxLength={12000} rows={3} onChange={e => updateDraft(e.target.value)} disabled={busy || view.configuration_changed || view.pending_input?.status === "processing" || !!lastAction}
-                placeholder={txt("例如：我28岁，平时纯素，想了解B12，每月预算200元…", "For example: I'm 28, vegan, interested in B12, with a CNY 200 monthly budget…")}
-                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); attempt(send()); } }}/>
-              <button type="submit" className="d2-send" disabled={busy || !draft.trim() || view.configuration_changed || view.pending_input?.status === "processing" || !!lastAction} aria-label={txt("发送并记录", "Send and save")}>{busy ? <LoaderCircle className="d2-spin" size={20}/> : <ArrowUp size={21}/>}</button></form>
-            <div className="d2-composer-meta"><span>{txt("发送即记录 · 可随时修改", "Send to save · Edit anytime")}</span><button className="d2-link" disabled={blocked} onClick={() => attempt(command("/plan"))}>{view.plan ? txt("重新生成 · 写入", "Regenerate · Write") : txt("查看初步方案 · 写入", "Create initial plan · Write")}<ArrowRight size={14}/></button></div>
-            {configuration?.examples && <details className="d2-examples"><summary>{txt("试试虚构示例", "Try a fictional example")}</summary><div>{configuration.examples.map(example => <button key={example.id} disabled={busy} onClick={() => updateDraft(example.text)}>{example.label[locale]}</button>)}</div></details>}
-          </div>}
-        </section>
-        <aside className={`d2-sidebar ${showProfile ? "open" : ""}`} aria-label={txt("我的信息", "My information")}>
-          <div className="d2-side-top"><SlidersHorizontal size={18}/><h2>{txt("我的信息", "My information")}</h2><button className="d2-mobile-profile" onClick={() => setShowProfile(false)} aria-label={txt("关闭信息栏", "Close information")}><X size={18}/></button></div>
-          <p className="d2-side-lead">{txt("这里显示已保存的信息。点击即可修改，无需再确认一遍。", "Saved information appears here. Click to edit, without another confirmation step.")}</p>
-          <div className="d2-stats"><div><strong>{saved.length.toString().padStart(2, "0")}</strong><span>{txt("已记录", "Saved")}</span></div><div><strong>{unresolved.length.toString().padStart(2, "0")}</strong><span>{txt("未明确 / 已跳过", "Unresolved / skipped")}</span></div></div>
-          {editedField && view && <FieldEditor key={`${editedField.id}-${view.profile.version}`} field={editedField} value={profileFields[editedField.id]?.value} locale={locale} disabled={blocked}
-            onClose={() => setEditor(null)} onSave={async value => { await command("/profile", { updates: { [editedField.id]: value } }, "PATCH"); setEditor(null); }}/>}
-          <div className="d2-profile-list">{config?.domains.map(domain => {
-            const entries = fields.filter(f => f.domain === domain.id && profileFields[f.id]);
-            return entries.length ? <section key={domain.id}><h3>{domain.name[locale]}</h3>{entries.map(f => row(f, profileFields[f.id].value, profileFields[f.id].status !== "known"))}</section> : null;
-          })}{!saved.length && !unresolved.length && <div className="d2-empty"><span>✧</span><p>{txt("从你的第一句话开始，\n慢慢认识你的日常。", "Your first message starts\na clearer picture of your routine.")}</p></div>}</div>
-          {view && <div className="d2-add"><label htmlFor="d2-add-field">{txt("补充其他信息（可选）", "Add other information (optional)")}</label><select id="d2-add-field" value={moreField} disabled={blocked} onChange={e => { setMoreField(e.target.value); if (e.target.value) setEditor(e.target.value); }}><option value="">{txt("选择要补充的内容", "Choose a field")}</option>{config?.domains.map(d => <optgroup key={d.id} label={d.name[locale]}>{fields.filter(f => f.domain === d.id).map(f => <option key={f.id} value={f.id}>{fieldLabel(f, locale)}</option>)}</optgroup>)}</select></div>}
-          <div className="d2-simulation"><CircleHelp size={17}/><div><strong>{txt("关于这次演示", "About this demo")}</strong><p>{config?.policy[locale]}</p>{(view?.provider || configuration?.provider) === "mock" && <p>{txt("当前为离线示例模式：支持示例文字与直接填写。自由表达需连接语言服务。", "Offline example mode: use the sample text or enter fields directly. Free-form language requires a connected model.")}</p>}</div></div>
-        </aside>
-      </div>
+        </div>
+        {view && <section className="advisor-composer" aria-label={txt("自由对话输入", "Chat input")}><div className="composer-inner">
+          {view.pending_input && <div className="guided-recovery"><p>{view.pending_input.status === "processing" ? txt("这段话仍在整理中，可同步查看进度。", "This input is still processing. Sync to check progress.") : txt("这段话还未写入。可以重试、改写后发送，或放弃后手动填写。", "This input is not saved. Retry, rephrase, or discard and enter fields directly.")}</p>
+            <div className="actions"><button className="text-button" disabled={busy} onClick={() => attempt(retryInput())}>{txt("重试整理", "Retry")}</button>
+              <button className="text-button" disabled={busy} onClick={() => attempt(discard())}>{txt("放弃本次整理", "Discard input")}</button>
+              <button className="text-button" disabled={busy} onClick={() => void sync()}>{txt("同步进度", "Sync progress")}</button></div></div>}
+          <form className="composer-input-row" onSubmit={e => { e.preventDefault(); attempt(send()); }}>
+            <label className="sr-only" htmlFor="advisor-message">{txt("描述你的情况", "Describe your situation")}</label>
+            <textarea id="advisor-message" value={draft} maxLength={12000} rows={1} onChange={e => updateDraft(e.target.value)}
+              disabled={busy || view.configuration_changed || view.pending_input?.status === "processing" || !!lastAction || !!editor}
+              placeholder={txt("回答问题，或一次说说你的目标、饮食和日常…", "Answer the question, or tell me about your goals, diet and routine…")}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !editor) { e.preventDefault(); attempt(send()); } }}/>
+            <button type="submit" className="composer-send" disabled={busy || !draft.trim() || view.configuration_changed || view.pending_input?.status === "processing" || !!lastAction || !!editor}
+              aria-label={txt("发送并记录", "Send and save")}><Send size={21}/></button>
+          </form>
+          <div className="composer-footer"><p className="composer-data-note">{txt("发送即记录 · 可随时修改", "Send to save · Edit anytime")}</p>
+            <button className="text-button" disabled={blocked || !!editor} onClick={openPlan}>{activePlan ? txt("查看当前方案", "View current plan") : txt("查看初步方案 · 写入", "Create initial plan · Write")}<ArrowRight size={14}/></button>
+          </div>
+          <details className="advisor-mode-notice"><summary>{txt("关于演示与数据", "Demo and data")}</summary><p>{config?.policy[locale]}</p>
+            <p>{(view.provider || configuration?.provider) === "mock" ? txt("当前为离线示例模式，仅支持预设示例或直接填写。", "Offline mode supports the sample text or direct field entry.") : txt("描述会发送给外部 AI 服务进行整理，请使用虚构资料体验。", "Text is sent to an external AI service. Use fictional information for this demo.")}</p>
+            <button className="text-button" disabled={busy} onClick={() => void sync()}>{txt("同步进度", "Sync progress")}</button>
+            {configuration?.examples.map(example => <button className="text-button" key={example.id} disabled={busy || !!editor} onClick={() => updateDraft(example.text)}>{example.label[locale]}</button>)}
+          </details>
+        </div></section>}
+      </section>
+      <aside className="pack-progress" aria-label={txt("你的每日营养包", "Your daily pack")}>
+        <div className="pack-progress-head"><PackGlyph size={52} fill="#FFFFFF"/><div><h2>{s("packTitle")}</h2><p>{activePlan ? txt("根据本次已记录的信息", "Based on your saved information") : txt("随着了解，逐步准备", "Taking shape as we learn")}</p></div></div>
+        {activePlan ? <div className="intake-pack-result"><p>{activePlan.summary[locale]}</p>
+          {products.map(product => <div key={product.id} className="intake-pack-item"><strong>{product.name[locale]}</strong><small>{txt("模拟商品 · 非实际服用建议", "Fictional product · Not dosing advice")}</small></div>)}
+          {activePlan.status === "ready" && <div className="intake-pack-total"><span>{txt("30天模拟金额", "30-day fictional cost")}</span><strong>¥{(activePlan.total_cents / 100).toFixed(2)}</strong></div>}
+          <button className="button primary full" disabled={blocked} onClick={openPlan}>{txt("查看方案与依据", "View plan and basis")}<ArrowRight size={16}/></button>
+          <button className="text-button" disabled={blocked} onClick={() => attempt(command("/plan"))}>{txt("重新生成方案", "Regenerate plan")}</button>
+        </div> : <><IntakeProgress view={view} locale={locale} sidebar/>
+          {view && <button className="button primary full pack-progress-open" disabled={blocked || !!editor} onClick={openPlan}>{txt("查看初步方案", "View initial plan")}<ArrowRight size={16}/></button>}
+          <p className="pack-progress-note">{txt("仅按当前信息生成模拟整理；未明确的信息不会视为没有风险。", "A simulation based on current information. Unknown information is never treated as no risk.")}</p>
+        </>}
+      </aside>
     </div>
-    <footer className="d2-page-footer"><span>ABL · {txt("从日常开始了解营养", "Nutrition starts with your everyday")}</span><span>{txt("模拟流程 · 可修改 · 可跳过", "Simulation · Editable · Skippable")}</span></footer>
-  </main>;
+  </div>;
 }
