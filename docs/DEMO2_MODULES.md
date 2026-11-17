@@ -66,3 +66,6 @@
 补强饮食频率提取后，第二个虚构会话一次输入完整资料，明确的“不吃肉蛋鱼、不吃强化食品”全部存为never，直接得到初版方案，仍留在聊天。真实模型回归22/22通过，包含预算改回和明确饮食频率新用例；证据 `backend/artifacts/demo2-acceptance/conversation-regression-01.json`。这是小样本工程回归，不是整体模型准确率或营养有效性证明。
 
 最终检查：后端326 passed / 15 skipped，前端100 passed，TypeScript、前后端契约、配置校验、Ruff和生产构建通过。旧2.0方案和本轮2.2方案均重放一致。首次后端全量在Windows/Pydantic创建应用时发生访问异常，日志保留为conversation-final.log；对应测试单独通过，重新完整运行通过，记录conversation-final-02.log，不删除首次异常证据。既有两项依赖弃用警告和前端测试环境scrollTo提示保留。
+
+
+报告展示补齐：恢复Demo 1四项评分条、总分位置和计算说明，当前四项均显示待补充，因为原始评分题尚未接入Demo 2；不能将睡眠小时视为睡眠评分或运动天数视为次数。商品卡展示冻结方案中的候选匹配理由，零候选购物车明确说明当前模拟规则未匹配商品。界面16项测试、类型检查与构建通过，记录report-alignment-ui-02.log与report-alignment-build.log。推荐规则及评分数据采集未修改。

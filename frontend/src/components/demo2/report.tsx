@@ -9,7 +9,7 @@ import { PlanCard } from "./plan";
 import { ReferenceLibrary } from "../nutrition-report";
 import demoData from "@/lib/demo-data.json";
 
-type Product = { id: string; name: Copy; daily_demo_units: number; cost_30_days_cents: number; sku?: { form?: "capsule" | "tablet" | "sachet" } };
+type Product = { id: string; name: Copy; daily_demo_units: number; cost_30_days_cents: number; sku?: { form?: "capsule" | "tablet" | "sachet"; quantity_policy?: { options: { units_per_day: number; candidate_ids: string[] }[] } } };
 type Decision = { candidate_id: string; status: string; message: Copy; source_ids: string[] };
 type Insight = { rule_id: string; kind: string; message: Copy; source_ids: string[] };
 
@@ -58,14 +58,17 @@ export function Demo2Report({ view, plan, locale, disabled, cartOpen, onCloseCar
     </section>}
     <div className="report-layout"><div className="report-main">
       <section id="report-overview" className="report-label"><h2>{t("你的生活节奏", "Your routine")}</h2>
-        <p className="report-label-note">{t("展示已记录的信息；没有足够依据时，不生成健康评分或判断缺乏。", "A summary of saved information. No health score or deficiency is inferred from missing evidence.")}</p>
-        <div className="label-score"><span>{t("健康评分 · 暂未评估", "Health score · Not assessed")}</span><span><strong>—</strong><small> / 100</small></span></div>
+        <p className="report-label-note">{t("四项等权的生活习惯演示分，不是健康诊断。", "Four equally weighted habit dimensions; not a health diagnosis.")}</p>
+        <div className="label-score"><span>{t("生活习惯演示分", "Lifestyle demo score")}</span><span><strong>—</strong><small> / 100</small></span></div>
+        {[["饮食习惯", "Eating habits"], ["作息感受", "Rest"], ["活动频率", "Activity"], ["情绪感受", "Mood"]].map(([zh, en]) => <div className="label-row" key={en}><span>{t(zh, en)}</span><span className="label-bar"/><strong>{t("待补充", "Not assessed")}</strong></div>)}
+        <p className="report-label-foot">{t("Demo 1 的评分原始题尚未接入本次评估，暂不计算分项和总分。睡眠时长不等于睡眠自评分，运动天数也不等于运动次数。", "The original Demo 1 scoring questions are not connected to this assessment yet. Scores remain unavailable: sleep duration is not a sleep rating, and active days are not exercise sessions.")}</p>
+        <details className="report-method"><summary>{t("这些分数如何计算？", "How are scores calculated?")}</summary><p>{t("沿用 Demo 1：饮食按水果、蔬菜和食物多样性计算；作息和情绪按各自1–5自评分乘20；活动按每周运动次数乘20、最高100。四项齐全才计算平均总分；缺项不填零。", "Demo 1 uses fruit, vegetables and variety for diet; 1–5 ratings times 20 for rest and mood; weekly exercise sessions times 20, capped at 100, for activity. The overall mean requires all four dimensions. Missing values are not zero.")}</p></details>
         {["diet_type", "sleep_hours", "activity_days", "fish", "fortified_foods"].map(id => {
           const field = view.config.fields.find(f => f.id === id); if (!field) return null;
           const value = profile[id];
           return <div className="label-row intake-routine-row" key={id}><span>{fieldLabel(field, locale)}</span><span className="label-row-note">{value?.status === "known" ? fieldValue(field, value.value, locale) : view.skipped[id] ? t("已跳过 · 保持未知", "Skipped · Unknown") : t("待补充", "To clarify")}</span><button className="text-button" disabled={disabled} onClick={() => onEdit(id)}>{t("修改", "Edit")}</button></div>;
         })}
-        <p className="report-label-foot">{t("沿用生活节奏概览。当前展示自述资料；评分方法尚未接入正式营养规则。", "A routine overview based on your statements. Scoring awaits approved nutrition rules.")}</p>
+        <p className="report-label-foot">{t("沿用生活节奏概览。当前展示自述资料；生活习惯演示分与营养推荐分开。", "A routine overview based on your statements. Habit demo scores are separate from nutrition recommendations.")}</p>
         <details className="report-method"><summary>{t("查看我的资料与评估状态", "Profile and assessment status")}</summary>{profileFields(known.map(f => f.id))}<p>{t(`画像版本 ${view.profile.version} · 模拟规则 ${view.config.version}`, `Profile version ${view.profile.version} · Simulation rules ${view.config.version}`)}</p></details>
       </section>
       <section className="report-block"><h2>{t("你关注的方向", "Your priorities")}</h2><div className="report-goals"><span>{goals && profile.goals?.status === "known" ? fieldValue(goals, profile.goals.value, locale) : t("尚未明确", "Not specified")}</span></div></section>
@@ -99,8 +102,10 @@ export function Demo2Report({ view, plan, locale, disabled, cartOpen, onCloseCar
     </div>
     <aside className={`pack-cart ${products.length || cartOpen ? "has-cart" : ""} ${cartOpen ? "open" : ""}`} id="intake-pack-cart" aria-label={t("你的每日营养包", "Your daily pack")}>
       <header className="pack-cart-head"><PackGlyph size={48}/><div className="pack-cart-heading"><h2>{t("你的每日营养包", "Your daily pack")}</h2><p>{t(`${kept.length} 件 · ${cart.state.days} 天`, `${kept.length} items · ${cart.state.days} days`)}</p></div><span className="pill neutral">{t("模拟数据", "Demo data")}</span><button className="pack-cart-close" onClick={onCloseCart} aria-label={t("关闭营养包", "Close pack")}><X size={18}/></button></header>
-      {!products.length ? <section className="pack-cart-pending"><h3>{t("本次尚未加入商品", "No products added")}</h3><p>{plan?.summary[locale] || t("报告可以先查看，商品需要按当前信息生成。", "You can view the report before generating products from the current information.")}</p>{plan && <p>{money(0)}</p>}</section> : <>
-        <ul className="pack-cart-items">{products.map(p => { const skipped = cart.state.skipped.includes(p.id); return <li key={p.id} data-skipped={skipped || undefined}><ProductArt form={p.sku?.form || "capsule"}/><div className="pack-cart-item"><div className="pack-cart-item-top"><strong>{p.name[locale]}</strong><span className="pack-cart-price">{money(cost(p))}</span></div><p className="pack-cart-dose">{t(`每天 ${p.daily_demo_units} 个演示单位 · 非实际剂量`, `${p.daily_demo_units} demo units/day · Not an actual dose`)}</p><button className="pack-cart-toggle" aria-pressed={skipped} disabled={disabled} onClick={() => cart.toggle(p.id)}>{skipped ? t("重新加入", "Put back") : t("本次不选", "Skip this time")}</button></div></li>; })}</ul>
+      {!products.length ? <section className="pack-cart-pending"><h3>{t("本次尚未加入商品", "No products added")}</h3><p>{plan?.summary[locale] || t("报告可以先查看，商品需要按当前信息生成。", "You can view the report before generating products from the current information.")}</p>{plan?.status === "ready" && !decisions.length && <p>{t("本次关注点尚未匹配到当前模拟规则中的商品。报告已完成，零商品不表示流程失败；可以继续补充饮食或其他目标。", "Your priorities did not match a product in the current simulation rules. The report is complete; an empty pack is not a failed assessment. Add diet information or other priorities anytime.")}</p>}{plan && <p>{money(0)}</p>}</section> : <>
+        <ul className="pack-cart-items">{products.map(p => { const skipped = cart.state.skipped.includes(p.id); const ids = p.sku?.quantity_policy?.options.filter(o => o.units_per_day === p.daily_demo_units).flatMap(o => o.candidate_ids) || [];
+          const reasons = ((plan?.insights || []) as unknown as Insight[]).filter(i => i.kind === "candidate" && view.config.rules.some(r => r.id === i.rule_id && r.candidate_id && ids.includes(r.candidate_id)));
+          return <li key={p.id} data-skipped={skipped || undefined}><ProductArt form={p.sku?.form || "capsule"}/><div className="pack-cart-item"><div className="pack-cart-item-top"><strong>{p.name[locale]}</strong><span className="pack-cart-price">{money(cost(p))}</span></div><p className="pack-cart-dose">{t(`每天 ${p.daily_demo_units} 个演示单位 · 非实际剂量`, `${p.daily_demo_units} demo units/day · Not an actual dose`)}</p>{reasons.map(r => <p className="pack-cart-dose" key={r.rule_id}>{r.message[locale]}</p>)}<button className="pack-cart-toggle" aria-pressed={skipped} disabled={disabled} onClick={() => cart.toggle(p.id)}>{skipped ? t("重新加入", "Put back") : t("本次不选", "Skip this time")}</button></div></li>; })}</ul>
         <p className="pack-cart-note">{t("本次不选只影响购物车，不改变画像和方案依据。", "Skipping changes only this cart, not your profile or the plan's basis.")}</p>
         <fieldset className="pack-cart-cycle"><legend>{t("模拟周期", "Demo supply")}</legend><div>{CART_DAYS.map(days => <button key={days} disabled={disabled} aria-pressed={cart.state.days === days} onClick={() => cart.setDays(days)}>{t(`${days} 天`, `${days} days`)}</button>)}</div></fieldset>
         <dl className="pack-cart-totals"><div className="pack-cart-total"><dt>{t("模拟商品合计", "Demo product total")}</dt><dd>{money(total)}</dd></div></dl>
