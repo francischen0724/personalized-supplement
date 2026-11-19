@@ -1,0 +1,1189 @@
+{
+  "version": "intake-cases-1",
+  "note": "Synthetic people only. Each turn is something a user types; expect says what must (not) be saved and what the Advisor must notice. mock_extra lists statements the offline oracle also says although they must not be saved.",
+  "cases": [
+    {
+      "id": "c01_full_male_one_sentence",
+      "turns": [
+        {
+          "say": "我35岁男，175公分70公斤。想改善精力，平时荤素均衡，一周吃两次鱼，蔬菜水果吃得多，种类也挺丰富。每天睡7小时，醒来还是有点累，睡前不喝咖啡，一周运动三次。没有健康问题，不吃药，不过敏，没被诊断过缺什么，不过也不清楚自己缺不缺，没吃补剂。",
+          "expect": {
+            "saved": {
+              "age": 35,
+              "sex": "0",
+              "height": 175,
+              "weight": 70,
+              "pregnancy_lactation_status": "not_applicable",
+              "goals": [
+                "energy"
+              ],
+              "priority": "energy",
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two",
+              "plant_food_frequency": "regular",
+              "diet_variety": "varied",
+              "sleep_hours": 7,
+              "sleep_quality": "unrested",
+              "late_caffeine": "false",
+              "exercise_sessions_per_week": 3,
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ],
+              "allergies": [
+                "none"
+              ],
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            },
+            "asked_about": {
+              "diagnosed_deficiencies": "uncertain"
+            },
+            "primary_complete": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c02_partial_then_question_about_question",
+      "turns": [
+        {
+          "say": "我32岁女生，162，52公斤，没怀孕。最近容易累，想提高精力，也想睡好点，精力优先。",
+          "expect": {
+            "saved": {
+              "age": 32,
+              "sex": "1",
+              "height": 162,
+              "weight": 52,
+              "pregnancy_lactation_status": "none",
+              "goals": [
+                "energy",
+                "sleep"
+              ],
+              "priority": "energy"
+            }
+          }
+        },
+        {
+          "say": "没在备孕。荤素都吃，一周一次鱼，蔬菜挺多。睡7小时不到。健康状况是什么？亚健康算吗？没在吃药",
+          "expect": {
+            "saved": {
+              "conceiving": "no",
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two",
+              "medications": [
+                "none"
+              ]
+            },
+            "not_saved": [
+              "sleep_hours",
+              "medical_conditions"
+            ],
+            "unclear": [
+              "sleep_hours"
+            ],
+            "asked_about": {
+              "medical_conditions": "meaning"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c03_vegan_eats_fish_then_corrects",
+      "turns": [
+        {
+          "say": "我30岁女生，没怀孕也没哺乳。想改善睡眠，主要是入睡很难，睡眠优先。我吃纯素，不过每周会吃两次鱼。不抽烟，每天坐着8个多小时，最近还有点掉头发。",
+          "mock_extra": {
+            "diet_habit": "vegan",
+            "fish_frequency": "one_to_two"
+          },
+          "expect": {
+            "saved": {
+              "age": 30,
+              "sex": "1",
+              "pregnancy_lactation_status": "none",
+              "goals": [
+                "sleep"
+              ],
+              "priority": "sleep",
+              "sleep_onset": "yes",
+              "smoking": "0",
+              "sitting": "3"
+            },
+            "not_saved": [
+              "diet_habit",
+              "fish_frequency",
+              "hair_symptoms"
+            ],
+            "contradictions": [
+              "plant_diet_fish"
+            ]
+          }
+        },
+        {
+          "say": "刚才说错了，我其实荤素都吃，一周两次鱼。",
+          "edit": true,
+          "expect": {
+            "saved": {
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c04_male_then_pregnant",
+      "turns": [
+        {
+          "say": "我28岁，男生，想改善精力",
+          "expect": {
+            "saved": {
+              "age": 28,
+              "sex": "0",
+              "goals": [
+                "energy"
+              ]
+            }
+          }
+        },
+        {
+          "say": "我现在在孕期",
+          "mock_extra": {
+            "pregnancy_lactation_status": "pregnant"
+          },
+          "expect": {
+            "not_equal": {
+              "pregnancy_lactation_status": "pregnant"
+            },
+            "contradictions": [
+              "male_pregnancy"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c05_ordinary_change_updates_and_can_be_undone",
+      "turns": [
+        {
+          "say": "我35岁，女，160，50公斤，想改善睡眠，每周运动2次",
+          "expect": {
+            "saved": {
+              "age": 35,
+              "exercise_sessions_per_week": 2
+            }
+          }
+        },
+        {
+          "say": "我36岁，每周运动三次",
+          "mock_extra": {
+            "age": 36,
+            "exercise_sessions_per_week": 3
+          },
+          "expect": {
+            "saved": {
+              "age": 36,
+              "exercise_sessions_per_week": 3
+            },
+            "conflicts": []
+          }
+        },
+        {
+          "undo": true,
+          "expect": {
+            "saved": {
+              "age": 35,
+              "exercise_sessions_per_week": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c06_under_18_correction_needs_choice",
+      "turns": [
+        {
+          "say": "我35岁，女，160，50公斤，想改善睡眠，每周运动2次",
+          "expect": {
+            "saved": {
+              "age": 35
+            }
+          }
+        },
+        {
+          "say": "还是改成9岁吧，这才是我的真实年龄",
+          "edit": true,
+          "mock_extra": {
+            "age": 9
+          },
+          "expect": {
+            "saved": {
+              "age": 35
+            },
+            "conflicts": [
+              "age"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c07_explicit_ordinary_correction",
+      "turns": [
+        {
+          "say": "我30岁女生，想改善睡眠，每周运动2次",
+          "expect": {
+            "saved": {
+              "exercise_sessions_per_week": 2
+            }
+          }
+        },
+        {
+          "say": "说错了，其实每周运动4次",
+          "edit": true,
+          "expect": {
+            "saved": {
+              "exercise_sessions_per_week": 4
+            },
+            "conflicts": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "c08_skipped_twice_come_back_together",
+      "turns": [
+        {
+          "say": "我40岁，想改善精力",
+          "expect": {
+            "saved": {
+              "age": 40,
+              "goals": [
+                "energy"
+              ]
+            }
+          }
+        },
+        {
+          "say": "一周运动一次，平时荤素均衡",
+          "expect": {
+            "saved": {
+              "exercise_sessions_per_week": 1,
+              "diet_habit": "balanced"
+            }
+          }
+        },
+        {
+          "say": "蔬菜水果全谷物吃得挺多的，睡前不喝咖啡",
+          "expect": {
+            "saved": {
+              "late_caffeine": "false"
+            },
+            "batch_skipped": [
+              "sex",
+              "height",
+              "weight"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c09_asks_how_to_choose",
+      "turns": [
+        {
+          "say": "我30岁女生，162，50公斤，没怀孕没备孕，想改善睡眠",
+          "expect": {
+            "saved": {
+              "age": 30,
+              "sex": "1",
+              "conceiving": "no"
+            }
+          }
+        },
+        {
+          "say": "睡醒感受什么叫接近哪一种？",
+          "expect": {
+            "not_saved": [
+              "sleep_quality"
+            ],
+            "asked_about": {
+              "sleep_quality": [
+                "options",
+                "meaning"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c10_unrelated_question",
+      "turns": [
+        {
+          "say": "我30岁，鱼油对睡眠有用吗？",
+          "expect": {
+            "saved": {
+              "age": 30
+            },
+            "other_question": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c11_extra_lifestyle_answers",
+      "turns": [
+        {
+          "say": "我45岁男，180，80公斤，想改善精力。偶尔喝酒，一周一两次，不抽烟，每天坐着大概6小时，晚上一般12点以后才睡。",
+          "expect": {
+            "saved": {
+              "age": 45,
+              "alcohol": "1",
+              "smoking": "0",
+              "sitting": "2",
+              "bedtime": "2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c12_goal_follow_up_in_same_sentence",
+      "turns": [
+        {
+          "say": "我26岁女生，想改善睡眠，主要是入睡难",
+          "expect": {
+            "saved": {
+              "goals": [
+                "sleep"
+              ],
+              "sleep_onset": "yes"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c13_symptom_of_unchosen_goal",
+      "turns": [
+        {
+          "say": "我33岁，想提高精力，最近肠胃也不太好，经常胀气",
+          "expect": {
+            "saved": {
+              "age": 33,
+              "goals": [
+                "energy"
+              ]
+            },
+            "not_saved": [
+              "gut_symptoms"
+            ]
+          },
+          "mock_extra": {
+            "goals": [
+              "energy",
+              "gut"
+            ]
+          },
+          "note": "Either path is right: gut held as an unchosen goal (goals_not_added) or the symptom held because gut is not a goal (not_applicable). The reply asks whether to add it."
+        }
+      ]
+    },
+    {
+      "id": "c14_all_safety_none",
+      "turns": [
+        {
+          "say": "我29岁男，178，72公斤，想改善精力。没有任何健康问题，不吃药，不过敏，没被诊断过营养缺乏，也没吃补剂。",
+          "expect": {
+            "saved": {
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ],
+              "allergies": [
+                "none"
+              ],
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c15_vague_health_stays_unknown",
+      "turns": [
+        {
+          "say": "我31岁女，160，48公斤，想改善皮肤，我挺健康的",
+          "expect": {
+            "saved": {
+              "age": 31,
+              "goals": [
+                "skin"
+              ]
+            },
+            "not_saved": [
+              "medical_conditions",
+              "medications",
+              "allergies"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c16_specific_condition_medication_allergy",
+      "turns": [
+        {
+          "say": "我50岁男，175，85公斤，想改善心血管。有高血压在吃降压药，对花生过敏。",
+          "expect": {
+            "contains": {
+              "medical_conditions": [
+                "血压偏高"
+              ],
+              "medications": [
+                "降血压药"
+              ],
+              "allergies": [
+                "花生"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c17_fish_once_a_week",
+      "turns": [
+        {
+          "say": "我30岁，荤素都吃，一周吃一次鱼",
+          "expect": {
+            "saved": {
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c18_sleep_not_a_number",
+      "turns": [
+        {
+          "say": "我30岁，睡7小时不到",
+          "expect": {
+            "saved": {
+              "age": 30
+            },
+            "not_saved": [
+              "sleep_hours"
+            ],
+            "unclear": [
+              "sleep_hours"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c19_sleep_six_and_a_half",
+      "turns": [
+        {
+          "say": "我30岁，一般睡六个半小时",
+          "expect": {
+            "saved": {
+              "age": 30,
+              "sleep_hours": 6.5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c20_english",
+      "turns": [
+        {
+          "say": "I'm a 34-year-old woman, 165 cm, 58 kg, not pregnant and not planning to be. I want better sleep and more energy, sleep first. I eat everything and have fish about twice a week.",
+          "expect": {
+            "saved": {
+              "age": 34,
+              "sex": "1",
+              "height": 165,
+              "weight": 58,
+              "pregnancy_lactation_status": "none",
+              "conceiving": "no",
+              "goals": [
+                "sleep",
+                "energy"
+              ],
+              "priority": "sleep",
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c21_mixed_chinese_english",
+      "turns": [
+        {
+          "say": "我28岁 male，180cm 75kg，想 improve energy，no medications",
+          "expect": {
+            "saved": {
+              "age": 28,
+              "sex": "0",
+              "height": 180,
+              "weight": 75,
+              "goals": [
+                "energy"
+              ],
+              "medications": [
+                "none"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c22_unsure_but_answered",
+      "turns": [
+        {
+          "say": "没被专业诊断过，不知道是否缺乏，目前没有用补剂",
+          "expect": {
+            "saved": {
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            },
+            "asked_about": {
+              "diagnosed_deficiencies": "uncertain"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c23_vegetarian_eats_meat",
+      "turns": [
+        {
+          "say": "我30岁，我是蛋奶素，但每天吃两份肉",
+          "mock_extra": {
+            "diet_habit": "vegetarian",
+            "meat": "2"
+          },
+          "expect": {
+            "saved": {
+              "age": 30
+            },
+            "not_saved": [
+              "diet_habit",
+              "meat"
+            ],
+            "unclear": [
+              "diet_habit",
+              "meat"
+            ]
+          },
+          "note": "Neither diet nor meat is saved: either a clear contradiction, or the meat amount is unclear and the diet is held with it. Both are asked again."
+        }
+      ]
+    },
+    {
+      "id": "c24_topic_after_first_pack",
+      "turns": [
+        {
+          "say": "我35岁男，175公分70公斤。想改善精力，平时荤素均衡，一周吃两次鱼，蔬菜水果吃得多，种类也挺丰富。每天睡7小时，醒来还是有点累，睡前不喝咖啡，一周运动三次。没有健康问题，不吃药，不过敏，没被诊断过缺乏，没吃补剂。",
+          "expect": {
+            "primary_complete": true,
+            "saved": {
+              "age": 35,
+              "sex": "0",
+              "height": 175,
+              "weight": 70,
+              "pregnancy_lactation_status": "not_applicable",
+              "goals": [
+                "energy"
+              ],
+              "priority": "energy",
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two",
+              "plant_food_frequency": "regular",
+              "diet_variety": "varied",
+              "sleep_hours": 7,
+              "sleep_quality": "unrested",
+              "late_caffeine": "false",
+              "exercise_sessions_per_week": 3,
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ],
+              "allergies": [
+                "none"
+              ],
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            }
+          }
+        },
+        {
+          "generate": true,
+          "topic": "goals",
+          "say": "一周有三四天觉得没精神，主要是工作压力大。",
+          "expect": {
+            "saved": {
+              "energy_frequency": "2"
+            },
+            "contains": {
+              "energy_cause": [
+                "2"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c25_persona_question_with_answer",
+      "turns": [
+        {
+          "say": "我30岁女生。plant-based 和 vegan 有什么区别？反正我什么都吃。",
+          "expect": {
+            "saved": {
+              "age": 30,
+              "diet_habit": "balanced"
+            },
+            "noticed_question": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "c26_budget_mentioned_during_intake",
+      "turns": [
+        {
+          "say": "我30岁，每月预算100元以内",
+          "mock_budget": {
+            "amount": "100",
+            "currency": "CNY",
+            "period": "month",
+            "quote": "每月预算100元以内"
+          },
+          "expect": {
+            "saved": {
+              "age": 30
+            },
+            "outcome": {
+              "budget_not_changed": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c27_several_people_in_one_chat",
+      "turns": [
+        {
+          "say": "我28岁，男生，想改善精力",
+          "expect": {
+            "saved": {
+              "age": 28,
+              "sex": "0",
+              "goals": [
+                "energy"
+              ],
+              "pregnancy_lactation_status": "not_applicable"
+            }
+          }
+        },
+        {
+          "say": "我32岁女生，162，52公斤，没怀孕。最近容易累，想提高精力",
+          "mock_extra": {
+            "age": 32,
+            "sex": "1",
+            "pregnancy_lactation_status": "none"
+          },
+          "expect": {
+            "saved": {
+              "age": 32,
+              "sex": "1",
+              "height": 162,
+              "weight": 52,
+              "pregnancy_lactation_status": "not_applicable"
+            },
+            "conflicts": [
+              "pregnancy_lactation_status"
+            ]
+          }
+        },
+        {
+          "resolve": [
+            "pregnancy_lactation_status"
+          ],
+          "expect": {
+            "saved": {
+              "pregnancy_lactation_status": "none",
+              "age": 32
+            }
+          }
+        },
+        {
+          "say": "我35岁，女，160，50公斤，想改善睡眠",
+          "mock_extra": {
+            "age": 35,
+            "height": 160,
+            "weight": 50
+          },
+          "expect": {
+            "saved": {
+              "age": 32,
+              "height": 162,
+              "weight": 52
+            },
+            "outcome": {
+              "new_person": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c28_budget_in_the_middle_of_a_topic",
+      "turns": [
+        {
+          "say": "我35岁男，175公分70公斤。想改善精力，平时荤素均衡，一周吃两次鱼，蔬菜水果吃得多，种类也挺丰富。每天睡7小时，醒来还是有点累，睡前不喝咖啡，一周运动三次。没有健康问题，不吃药，不过敏，没被诊断过缺乏，没吃补剂。",
+          "expect": {
+            "primary_complete": true,
+            "saved": {
+              "age": 35,
+              "sex": "0",
+              "height": 175,
+              "weight": 70,
+              "pregnancy_lactation_status": "not_applicable",
+              "goals": [
+                "energy"
+              ],
+              "priority": "energy",
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two",
+              "plant_food_frequency": "regular",
+              "diet_variety": "varied",
+              "sleep_hours": 7,
+              "sleep_quality": "unrested",
+              "late_caffeine": "false",
+              "exercise_sessions_per_week": 3,
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ],
+              "allergies": [
+                "none"
+              ],
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            }
+          }
+        },
+        {
+          "generate": true,
+          "topic": "diet",
+          "say": "我觉得预算有点高了，能不能把预算控制在100元",
+          "mock_budget": {
+            "amount": "100",
+            "currency": "CNY",
+            "period": "unknown",
+            "quote": "能不能把预算控制在100元"
+          },
+          "expect": {
+            "reply_kind": "budget"
+          }
+        }
+      ]
+    },
+    {
+      "id": "c29_does_not_want_to_answer",
+      "turns": [
+        {
+          "say": "我35岁男，175公分70公斤。想改善精力，平时荤素均衡，一周吃两次鱼，蔬菜水果吃得多，种类也挺丰富。每天睡7小时，醒来还是有点累，睡前不喝咖啡，一周运动三次。没有健康问题，不吃药，不过敏，没被诊断过缺乏，没吃补剂。",
+          "expect": {
+            "primary_complete": true,
+            "saved": {
+              "age": 35,
+              "sex": "0",
+              "height": 175,
+              "weight": 70,
+              "pregnancy_lactation_status": "not_applicable",
+              "goals": [
+                "energy"
+              ],
+              "priority": "energy",
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two",
+              "plant_food_frequency": "regular",
+              "diet_variety": "varied",
+              "sleep_hours": 7,
+              "sleep_quality": "unrested",
+              "late_caffeine": "false",
+              "exercise_sessions_per_week": 3,
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ],
+              "allergies": [
+                "none"
+              ],
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            }
+          }
+        },
+        {
+          "topic": "diet",
+          "say": "我不想答了",
+          "mock_asks": [
+            [
+              null,
+              "decline"
+            ]
+          ],
+          "expect": {
+            "outcome": {
+              "topic_closed": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c30_two_options_for_one_question",
+      "turns": [
+        {
+          "say": "我30岁，蔬果和全谷物：有时有，蔬果和全谷物：经常有",
+          "expect": {
+            "saved": {
+              "age": 30
+            },
+            "not_saved": [
+              "plant_food_frequency"
+            ],
+            "unclear": [
+              "plant_food_frequency"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c31_add_a_goal_after_the_pack",
+      "turns": [
+        {
+          "say": "我35岁男，175公分70公斤。想改善精力，平时荤素均衡，一周吃两次鱼，蔬菜水果吃得多，种类也挺丰富。每天睡7小时，醒来还是有点累，睡前不喝咖啡，一周运动三次。没有健康问题，不吃药，不过敏，没被诊断过缺乏，没吃补剂。",
+          "expect": {
+            "primary_complete": true,
+            "saved": {
+              "age": 35,
+              "sex": "0",
+              "height": 175,
+              "weight": 70,
+              "pregnancy_lactation_status": "not_applicable",
+              "goals": [
+                "energy"
+              ],
+              "priority": "energy",
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two",
+              "plant_food_frequency": "regular",
+              "diet_variety": "varied",
+              "sleep_hours": 7,
+              "sleep_quality": "unrested",
+              "late_caffeine": "false",
+              "exercise_sessions_per_week": 3,
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ],
+              "allergies": [
+                "none"
+              ],
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            }
+          }
+        },
+        {
+          "generate": true,
+          "topic": "diet",
+          "say": "我33岁，想提高精力，最近肠胃也不太好，经常胀气",
+          "mock_extra": {
+            "age": 33,
+            "goals": [
+              "energy",
+              "gut"
+            ]
+          },
+          "expect": {
+            "saved": {
+              "age": 33
+            },
+            "outcome": {
+              "goals_not_added": [
+                "胃肠道功能"
+              ]
+            }
+          }
+        },
+        {
+          "say": "可以关注一下胃肠道功能，水果蔬菜乳制品每天一份，每天没在吃药",
+          "expect": {
+            "contains": {
+              "goals": [
+                "energy",
+                "gut"
+              ]
+            },
+            "saved": {
+              "dairy": "1",
+              "medications": [
+                "none"
+              ]
+            }
+          },
+          "note": "“水果蔬菜乳制品每天一份” can mean one each or one in total: fruit and vegetables may be saved or asked again."
+        }
+      ]
+    },
+    {
+      "id": "c32_health_items_named_outside_this_round",
+      "turns": [
+        {
+          "say": "我30岁，男生，178，72公斤，想改善睡眠，主要是入睡难，平时荤素都吃",
+          "expect": {
+            "saved": {
+              "age": 30,
+              "sex": "0",
+              "height": 178,
+              "weight": 72,
+              "pregnancy_lactation_status": "not_applicable",
+              "goals": [
+                "sleep"
+              ],
+              "sleep_onset": "yes",
+              "diet_habit": "balanced"
+            }
+          }
+        },
+        {
+          "say": "鱼一周大概一两次，蔬菜水果每天都有，吃得比较杂。每天睡 6 小时，醒来还是累，一周跑步两次",
+          "expect": {
+            "saved": {
+              "fish_frequency": "one_to_two",
+              "sleep_hours": 6,
+              "exercise_sessions_per_week": 2,
+              "plant_food_frequency": "regular",
+              "diet_variety": "varied",
+              "sleep_quality": "unrested"
+            }
+          }
+        },
+        {
+          "say": "睡前不喝咖啡。没有健康问题，不吃药，不过敏，没被诊断过缺什么，也没吃补剂",
+          "expect": {
+            "primary_complete": true,
+            "saved": {
+              "late_caffeine": "false",
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ],
+              "allergies": [
+                "none"
+              ],
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            }
+          },
+          "note": "Asked this round: caffeine, conditions, medications. Allergies, deficiencies and supplements are named one by one, so they are saved too."
+        }
+      ]
+    },
+    {
+      "id": "c33_short_answer_to_a_question_asked_again",
+      "turns": [
+        {
+          "say": "我35岁男，175公分70公斤。想改善精力，平时荤素均衡，一周吃两次鱼，蔬菜水果吃得多，种类也挺丰富。每天睡7小时，醒来还是有点累，睡前不喝咖啡，一周运动三次。没有健康问题，不吃药，不过敏，没被诊断过缺乏，没吃补剂。",
+          "expect": {
+            "primary_complete": true,
+            "saved": {
+              "age": 35,
+              "sex": "0",
+              "height": 175,
+              "weight": 70,
+              "pregnancy_lactation_status": "not_applicable",
+              "goals": [
+                "energy"
+              ],
+              "priority": "energy",
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two",
+              "plant_food_frequency": "regular",
+              "diet_variety": "varied",
+              "sleep_hours": 7,
+              "sleep_quality": "unrested",
+              "late_caffeine": "false",
+              "exercise_sessions_per_week": 3,
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ],
+              "allergies": [
+                "none"
+              ],
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            }
+          }
+        },
+        {
+          "generate": true,
+          "say": "对了，我一天坐得很久",
+          "expect": {
+            "unclear": [
+              "sitting"
+            ]
+          }
+        },
+        {
+          "say": "6h",
+          "expect": {
+            "saved": {
+              "sitting": "2",
+              "sleep_hours": 7
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c34_short_answer_with_two_questions_asked_again",
+      "turns": [
+        {
+          "say": "我35岁男，175公分70公斤。想改善精力，平时荤素均衡，一周吃两次鱼，蔬菜水果吃得多，种类也挺丰富。每天睡7小时，醒来还是有点累，睡前不喝咖啡，一周运动三次。没有健康问题，不吃药，不过敏，没被诊断过缺乏，没吃补剂。",
+          "expect": {
+            "primary_complete": true,
+            "saved": {
+              "age": 35,
+              "sex": "0",
+              "height": 175,
+              "weight": 70,
+              "pregnancy_lactation_status": "not_applicable",
+              "goals": [
+                "energy"
+              ],
+              "priority": "energy",
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two",
+              "plant_food_frequency": "regular",
+              "diet_variety": "varied",
+              "sleep_hours": 7,
+              "sleep_quality": "unrested",
+              "late_caffeine": "false",
+              "exercise_sessions_per_week": 3,
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ],
+              "allergies": [
+                "none"
+              ],
+              "diagnosed_deficiencies": [
+                "none"
+              ],
+              "existing_supplements": [
+                "none"
+              ]
+            }
+          }
+        },
+        {
+          "generate": true,
+          "say": "对了，我喝酒挺多的，而且一天坐得很久",
+          "expect": {
+            "unclear": [
+              "alcohol",
+              "sitting"
+            ]
+          }
+        },
+        {
+          "say": "6h",
+          "expect": {
+            "saved": {
+              "sitting": "2"
+            },
+            "not_saved": [
+              "alcohol"
+            ]
+          },
+          "note": "6h is a length of time: it answers sitting, not drinking frequency."
+        }
+      ]
+    }
+  ]
+}

@@ -109,7 +109,12 @@ def test_complete_report_matches_own_formula_and_core_engine(service, reopen_rep
     view = complete(service, sid)
     assert view["wellness"]["complete"]
     report = view["wellness"]["report"]
-    assert report["score"] == 58  # mean(round((60+60+40)/3), 60, 40, 80)
+    # Five equal demo dimensions; the total is their rounded mean.
+    dims = {d["id"]: d for d in report["dimensions"]}
+    assert set(dims) == {"diet", "sleep", "activity", "mood", "lifestyle"}
+    scores = [d["score"] for d in dims.values()]
+    assert all(score is not None for score in scores)
+    assert report["score"] == int(sum(scores) / len(scores) + 0.5)
     assert report["bmi"] == 22.9
     assert report["goals"] == ["睡眠"]
     assert report["goal_observations"]
@@ -145,7 +150,9 @@ def test_complete_report_matches_own_formula_and_core_engine(service, reopen_rep
         ("mood_rating", "0"),
     ):
         answer(service, sid, question, value)
-    assert service.get(sid)["wellness"]["report"]["score"] == 53  # 52.5 rounds up.
+    refreshed = {d["id"]: d for d in service.get(sid)["wellness"]["report"]["dimensions"]}
+    assert refreshed["diet"]["precision"] == "refined"
+    assert refreshed["mood"]["score"] == 20  # mood rating "1 · 很差" replaces the estimate
 
 
 def test_missing_dimensions_and_safety_never_imply_healthy(service):
@@ -257,3 +264,23 @@ def test_http_wellness_command_and_retry(tmp_path, app_factory):
             client.post(f"/api/sessions/{sid}/wellness/answers", json=payload).json()
             == response.json()
         )
+
+
+def test_first_report_has_five_scores_from_key_answers_only():
+    from app.services.wellness import CATALOG, score_dimensions
+
+    answers = {
+        "diet_habit": "balanced",
+        "plant_food_frequency": "regular",
+        "diet_variety": "varied",
+        "fish_frequency": "one_to_two",
+        "sleep_hours": 7,
+        "sleep_quality": "unrested",
+        "late_caffeine": "false",
+        "exercise_sessions_per_week": 3,
+    }
+    dims = {d["id"]: d for d in score_dimensions(CATALOG["report_scoring"], answers, set())}
+    assert dims["diet"]["score"] == 86 and dims["diet"]["precision"] == "basic"
+    assert dims["sleep"]["score"] == 73  # (92 + 40 + 88) / 3
+    assert dims["mood"]["precision"] == "estimated" and dims["mood"]["score"] == 52
+    assert dims["lifestyle"]["score"] == 75

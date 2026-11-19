@@ -47,6 +47,14 @@ class InputReview(Contract):
     previous_question: ActiveQuestion | None = None
 
 
+class WellnessConflict(Contract):
+    """A grouped-intake answer that differs from the saved one and needs the user's choice."""
+
+    question_id: str
+    value: JsonValue
+    previous: JsonValue
+
+
 class AdvisorReply(Contract):
     id: str
     kind: Literal["explanation", "budget", "clarification", "profile"]
@@ -57,6 +65,14 @@ class AdvisorReply(Contract):
     can_stream: bool = False
     wellness_question_id: str | None = None
     proposed_wellness_value: JsonValue = None
+    # Grouped intake: every differing answer from one message; the first is also mirrored
+    # in wellness_question_id / proposed_wellness_value so existing guards keep blocking.
+    wellness_conflicts: list[WellnessConflict] = Field(default_factory=list)
+    # Grouped intake: what the server did with the message. A reply model words it as a
+    # natural answer; `message` is the deterministic fallback and audit text.
+    intake_outcome: dict[str, JsonValue] | None = None
+    # Ordinary answers this message changed directly; the user may undo them at once.
+    wellness_changes: list[WellnessConflict] = Field(default_factory=list)
 
 
 class AdvisorTurn(Contract):
@@ -96,6 +112,24 @@ class SessionRecord(BaseModel):
     wellness_answers: dict[str, JsonValue] = Field(default_factory=dict)
     wellness_revision: int = 0
     wellness_schema: dict[str, JsonValue] | None = None
+    # Grouped intake: how many times each question was asked without a clear answer.
+    wellness_unclear: dict[str, int] = Field(default_factory=dict)
+    # Grouped intake: how many times each asked question went unmentioned while the user
+    # answered others. Never treated as "none"; only moves the question to its own turn.
+    wellness_ignored: dict[str, int] = Field(default_factory=dict)
+    # Grouped intake: the open self-introduction turn has been answered.
+    intake_opened: bool = False
+    # Grouped intake after the primary questions: the optional topic the user picked.
+    intake_refine: str | None = None
+    # Questions the user asked about in their last message; their answer hints open.
+    intake_asked_about: list[str] = Field(default_factory=list)
+    # A pack was built at least once; optional topics stay offered even if a later
+    # change invalidates it.
+    intake_pack_built: bool = False
+    # Grouped intake reply style picked in this session (None: the configured default).
+    intake_style: str | None = None
+    # Optional questions the user said they do not want to answer; not asked again.
+    wellness_declined: list[str] = Field(default_factory=list)
 
 
 class Command(Contract):
@@ -114,6 +148,16 @@ class WellnessAnswerRequest(Command):
     schema_version: str
     question_id: str
     value: JsonValue
+
+
+class IntakeTopicRequest(Command):
+    # A refine topic from wellness.intake.refine.topics, or null to close the topic.
+    topic: str | None = None
+
+
+class IntakeStyleRequest(Command):
+    # A key of wellness.intake.styles, e.g. "brief" or "standard".
+    style: str
 
 
 class AnswerRequest(Command):
@@ -152,6 +196,11 @@ class AdvisorReplyRequest(Command):
     reply_id: str
 
 
+class WellnessConflictRequest(AdvisorReplyRequest):
+    # Question IDs whose new value is used; every other listed conflict keeps the saved one.
+    accept: list[str] = Field(default_factory=list, max_length=30)
+
+
 class ExtractProfileRequest(Command):
     text: str = Field(min_length=1, max_length=20000)
     question_instance_id: str | None = None
@@ -167,6 +216,8 @@ class AdvisorMessageRequest(ExtractProfileRequest):
     interaction_mode: Literal["review", "conversation"] = "review"
     wellness_question_id: str | None = None
     base_wellness_revision: int | None = Field(default=None, ge=0)
+    # Answer the current group of intake questions (and anything else the text covers).
+    wellness_batch: bool = False
 
 
 class ProposalRequest(Command):

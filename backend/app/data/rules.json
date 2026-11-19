@@ -49,6 +49,72 @@
       "kind": "insight",
       "label": "运动习惯记录",
       "explanation_template": "已记录你近期有主动运动。这项信息不触发补剂配置规则。"
+    },
+    {
+      "id": "basic_foundation",
+      "kind": "candidate",
+      "label": "基础营养层（演示扩展）",
+      "explanation_template": "新版问卷默认给出一份基础营养组合作为演示基础层；这不代表营养缺乏判断。"
+    },
+    {
+      "id": "b_complex",
+      "kind": "candidate",
+      "label": "精力 / 疲劳方向示例候选",
+      "explanation_template": "你说想关注精力 / 疲劳，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
+    },
+    {
+      "id": "magnesium",
+      "kind": "candidate",
+      "label": "睡眠方向示例候选",
+      "explanation_template": "你说想关注睡眠，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
+    },
+    {
+      "id": "probiotic",
+      "kind": "candidate",
+      "label": "胃肠道功能方向示例候选",
+      "explanation_template": "你说想关注胃肠道功能，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
+    },
+    {
+      "id": "immune_support",
+      "kind": "candidate",
+      "label": "免疫力方向示例候选",
+      "explanation_template": "你说想关注免疫力，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
+    },
+    {
+      "id": "collagen",
+      "kind": "candidate",
+      "label": "皮肤方向示例候选",
+      "explanation_template": "你说想关注皮肤，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
+    },
+    {
+      "id": "lutein",
+      "kind": "candidate",
+      "label": "眼睛 / 视力方向示例候选",
+      "explanation_template": "你说想关注眼睛 / 视力，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
+    },
+    {
+      "id": "calcium_d3",
+      "kind": "candidate",
+      "label": "骨骼 / 关节方向示例候选",
+      "explanation_template": "你说想关注骨骼 / 关节，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
+    },
+    {
+      "id": "calm_blend",
+      "kind": "candidate",
+      "label": "情绪 / 压力方向示例候选",
+      "explanation_template": "你说想关注情绪 / 压力，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
+    },
+    {
+      "id": "biotin",
+      "kind": "candidate",
+      "label": "头发 / 指甲方向示例候选",
+      "explanation_template": "你说想关注头发 / 指甲，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
+    },
+    {
+      "id": "electrolyte",
+      "kind": "candidate",
+      "label": "运动辅助方向示例候选",
+      "explanation_template": "你说想关注运动辅助，本 Demo 的演示扩展规则为这个方向配了一款模拟商品；这不代表功效或营养缺乏判断。"
     }
   ],
   "rules": [
@@ -245,6 +311,366 @@
       "score": null,
       "required_for_ready": false,
       "reason_code": "ACTIVITY_RECORDED"
+    },
+    {
+      "id": "RULE_FOCUS_BASE",
+      "output_id": "basic_foundation",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "skin",
+          "body",
+          "energy",
+          "sleep",
+          "immune",
+          "gut",
+          "brain",
+          "mood",
+          "hair",
+          "eye",
+          "sport",
+          "bone",
+          "heart"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "skin",
+          "body",
+          "energy",
+          "sleep",
+          "immune",
+          "gut",
+          "brain",
+          "mood",
+          "hair",
+          "eye",
+          "sport",
+          "bone",
+          "heart"
+        ]
+      },
+      "priority": 5,
+      "score": 3,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_BASE"
+    },
+    {
+      "id": "RULE_FOCUS_ENERGY",
+      "output_id": "b_complex",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "energy"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "energy"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_ENERGY"
+    },
+    {
+      "id": "RULE_FOCUS_SLEEP",
+      "output_id": "magnesium",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "sleep"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "sleep"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_SLEEP"
+    },
+    {
+      "id": "RULE_FOCUS_GUT",
+      "output_id": "probiotic",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "gut"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "gut"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_GUT"
+    },
+    {
+      "id": "RULE_FOCUS_IMMUNE",
+      "output_id": "immune_support",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "immune"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "immune"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_IMMUNE"
+    },
+    {
+      "id": "RULE_FOCUS_SKIN",
+      "output_id": "collagen",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "skin"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "skin"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_SKIN"
+    },
+    {
+      "id": "RULE_FOCUS_EYE",
+      "output_id": "lutein",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "eye"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "eye"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_EYE"
+    },
+    {
+      "id": "RULE_FOCUS_BONE",
+      "output_id": "calcium_d3",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "bone"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "bone"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_BONE"
+    },
+    {
+      "id": "RULE_FOCUS_MOOD",
+      "output_id": "calm_blend",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "mood"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "mood"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_MOOD"
+    },
+    {
+      "id": "RULE_FOCUS_HAIR",
+      "output_id": "biotin",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "hair"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "hair"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_HAIR"
+    },
+    {
+      "id": "RULE_FOCUS_SPORT",
+      "output_id": "electrolyte",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "sport"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "sport"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_SPORT"
+    },
+    {
+      "id": "RULE_FOCUS_BRAIN",
+      "output_id": "omega3",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "brain"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "brain"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_BRAIN"
+    },
+    {
+      "id": "RULE_FOCUS_HEART",
+      "output_id": "omega3",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "heart"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "heart"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_HEART"
+    },
+    {
+      "id": "RULE_FOCUS_BODY",
+      "output_id": "fiber",
+      "applies_if": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "body"
+        ]
+      },
+      "when": {
+        "kind": "predicate",
+        "field": "focus_areas",
+        "operator": "contains_any",
+        "value": [
+          "body"
+        ]
+      },
+      "priority": 12,
+      "score": 5,
+      "required_for_ready": false,
+      "reason_code": "FOCUS_BODY"
     }
   ]
 }

@@ -107,4 +107,12 @@ describe("shared nutrition report", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+  it("draws a five-axis radar for the new report", async () => {
+    const { HabitRadar } = await import("@/components/nutrition-report");
+    const dims = ["饮食", "睡眠", "运动", "情绪与压力", "生活方式"].map((label, i) => ({ id: String(i), label, score: 60 + i * 5 }));
+    render(<HabitRadar dimensions={dims} label="五项生活习惯演示分"/>);
+    const chart = screen.getByRole("img", { name: "五项生活习惯演示分" });
+    expect(chart.querySelectorAll("circle")).toHaveLength(5);
+    expect(chart).toHaveTextContent("情绪与压力");
+  });
 });

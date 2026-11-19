@@ -282,7 +282,8 @@
           {
             "units_per_day": 2,
             "candidate_ids": [
-              "basic_nutrition"
+              "basic_nutrition",
+              "basic_foundation"
             ],
             "rationale": "沿用原模拟候选与参考份数，不代表实际服用建议。"
           }
@@ -347,7 +348,8 @@
           {
             "units_per_day": 2,
             "candidate_ids": [
-              "basic_nutrition"
+              "basic_nutrition",
+              "basic_foundation"
             ],
             "rationale": "沿用原模拟候选与参考份数，不代表实际服用建议。"
           }
@@ -358,6 +360,606 @@
         "currency": "CNY",
         "amount_cents": 12000,
         "basis_units": 60,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_b_complex",
+      "name": "B 族组合（模拟）",
+      "form": "tablet",
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "vitamin_b1",
+          "name": "B1（模拟成分）",
+          "chemical_form": "fictional-form-vitamin_b1",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        },
+        {
+          "ingredient_id": "vitamin_b6",
+          "name": "B6（模拟成分）",
+          "chemical_form": "fictional-form-vitamin_b6",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "b_complex"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 5900,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_magnesium",
+      "name": "镁（模拟）",
+      "form": "capsule",
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 2,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "magnesium",
+          "name": "镁（模拟成分）",
+          "chemical_form": "fictional-form-magnesium",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "10",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 2,
+            "candidate_ids": [
+              "magnesium"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 6900,
+        "basis_units": 60,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_probiotic",
+      "name": "益生菌（模拟）",
+      "form": "sachet",
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "probiotic_blend",
+          "name": "益生菌组合（模拟成分）",
+          "chemical_form": "fictional-form-probiotic_blend",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "probiotic"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 8900,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_zinc_elderberry",
+      "name": "锌 + 接骨木（模拟）",
+      "form": "tablet",
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "zinc",
+          "name": "锌（模拟成分）",
+          "chemical_form": "fictional-form-zinc",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        },
+        {
+          "ingredient_id": "elderberry",
+          "name": "接骨木提取物（模拟成分）",
+          "chemical_form": "fictional-form-elderberry",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "immune_support"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 4900,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_collagen",
+      "name": "胶原蛋白肽（模拟）",
+      "form": "sachet",
+      "suitable_diets": [
+        "omnivore",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "collagen_peptide",
+          "name": "胶原蛋白肽（模拟成分）",
+          "chemical_form": "fictional-form-collagen_peptide",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "collagen"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 9900,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_lutein",
+      "name": "叶黄素（模拟）",
+      "form": "capsule",
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "lutein",
+          "name": "叶黄素（模拟成分）",
+          "chemical_form": "fictional-form-lutein",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "lutein"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 7900,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_calcium_d3",
+      "name": "钙 + D3（模拟）",
+      "form": "tablet",
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 2,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "calcium",
+          "name": "钙（模拟成分）",
+          "chemical_form": "fictional-form-calcium",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "10",
+          "unit": "mg"
+        },
+        {
+          "ingredient_id": "vitamin_d3",
+          "name": "D3（模拟成分）",
+          "chemical_form": "fictional-form-vitamin_d3",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "10",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 2,
+            "candidate_ids": [
+              "calcium_d3"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 5900,
+        "basis_units": 60,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_calm_blend",
+      "name": "舒缓组合（模拟）",
+      "form": "capsule",
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 2,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "gaba",
+          "name": "GABA（模拟成分）",
+          "chemical_form": "fictional-form-gaba",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "10",
+          "unit": "mg"
+        },
+        {
+          "ingredient_id": "l_theanine",
+          "name": "L-茶氨酸（模拟成分）",
+          "chemical_form": "fictional-form-l_theanine",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "10",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 2,
+            "candidate_ids": [
+              "calm_blend"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 8900,
+        "basis_units": 60,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_biotin",
+      "name": "生物素（模拟）",
+      "form": "tablet",
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "biotin",
+          "name": "生物素（模拟成分）",
+          "chemical_form": "fictional-form-biotin",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "biotin"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 4900,
+        "basis_units": 30,
+        "source": {
+          "source_id": "synthetic-price-v1",
+          "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"
+        }
+      }
+    },
+    {
+      "id": "mock_electrolyte",
+      "name": "运动电解质（模拟）",
+      "form": "sachet",
+      "suitable_diets": [
+        "omnivore",
+        "vegetarian",
+        "vegan",
+        "other"
+      ],
+      "active": true,
+      "demo_only": true,
+      "description": "演示扩展商品。价格、成分标签和份数均为模拟数据，不构成实际服用建议。",
+      "sku_version": "demo-2",
+      "label_serving_units": 1,
+      "source": {
+        "source_id": "synthetic-catalog-v2",
+        "note": "开发者编写的虚构标签，未获专业审核，不对应真实产品。",
+        "review_status": "demo_only"
+      },
+      "ingredients": [
+        {
+          "ingredient_id": "electrolytes",
+          "name": "电解质（模拟成分）",
+          "chemical_form": "fictional-form-electrolytes",
+          "amount_per_unit": "5",
+          "label_amount_per_serving": "5",
+          "unit": "mg"
+        }
+      ],
+      "quantity_policy": {
+        "version": "demo-2",
+        "source": {
+          "source_id": "synthetic-quantity-v1",
+          "note": "仅用于测试固定单位选择，无真实剂量依据。"
+        },
+        "options": [
+          {
+            "units_per_day": 1,
+            "candidate_ids": [
+              "electrolyte"
+            ],
+            "rationale": "演示扩展的固定份数，不代表实际服用建议。"
+          }
+        ]
+      },
+      "price": {
+        "version": "demo-2",
+        "currency": "CNY",
+        "amount_cents": 6900,
+        "basis_units": 30,
         "source": {
           "source_id": "synthetic-price-v1",
           "note": "虚构产品金额，仅覆盖指定数量的商品，不含税费、包装或运费。"

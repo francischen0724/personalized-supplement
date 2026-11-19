@@ -59,13 +59,21 @@ def main():
                 initial.append(("height", 175))
             for qid, value in initial:
                 survey = service.get(sid)["wellness"]
-                service.answer_wellness(sid, WellnessAnswerRequest(
-                    **command_data(service, sid), schema_version=survey["schema_version"],
-                    base_wellness_revision=survey["revision"], question_id=qid, value=value,
-                ))
+                service.answer_wellness(
+                    sid,
+                    WellnessAnswerRequest(
+                        **command_data(service, sid),
+                        schema_version=survey["schema_version"],
+                        base_wellness_revision=survey["revision"],
+                        question_id=qid,
+                        value=value,
+                    ),
+                )
             before = service.get(sid)
             command = AdvisorMessageRequest(
-                **command_data(service, sid), text=text, interaction_mode="conversation",
+                **command_data(service, sid),
+                text=text,
+                interaction_mode="conversation",
                 wellness_question_id=before["wellness"]["next_question_id"],
                 base_wellness_revision=before["wellness"]["revision"],
             )
@@ -78,11 +86,18 @@ def main():
                 passed &= advisor.send(sid, command) == view
             else:
                 passed &= view["wellness"] == before["wellness"]
-            report["rows"].append({
-                "id": name, "text": text, "expected": expected, "actual": actual,
-                "passed": passed, "reply": view["advisor_reply"],
-                "fallback": view["input_review"], "audit": service.audit(sid),
-            })
+            report["rows"].append(
+                {
+                    "id": name,
+                    "text": text,
+                    "expected": expected,
+                    "actual": actual,
+                    "passed": passed,
+                    "reply": view["advisor_reply"],
+                    "fallback": view["input_review"],
+                    "audit": service.audit(sid),
+                }
+            )
             args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
             print(f"{name}: {'PASS' if passed else 'FAIL'}", flush=True)
     finally:

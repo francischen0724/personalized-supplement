@@ -24,6 +24,15 @@ from app.domain.runtime import (
     SessionView,
 )
 from app.language.contracts import Extraction
+from app.services.wellness import CATALOG, check_intake
+
+
+def rule_fields(bundle) -> set[str]:
+    """Fields the decision and safety rules read, from the expression trees."""
+    used = set(bundle.safety.mandatory_fields) | {"selected_goals", "primary_goal"}
+    for rule in bundle.ruleset.rules:
+        used |= rule.dependencies()
+    return used
 
 
 def main() -> int:
@@ -41,6 +50,10 @@ def main() -> int:
     except (ContractError, ValidationError, OSError, ValueError) as error:
         print(f"Contract validation FAILED: {error}")
         return 1
+    problems = check_intake(CATALOG, rule_fields(bundle))
+    if problems:
+        print("Contract validation FAILED: grouped intake: " + "; ".join(problems))
+        return 1
     counts = {
         "fields": len(bundle.registry.fields),
         "questions": len(bundle.questions.questions),
@@ -50,6 +63,8 @@ def main() -> int:
         "scenarios": len(bundle.scenarios.scenarios),
         "checkpoints": sum(len(s.checkpoints) for s in bundle.scenarios.scenarios),
         "mock_utterances": len(bundle.mocks.fixtures),
+        "intake_primary_questions": sum(len(g["questions"]) for g in CATALOG["intake"]["groups"]),
+        "intake_consistency_rules": len(CATALOG["intake"].get("consistency", [])),
     }
     print("Contract validation PASSED")
     print(json.dumps(counts, indent=2))

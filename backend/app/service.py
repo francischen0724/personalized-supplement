@@ -13,12 +13,15 @@ from app.domain.assessment import AssessmentEvent, LLMCallRef, RecommendationRun
 from app.domain.profile import ProfileEvidence, ProfileValue, ProposedUpdate
 from app.domain.runtime import (
     ActiveQuestion,
+    AdvisorReply,
     AnswerRequest,
     Command,
     ConfirmRequest,
     ConflictRequest,
     DiscardInputRequest,
     GenerationResponse,
+    IntakeStyleRequest,
+    IntakeTopicRequest,
     OptimizeRequest,
     PendingProposal,
     PlanExport,
@@ -39,6 +42,7 @@ from app.services.profiles import ProfileService, identifier, now
 from app.services.rules import preview
 from app.services.wellness import (
     eligible_questions,
+    intake_state,
     profile_updates,
     schema_for,
     validate_answer,
@@ -308,6 +312,92 @@ class AssessmentService:
 
         return self._command(session_id, "wellness_answer", command, execute)
 
+    def select_intake_topic(self, session_id: str, command: IntakeTopicRequest) -> dict:
+        """Pick (or close) an optional topic once the primary questions are answered."""
+
+        def execute(work, state):
+            if state.pending or state.input_review:
+                raise ServiceError(409, "INPUT_PENDING", "请先处理正在确认或理解的资料。")
+            reply = self.view(state).advisor_reply
+            if reply and reply.proposed_wellness_value is not None:
+                raise ServiceError(409, "INPUT_PENDING", "请先处理这次回答的差异。")
+            refine = (intake_state(state) or {}).get("refine")
+            if refine is None:
+                raise ServiceError(409, "INTAKE_NOT_READY", "首要信息还没有齐。")
+            if command.topic is not None and command.topic not in {
+                t["id"] for t in refine["topics"]
+            }:
+                raise ServiceError(422, "UNKNOWN_TOPIC", "没有这个话题。")
+            if state.intake_refine != command.topic:
+                state.intake_refine = command.topic
+                self.event(work, state, "intake_topic_selected", topic=command.topic)
+            topic = next((t for t in refine["topics"] if t["id"] == command.topic), None)
+            if topic is None:
+                state.advisor_reply = None
+                return
+            batch = (intake_state(state) or {}).get("batch")
+            asks = "；".join(q["text"] for q in (batch or {}).get("questions", []))
+            state.advisor_reply = AdvisorReply(
+                id=identifier(),
+                kind="profile",
+                message=f"{topic['prompt']}{asks}" if asks else topic["prompt"],
+                context_fingerprint=self.advisor_binding(state),
+                run_id=state.current_run_id,
+                can_stream=topic["kind"] != "advisor",
+                intake_outcome={"topic_started": topic["label"]},
+            )
+
+        return self._command(session_id, "intake_topic", command, execute)
+
+    def select_intake_style(self, session_id: str, command: IntakeStyleRequest) -> dict:
+        """Pick how much is asked per round and how long replies are; nothing else changes."""
+
+        def execute(work, state):
+            styles = (schema_for(state).get("intake") or {}).get("styles") or {}
+            if command.style not in styles:
+                raise ServiceError(422, "UNKNOWN_STYLE", "没有这种回复方式。")
+            if state.intake_style != command.style:
+                state.intake_style = command.style
+                self.event(work, state, "intake_style_selected", style=command.style)
+
+        return self._command(session_id, "intake_style", command, execute)
+
+    def remove_wellness_answer(self, work, state, question, request_id):
+        """Take back an optional answer the user no longer wants to give.
+
+        Core questions are never removed (they can only be changed). Answers that feed a
+        derived safety field (e.g. a self-reported condition) recompute that field.
+        """
+        if question["id"] not in state.wellness_answers or question.get("core"):
+            return False
+        before = state.wellness_answers.pop(question["id"])
+        if question["id"] not in state.wellness_declined:
+            state.wellness_declined.append(question["id"])
+        state.wellness_revision += 1
+        updates = profile_updates(state, question, None)
+        updates = {k: v for k, v in updates.items() if k != question.get("core")}
+        if updates:
+            self.profiles.commit(
+                state,
+                work,
+                updates,
+                source="user_edit",
+                raw_text=json.dumps(
+                    {"removed_question": question["text"], "mapped_values": updates},
+                    ensure_ascii=False,
+                ),
+            )
+        self.event(
+            work,
+            state,
+            "wellness_answer_removed",
+            question_id=question["id"],
+            before=before,
+            revision=state.wellness_revision,
+            request_id=request_id,
+        )
+        return True
+
     def apply_wellness_answer(
         self, work, state, question, value, request_id, *, source="questionnaire", raw_text=None
     ):
@@ -316,6 +406,10 @@ class AssessmentService:
         state.wellness_schema = schema
         before = state.wellness_answers.get(question["id"])
         state.wellness_answers[question["id"]] = value
+        state.wellness_unclear.pop(question["id"], None)
+        state.wellness_ignored.pop(question["id"], None)
+        if question["id"] in state.intake_asked_about:
+            state.intake_asked_about.remove(question["id"])
         state.wellness_revision += 1
         updates = profile_updates(state, question, value)
         if updates:
@@ -711,6 +805,7 @@ class AssessmentService:
         )
         work.add_run(run)
         state.current_run_id = run.id
+        state.intake_pack_built = True
         self.event(
             work,
             state,

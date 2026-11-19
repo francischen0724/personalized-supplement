@@ -5,8 +5,19 @@ import { wellnessAnswerLabel, type Wellness } from "@/lib/wellness";
 
 export type StageState = { id: string; label: string; done: boolean; current: boolean; answered: number; total: number; summary: string };
 
-/** Per-stage progress shared by the stage track and the pack panel. */
-export function stageStates(survey: Wellness, currentStage?: string): StageState[] {
+/**
+ * Per-stage progress shared by the stage track and the pack panel. With
+ * `grouped`, the four intake groups of key questions replace the stages.
+ */
+export function stageStates(survey: Wellness, currentStage?: string, grouped = false): StageState[] {
+  const summarize = (ids: string[]) => {
+    const answered = survey.questions.filter(q => ids.includes(q.id) && q.id in survey.answers);
+    return [...new Set(answered.map(q => wellnessAnswerLabel(q, survey.answers[q.id])))].slice(0, 2).join("，");
+  };
+  if (grouped && survey.intake) return survey.intake.groups.map(g => ({
+    id: g.id, label: g.label, done: g.total > 0 && g.answered === g.total, current: g.id === currentStage,
+    answered: g.answered, total: g.total, summary: summarize(g.question_ids),
+  }));
   return Object.entries(survey.stages).map(([id, label]) => {
     const questions = survey.questions.filter(q => q.stage === id);
     const answered = questions.filter(q => q.id in survey.answers);
@@ -22,11 +33,14 @@ export function stageStates(survey: Wellness, currentStage?: string): StageState
  * answered. Only the questionnaire announces it as a progressbar; the chat
  * shows the same picture without a second progress role.
  */
-export function StageTrack({ survey, currentStage, announce = false, children }: { survey: Wellness; currentStage?: string; announce?: boolean; children?: ReactNode }) {
+export function StageTrack({ survey, currentStage, announce = false, grouped = false, children }: { survey: Wellness; currentStage?: string; announce?: boolean; grouped?: boolean; children?: ReactNode }) {
   const { t, s } = useLocale();
-  const stages = stageStates(survey, currentStage);
-  const total = survey.questions.length;
-  const done = survey.questions.filter(q => q.id in survey.answers).length;
+  const intake = grouped ? survey.intake ?? undefined : undefined;
+  const stages = stageStates(survey, currentStage, Boolean(intake));
+  // Grouped intake only counts the key questions; optional topics are not a to-do list.
+  const primary = Boolean(intake);
+  const total = intake ? intake.primary_total : survey.questions.length;
+  const done = intake ? intake.primary_answered : survey.questions.filter(q => q.id in survey.answers).length;
   const progress = total ? Math.round(done / total * 100) : 0;
   const bar = announce
     ? { role: "progressbar", "aria-label": t("progressLabel"), "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": progress }
@@ -43,7 +57,7 @@ export function StageTrack({ survey, currentStage, announce = false, children }:
     </div>
     <div className="stage-track-meta">
       {children}
-      <span className="stage-track-figure"><strong>{progress}%</strong><span>{s("doneCount", { a: done, b: total })}</span></span>
+      <span className="stage-track-figure"><strong>{progress}%</strong><span>{s(primary ? "primaryCount" : "doneCount", { a: done, b: total })}</span></span>
     </div>
   </div>;
 }

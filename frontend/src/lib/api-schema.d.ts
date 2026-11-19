@@ -169,6 +169,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/wellness/style": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Wellness Style */
+        post: operations["wellness_style_api_sessions__session_id__wellness_style_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/wellness/refine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Wellness Refine */
+        post: operations["wellness_refine_api_sessions__session_id__wellness_refine_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/advisor/resolve-conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advisor Resolve Conflicts */
+        post: operations["advisor_resolve_conflicts_api_sessions__session_id__advisor_resolve_conflicts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/advisor/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advisor Undo */
+        post: operations["advisor_undo_api_sessions__session_id__advisor_undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/advisor/dismiss": {
         parameters: {
             query?: never;
@@ -454,6 +522,11 @@ export interface components {
             wellness_question_id?: string | null;
             /** Base Wellness Revision */
             base_wellness_revision?: number | null;
+            /**
+             * Wellness Batch
+             * @default false
+             */
+            wellness_batch: boolean;
         };
         /** AdvisorReply */
         AdvisorReply: {
@@ -479,6 +552,14 @@ export interface components {
             /** Wellness Question Id */
             wellness_question_id?: string | null;
             proposed_wellness_value?: components["schemas"]["JsonValue"];
+            /** Wellness Conflicts */
+            wellness_conflicts?: components["schemas"]["WellnessConflict"][];
+            /** Intake Outcome */
+            intake_outcome?: {
+                [key: string]: components["schemas"]["JsonValue"];
+            } | null;
+            /** Wellness Changes */
+            wellness_changes?: components["schemas"]["WellnessConflict"][];
         };
         /** AdvisorReplyRequest */
         AdvisorReplyRequest: {
@@ -767,6 +848,24 @@ export interface components {
              */
             expires_at: string;
             previous_question?: components["schemas"]["ActiveQuestion"] | null;
+        };
+        /** IntakeStyleRequest */
+        IntakeStyleRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Style */
+            style: string;
+        };
+        /** IntakeTopicRequest */
+        IntakeTopicRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Topic */
+            topic?: string | null;
         };
         JsonValue: unknown;
         /** LLMCallRef */
@@ -1155,6 +1254,27 @@ export interface components {
             /** Question Id */
             question_id: string;
             value: components["schemas"]["JsonValue"];
+        };
+        /**
+         * WellnessConflict
+         * @description A grouped-intake answer that differs from the saved one and needs the user's choice.
+         */
+        WellnessConflict: {
+            /** Question Id */
+            question_id: string;
+            value: components["schemas"]["JsonValue"];
+            previous: components["schemas"]["JsonValue"];
+        };
+        /** WellnessConflictRequest */
+        WellnessConflictRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Reply Id */
+            reply_id: string;
+            /** Accept */
+            accept?: string[];
         };
         /** AllOf */
         AllOf: {
@@ -1700,6 +1820,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenerationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wellness_style_api_sessions__session_id__wellness_style_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeStyleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wellness_refine_api_sessions__session_id__wellness_refine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntakeTopicRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advisor_resolve_conflicts_api_sessions__session_id__advisor_resolve_conflicts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WellnessConflictRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    advisor_undo_api_sessions__session_id__advisor_undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdvisorReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
                 };
             };
             /** @description Validation Error */

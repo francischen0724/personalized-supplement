@@ -6,12 +6,17 @@ import { exclusionCopy, insightTitles, money } from "@/lib/display";
 import { Eyebrow, ProfileSummary } from "./shared";
 import { DailyPlanDetails, frozenProductNames, PlanDownloads } from "./daily-plan";
 
-export function BudgetEditor({ constraints, disabled, onOptimize }: { constraints: Constraints; disabled: boolean; onOptimize: (constraints: Constraints) => void }) {
+export function BudgetEditor({ constraints, disabled, onOptimize, currentCents }: { constraints: Constraints; disabled: boolean; onOptimize: (constraints: Constraints) => void; currentCents?: number }) {
   const [budget, setBudget] = useState(constraints.monthly_budget_cents == null ? "" : String(constraints.monthly_budget_cents / 100));
   const [count, setCount] = useState(String(constraints.max_products ?? 4));
   const [units, setUnits] = useState(constraints.max_daily_demo_units == null ? "" : String(constraints.max_daily_demo_units));
   const valid = (budget === "" || /^\d+(\.\d{1,2})?$/.test(budget) && Number.isSafeInteger(Math.round(Number(budget) * 100))) && /^\d+$/.test(count) && Number(count) <= 4 && (units === "" || /^\d+$/.test(units) && Number.isSafeInteger(Number(units)));
   return <section className="budget-card"><div className="section-heading"><h3><SlidersHorizontal size={17}/> 让方案适合你的预算</h3></div><p className="muted">调整限制后，重新选择模拟组合。</p>
+    {/* A slider for quick what-ifs; 0 means no limit. The pack only changes after re-planning. */}
+    <label className="budget-slider">每月预算<span className="budget-slider-value">{budget === "" || Number(budget) === 0 ? "不限" : `¥${Number(budget)}`}</span>
+      <input aria-label="每月预算（元）滑块" type="range" min={0} max={1000} step={10} disabled={disabled} value={budget === "" ? 0 : Math.min(1000, Number(budget) || 0)} onChange={e => setBudget(e.target.value === "0" ? "" : e.target.value)}/>
+    </label>
+    {currentCents != null && <p className="muted budget-current">当前营养包约 ¥{Math.round(currentCents / 100)} / 月{budget !== "" && Number(budget) * 100 < currentCents ? "，超出预算，重新配置会去掉一部分商品。" : ""}</p>}
     <label className="budget-label">每月预算（元）<div className="currency-input"><span>¥</span><input aria-label="每月预算（元）" type="text" inputMode="decimal" placeholder="不限制" disabled={disabled} value={budget} onChange={e => setBudget(e.target.value)}/></div></label>
     <div className="budget-presets"><button disabled={disabled} onClick={() => { setBudget("200"); onOptimize({ ...constraints, monthly_budget_cents: 20000 }); }}>控制在 ¥200 / 月<ArrowUpRight size={14}/></button><button disabled={disabled} onClick={() => { setBudget(""); onOptimize({ ...constraints, monthly_budget_cents: null }); }}>不限预算</button></div>
     <details className="advanced"><summary>更多组合偏好</summary><div className="advanced-fields"><label>最多商品数<select aria-label="最多商品数" value={count} disabled={disabled} onChange={e => setCount(e.target.value)}>{[0, 1, 2, 3, 4].map(n => <option value={n} key={n}>{n} 种</option>)}</select></label><label>每日实物单位数上限<input aria-label="每日实物单位数上限" type="number" min={0} step={1} placeholder="不限制" value={units} disabled={disabled} onChange={e => setUnits(e.target.value)}/></label></div></details>

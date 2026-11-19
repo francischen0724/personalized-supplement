@@ -4,15 +4,17 @@ import hashlib
 import json
 import re
 import time
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 from typing import Literal
 
 from pydantic import Field
 
+from app.contracts import ContractError
 from app.domain.assessment import LLMCallRef
 from app.domain.expressions import Contract
-from app.domain.runtime import AdvisorReply, InputReview
+from app.domain.runtime import AdvisorReply, InputReview, WellnessConflict
 from app.language.contracts import ExtractedField, ExtractionContext, ProviderResult
 from app.language.prompt import ExtractionPrompt
 from app.language.providers import MockProvider
@@ -23,7 +25,14 @@ from app.services.profiles import identifier, now
 from app.services.wellness import (
     effective_answers,
     eligible_questions,
+    goal_intended,
+    inconsistencies,
+    intake_capture,
+    intake_catalog,
+    intake_state,
     profile_updates,
+    schema_for,
+    vague_partners,
     validate_answer,
 )
 
@@ -42,20 +51,65 @@ class WellnessInput(Contract):
     quote: str
 
 
+def quoted(quote, text):
+    """The quote comes from the user's words: verbatim, or its characters in order.
+
+    Models sometimes shorten a shared phrase ("水果每天一份" from "水果蔬菜乳制品每天一份");
+    every character must still appear in the user's text, in the same order.
+    """
+    quote = (quote or "").strip()
+    if not quote:
+        return False
+    if quote in text:
+        return True
+    if len(quote) < 2:
+        return False
+    position = 0
+    for ch in quote:
+        position = text.find(ch, position)
+        if position < 0:
+            return False
+        position += 1
+    return True
+
+
+def first_json(payload):
+    """The first JSON object in the payload; models occasionally repeat it after the end."""
+    decoder = json.JSONDecoder(object_pairs_hook=unique_object)
+    data, _ = decoder.raw_decode(payload.lstrip())
+    return data
+
+
+class UserQuestion(Contract):
+    """Something the user asked (or was unsure about) inside an answering message."""
+
+    question_id: str | None
+    kind: Literal["meaning", "options", "uncertain", "decline", "other"]
+    quote: str
+
+
 class AdvisorOutput(Contract):
     intent: Literal["UPDATE_PROFILE", "EDIT_ANSWER", "EXPLAIN_PLAN", "ADJUST_BUDGET", "UNKNOWN"]
     fields: list[ExtractedField] = Field(max_length=17)
     budget: BudgetInput | None
     wellness_answer: WellnessInput | None = None
+    # Grouped intake: every question the text answers, not only the ones asked.
+    wellness_answers: list[WellnessInput] = Field(default_factory=list, max_length=30)
+    # Grouped intake: questions and doubts in the same message, answered from config.
+    user_questions: list[UserQuestion] = Field(default_factory=list, max_length=6)
 
 
 class AdvisorPrompt(ExtractionPrompt):
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.version = "advisor-intent-v1.6"
+        self.version = "advisor-intent-v1.17"
         self.schema = AdvisorOutput.model_json_schema()
         self.schema["required"].append("wellness_answer")
         self.schema["properties"]["wellness_answer"].pop("default", None)
+        self.schema["required"].append("wellness_answers")
+        self.schema["properties"]["wellness_answers"].pop("default", None)
+        self.schema["required"].append("user_questions")
+        self.schema["properties"]["user_questions"].pop("default", None)
         self.schema["$defs"]["ExtractedField"]["properties"]["field_id"]["enum"] = [
             f.id for f in bundle.registry.fields
         ]
@@ -110,6 +164,62 @@ wellness_question.answered_questions 是服务端已保存且仍适用的题目�
 wellness_answer.question_id=age、status=known、value=28，fields=[]，budget=null。
 只提出目标和值，是否直接保存或需要确认由服务端决定；假设或只问解释仍为 UNKNOWN。
 未提供 wellness_question 时，wellness_answer=null，沿用上述画像与预算方式。
+除分组引导外，wellness_answers 一律为 []。
+
+分组引导：当 wellness_question.mode="batch" 时，以下规则优先于上面的单题规则。
+系统一次问了 focus_question_ids 中的几项，用户可能一句话回答多项，也可能顺带说了别的。
+opening=true 表示这是开场的开放式自我介绍：逐项对照全部 questions，提取用户明确说到的每一项；
+没说到的不要输出，尤其不能把没提到的健康、用药、过敏情况当作“没有”。
+fields=[]，wellness_answer=null；把所有回答放进 wellness_answers 列表，每项含
+question_id、status、value、quote。question_id 只能取 wellness_question.questions 中的 id，
+不限于 focus_question_ids；questions 是问卷的全部题目，用户顺带说到的任何一项都要输出
+（例如吸烟、饮酒、久坐、入睡困难）；带 goal 的题即使用户还没选该目标，同一句提到了也照常输出，
+是否记录由服务端决定。“主要是入睡难”这类直接说出的情况，就是对应是/否题的明确回答：
+status=known、value=yes，不是 ambiguous。用户说的两件事互相矛盾时如实各自输出，不要替用户取舍。
+只有一个短回答（如“6h”“两次”“175”）时，只填 focus 中单位或选项对得上的那一题
+（“6h”是时长，不是每周次数）；都对不上就不输出。
+follow_up_pass=true 表示对同一句话的补查：只看 focus_question_ids 里的题，只输出用户逐项点名、
+明确回答的题；泛指的“都没有/以上都没有”不算，不要输出；user_questions=[]，budget=null。
+选项是区间（如“1–4 小时”“4–8 小时”“每周 1–2 次”）时，用户给出的具体数字落在哪个区间就选哪个
+（“6h”“坐6小时”→“4–8 小时”，“一周喝两次”→“每周 1–2 次”），status=known，不要标 ambiguous。
+用户没有提到的题不要输出。value 规则同单题模式：选项键、
+多选为键数组、数字按题目单位换算并按 step 取整；quote 必须逐字来自本次输入。
+用户说了相关内容但对不上选项、数字不清或只有模糊范围：status=ambiguous，value=null。
+数字带“不到/超过/以上/以下/六七个/七八个”这类范围词时是 ambiguous，不要取整成一个数；
+带“左右/大概/差不多”的单个数字可以按该数字记录（如“7小时左右”=7，“六个半小时”=6.5）。
+不要推断：睡6小时不等于睡眠自评分，每周健身不等于运动强度，“挺健康”不等于逐项没有。
+用户针对某一项明确说没有（如“没在吃药”“不用药”“不过敏”“没吃补剂”“没被诊断过”），
+该题返回 ["none"]，属于明确回答，不是 ambiguous。
+用户明确说“都没有/以上都没有/没有这些情况”，且本轮 focus 中有带 none 选项的健康类多选题时，
+这些 focus 题各返回 ["none"]；这句泛指的“都没有”不能推广到不在 focus 中的题。
+但用户逐项点名说的（如“不过敏，没被诊断过缺什么，也没吃补剂”）不是泛指：
+不在 focus 中也要给每一项各输出 ["none"]。
+用户说明自己是男性时，同时返回 sex 和 pregnancy_lactation_status=not_applicable，
+两项的 quote 都用表示性别的原话（如“男”）；即使用户没提怀孕也要返回这一项；
+女性说“没怀孕也没哺乳/都没有”时 pregnancy_lactation_status=none，属于明确回答。
+goals 只放用户明确说想改善、想关注的方向；只是提到某个情况（如“有点掉头发”“偶尔胃胀”）
+不要加进 goals，把对应的细分题（如 hair_symptoms、gut_symptoms）照常输出，由服务端判断。
+只选了一个改善方向时，priority 就是该方向。goals 已有 saved_answer 时，用户说“也/还/另外/可以关注…”
+是追加：value 要包含原来的方向再加上新的；只有明确说“不想改善X了/换成X”才去掉原来的。
+goals 最多4项，超过时 status=ambiguous。
+已有 saved_answer 的题，只有用户给出不同的新事实才输出；不在本轮 focus 中也要输出
+（例如已存年龄28，用户说“我32岁女生”，age 返回32）；明确说“改成/其实是/说错了”时
+intent=EDIT_ANSWER，否则 intent=UPDATE_PROFILE，由系统决定是否需要确认。
+本轮有任何回答时 intent 为 UPDATE_PROFILE 或 EDIT_ANSWER；只是提问、问含义、闲聊或假设时
+intent=UNKNOWN，wellness_answers=[]。预算仍按上面的 budget 规则单独返回。
+user_questions：用户这句话里的提问或不确定，没有就是 []。每项含 question_id（对应题目 id，
+与题目无关填 null）、kind、quote（逐字来自输入）。kind：meaning=问题目指什么、包不包括某种情况
+（如“健康状况是什么？亚健康算吗？”）；options=问怎么选、有哪些选项（如“什么叫接近哪一种？”）；
+uncertain=不是提问，而是表示不确定（如“不知道自己缺不缺”）；decline=不想回答、想跳过，
+或想去掉已经说过的某项（如“我不想答了”“这个先不说”“身高给我去掉”，question_id 填具体题目，
+泛指这几项时填 null）；
+other=与题目无关的提问，包括问“你记下了吗”。
+用户只是问某题的意思、没有给出答案时，这道题不要放进 wellness_answers，也不要标 ambiguous。
+同一句话里给出的其他答案照常输出；表示不确定但事实明确的（如“没被诊断过，不知道缺不缺”），
+照常输出答案，再在 user_questions 里记一条 uncertain。凡是出现“不知道/不确定/不清楚/说不好”
+这类话，都要记一条 uncertain（question_id 填它说的那道题），不能省略。
+只有提问、没有任何答案时 intent=UNKNOWN。
+非分组引导时 user_questions 一律为 []。
 """
         self.sha256 = hashlib.sha256(
             json.dumps(
@@ -145,7 +255,58 @@ class MockAdvisorProvider(MockProvider):
         text = context.text.strip()
         sample = {"age": ("我26岁", 26), "goals": ("我想改善睡眠", ["sleep"])}
         question_id = (context.wellness_question or {}).get("id")
-        if question_id in sample and text == sample[question_id][0]:
+        batch = context.wellness_question or {}
+        batch = batch if batch.get("mode") == "batch" else None
+        grouped = {
+            "我26岁，男生，想改善睡眠和精力，最想先睡好": {
+                "age": 26,
+                "sex": "0",
+                "pregnancy_lactation_status": "not_applicable",
+                "goals": ["sleep", "energy"],
+                "priority": "sleep",
+            },
+            # The opening example shown to users; nothing about conditions or allergies.
+            "我 28 岁女生，165cm、55kg，没怀孕也没在备孕，最近睡不好也没精神，最想先改善睡眠；"
+            "平时什么都吃，一周吃一两次鱼；一般睡 6 小时，醒来还是累；每周跑两次步；"
+            "没在吃药，也没吃补剂。": {
+                "age": 28,
+                "sex": "1",
+                "height": 165,
+                "weight": 55,
+                "pregnancy_lactation_status": "none",
+                "conceiving": "no",
+                "goals": ["sleep", "energy"],
+                "priority": "sleep",
+                "diet_habit": "balanced",
+                "fish_frequency": "one_to_two",
+                "sleep_hours": 6,
+                "sleep_quality": "unrested",
+                "exercise_sessions_per_week": 2,
+                "medications": ["none"],
+                "existing_supplements": ["none"],
+            },
+        }
+        if batch and (text in grouped or text in {"都没有", "以上都没有"}):
+            if text in grouped:
+                values = grouped[text]
+            else:
+                values = {
+                    q["id"]: ["none"]
+                    for q in batch["questions"]
+                    if q["id"] in batch["focus_question_ids"] and "none" in q.get("options", {})
+                }
+            known = {q["id"] for q in batch["questions"]}
+            output = AdvisorOutput(
+                intent="UPDATE_PROFILE",
+                fields=[],
+                budget=None,
+                wellness_answers=[
+                    WellnessInput(question_id=qid, status="known", value=value, quote=text)
+                    for qid, value in values.items()
+                    if qid in known
+                ],
+            )
+        elif question_id in sample and text == sample[question_id][0]:
             output = AdvisorOutput(
                 intent="UPDATE_PROFILE",
                 fields=[],
@@ -192,6 +353,7 @@ class AdvisorService:
 
         fingerprint = digest({"operation": "advisor", "request": command.model_dump(mode="json")})
         retry = None
+        follow_up = []
         with self.service.repository.transaction() as work:
             state = work.load(session_id)
             cached = work.cached(session_id, command.request_id, fingerprint)
@@ -250,8 +412,22 @@ class AdvisorService:
                         raise ServiceError(
                             422, "INVALID_QUESTION_CONTEXT", "请只提交一套问题上下文。"
                         )
+                batch = None
+                if getattr(command, "wellness_batch", False):
+                    if wellness_question is None or command.interaction_mode != "conversation":
+                        raise ServiceError(
+                            422, "INVALID_QUESTION_CONTEXT", "分组提问需要当前问卷上下文。"
+                        )
+                    batch = (intake_state(state) or {}).get("batch")
+                    if batch is None or batch["anchor_id"] != wellness_question["id"]:
+                        raise ServiceError(
+                            409, "STALE_WELLNESS_VERSION", "问卷已更新，请同步进度。"
+                        )
                 # Only the current server-authored reply, not a reconstructed transcript.
-                if wellness_question:
+                if batch:
+                    wellness_question = self._batch_context(state, batch)
+                    follow_up = self._follow_up_ids(state, batch)
+                elif wellness_question:
                     answered = effective_answers(state)
                     questions = eligible_questions(state)
                     position = next(
@@ -294,7 +470,8 @@ class AdvisorService:
                     base_profile_version=state.profile.version,
                     status="processing",
                     reason_code="ADVISOR_PROCESSING",
-                    expires_at=now() + timedelta(seconds=self.provider.timeout_seconds + 15),
+                    # Room for one retry of the same call (see send()).
+                    expires_at=now() + timedelta(seconds=self.provider.timeout_seconds * 2 + 15),
                     previous_question=state.active_question,
                 )
                 self.service.event(
@@ -307,6 +484,7 @@ class AdvisorService:
                     entry="advisor",
                     interaction_mode=getattr(command, "interaction_mode", "review"),
                     wellness_question_id=getattr(command, "wellness_question_id", None),
+                    wellness_batch=getattr(command, "wellness_batch", False),
                     base_wellness_revision=state.wellness_revision,
                 )
                 self.service.refresh(work, state)
@@ -324,14 +502,26 @@ class AdvisorService:
                 )
         started = time.perf_counter()
         if retry is None:
-            try:
-                result = self.provider.extract(context)
-                if not isinstance(result, ProviderResult):
+            for attempt in range(2):
+                try:
+                    result = self.provider.extract(context)
+                    if not isinstance(result, ProviderResult):
+                        result = ProviderResult(reason_code="PROVIDER_ERROR")
+                except TimeoutError:
+                    result = ProviderResult(reason_code="PROVIDER_TIMEOUT")
+                except Exception:
                     result = ProviderResult(reason_code="PROVIDER_ERROR")
-            except TimeoutError:
-                result = ProviderResult(reason_code="PROVIDER_TIMEOUT")
-            except Exception:
-                result = ProviderResult(reason_code="PROVIDER_ERROR")
+                # An occasional runaway, slow or malformed answer is retried once with
+                # the same provider and input; other failures go straight to the user.
+                if attempt:
+                    break
+                if result.reason_code in {"PROVIDER_INCOMPLETE", "PROVIDER_TIMEOUT"}:
+                    continue
+                if result.reason_code is None and not self._well_formed(result, command):
+                    continue
+                break
+            if follow_up and result.reason_code is None:
+                result = self._follow_up_pass(context, result, follow_up)
         else:
             result = retry
         return self._finish(
@@ -344,12 +534,175 @@ class AdvisorService:
             round((time.perf_counter() - started) * 1000),
         )
 
+    @staticmethod
+    def _follow_up_ids(state, batch):
+        """Key questions of this round's group that are not asked yet and not answered."""
+        if batch.get("phase") != "primary" or batch.get("kind") != "group":
+            return []
+        answers = effective_answers(state)
+        asked = {q["id"] for q in batch["questions"]}
+        # A round can mix groups (the end of one, the start of the next).
+        groups = {q.get("group") for q in batch["questions"]} | {batch["group"]}
+        return [
+            q["id"]
+            for q in intake_catalog(state)
+            if q["primary"]
+            and q["group"] in groups
+            and q["id"] not in asked
+            and q["id"] not in answers
+        ]
+
+    # Words that carry no answer of their own once the extracted quotes are removed.
+    FILLER = re.compile(
+        r"以上都没有|以上均无|都没有|没有这些|均无|都不|另外|还有|然后|对了|就这些|好的|嗯|也|吧|呢|啊|的"
+    )
+
+    def _follow_up_pass(self, context, result, follow_up):
+        """Look once more at words the first extraction did not use.
+
+        The model tends to answer only this round's questions; items the user named one
+        by one for the next ones ("不过敏，也没吃补剂") were sometimes lost. When part of
+        the message is unused and key questions of the same group are still open, one
+        more call reads only those questions. A generic "都没有" never answers them, and
+        anything that goes wrong keeps the first result unchanged.
+        """
+        try:
+            first = first_json(result.payload)
+        except (TypeError, ValueError):
+            return result
+        if not isinstance(first, dict):
+            return result
+        leftover = context.text
+        quotes = [item.get("quote") for item in first.get("wellness_answers") or []]
+        quotes += [item.get("quote") for item in first.get("user_questions") or []]
+        for quote in quotes:
+            if isinstance(quote, str) and quote:
+                leftover = leftover.replace(quote, "")
+        leftover = self.FILLER.sub("", leftover)
+        if len(re.findall(r"[\w一-鿿]", leftover)) < 3:
+            return result
+        said = {item.get("question_id") for item in first.get("wellness_answers") or []}
+        pending = [qid for qid in follow_up if qid not in said]
+        if not pending:
+            return result
+        question = {
+            **context.wellness_question,
+            "focus_question_ids": pending,
+            "follow_up_pass": True,
+        }
+        try:
+            second = self.provider.extract(replace(context, wellness_question=question))
+            extra = first_json(second.payload) if second.reason_code is None else None
+        except Exception:
+            return result
+        if not isinstance(extra, dict):
+            return result
+        added = [
+            item
+            for item in extra.get("wellness_answers") or []
+            if isinstance(item, dict) and item.get("question_id") in pending
+        ]
+        if not added:
+            return result
+        merged = {**first, "wellness_answers": [*(first.get("wellness_answers") or []), *added]}
+        if merged.get("intent") == "UNKNOWN":
+            merged["intent"] = "UPDATE_PROFILE"
+        return replace(result, payload=json.dumps(merged, ensure_ascii=False))
+
+    def _budget_reply(self, state, budget):
+        """Budget wording shared by the Advisor chat and grouped intake.
+
+        An amount without a period ("控制在100元") is read as per month, the only period
+        this demo prices; the confirmation card says so before anything changes.
+        """
+        if budget and budget.currency == "USD":
+            return (
+                "clarification",
+                "当前模拟报价是人民币 / 30 天，尚不支持美元报价或换算。"
+                "预算没有修改；请给出人民币预算。",
+                None,
+            )
+        if not budget or budget.amount is None or budget.currency != "CNY":
+            return (
+                "clarification",
+                "希望每月预算上限是多少人民币？例如“每月不超过200元”。"
+                "本 Demo 按30天计算，确认前不会修改方案。",
+                None,
+            )
+        if self.service.controller.decide(state).status != "READY_FOR_DEMO":
+            return "clarification", "预算尚未修改。请先完成资料确认，生成方案后再调整预算。", None
+        cents = int(Decimal(budget.amount) * 100)
+        constraints = state.constraints.model_copy(update={"monthly_budget_cents": cents})
+        assumed = "（按每月 / 30 天计算）" if budget.period == "unknown" else ""
+        return (
+            "budget",
+            f"已理解你的预算要求{assumed}。请确认下面的修改，再重新配置组合。",
+            constraints,
+        )
+
+    def _well_formed(self, result, command):
+        """State-free structure check, so a malformed answer can be retried before saving."""
+        try:
+            if getattr(command, "wellness_batch", False):
+                result, _ = self._normalize_batch(result, command.text)
+            self._validate(result, command.text)
+        except (ValueError, TypeError, RecursionError, ServiceError):
+            return False
+        return True
+
+    @staticmethod
+    def _normalize_batch(result, text):
+        """Grouped intake only uses wellness_answers: set aside what it does not use.
+
+        The model sometimes also fills the older profile `fields`, the single
+        `wellness_answer`, a budget without its words, or a non-update intent next to
+        answers. Each is dropped or converted here instead of rejecting the whole
+        message; what was set aside is returned for the audit event.
+        """
+        if not isinstance(result.payload, str) or len(result.payload) > 100000:
+            return result, {}
+        try:
+            data = first_json(result.payload)
+        except (ValueError, TypeError):
+            return result, {}
+        if not isinstance(data, dict):
+            return result, {}
+        notes = {}
+        if data.get("fields"):
+            notes["fields"] = "ignored_in_grouped_intake"
+            data["fields"] = []
+        single = data.get("wellness_answer")
+        if single:
+            if not data.get("wellness_answers"):
+                data["wellness_answers"] = [single]
+            else:
+                notes["wellness_answer"] = "ignored_in_grouped_intake"
+            data["wellness_answer"] = None
+        budget = data.get("budget")
+        if isinstance(budget, dict) and str(budget.get("quote") or "") not in text:
+            notes["budget"] = "invalid_quote"
+            data["budget"] = None
+        if (
+            data.get("budget")
+            and not data.get("wellness_answers")
+            and data.get("intent") in {"UPDATE_PROFILE", "UNKNOWN"}
+        ):
+            notes["intent"] = str(data.get("intent"))
+            data["intent"] = "ADJUST_BUDGET"
+        if data.get("wellness_answers") and data.get("intent") not in {
+            "UPDATE_PROFILE",
+            "EDIT_ANSWER",
+        }:
+            notes["intent"] = str(data.get("intent"))
+            data["intent"] = "UPDATE_PROFILE"
+        if not notes:
+            return result, {}
+        return replace(result, payload=json.dumps(data, ensure_ascii=False)), notes
+
     def _validate(self, result, text):
         if not isinstance(result.payload, str) or len(result.payload) > 100000:
             raise ValueError("invalid payload")
-        output = AdvisorOutput.model_validate(
-            json.loads(result.payload, object_pairs_hook=unique_object)
-        )
+        output = AdvisorOutput.model_validate(first_json(result.payload))
         extraction = self.validator._validate(
             json.dumps(
                 {
@@ -364,8 +717,17 @@ class AdvisorService:
             output.intent == "UPDATE_PROFILE"
             and not extraction.fields
             and not output.wellness_answer
+            and not output.wellness_answers
+            and not output.user_questions
         ):
             raise ValueError("empty update")
+        if output.wellness_answers:
+            if output.intent not in {"UPDATE_PROFILE", "EDIT_ANSWER"}:
+                raise ValueError("answers need an update intent")
+            if output.fields or output.wellness_answer:
+                raise ValueError("mixed questionnaire operation")
+            # Each grouped answer is screened on its own in _screen_batch, so one bad
+            # item does not discard the rest of the message.
         if output.wellness_answer:
             candidate = output.wellness_answer
             if (
@@ -390,6 +752,37 @@ class AdvisorService:
         return output
 
     def _finish(self, session_id, command, fingerprint, call, binding, result, elapsed):
+        try:
+            return self._finish_once(
+                session_id, command, fingerprint, call, binding, result, elapsed
+            )
+        except (ContractError, ServiceError, ValueError, TypeError) as error:
+            # Nothing from this message was saved (the transaction rolled back). Mark it
+            # as not saved so the user sees "retry / continue" instead of a stuck turn.
+            detail = str(error).splitlines()[0][:200] if str(error) else type(error).__name__
+            with self.service.repository.transaction() as work:
+                state = work.load(session_id)
+                review = state.input_review
+                if review is not None and review.call_id == call.call_id:
+                    state.input_review = review.model_copy(
+                        update={"status": "fallback", "reason_code": "INVALID_OUTPUT"}
+                    )
+                    self.service.event(
+                        work,
+                        state,
+                        "advisor_finished",
+                        call=call.model_copy(
+                            update={"reason_code": "INVALID_OUTPUT", "outcome": "invalid_output"}
+                        ).model_dump(mode="json"),
+                        detail=f"apply: {detail}",
+                    )
+                    self.service.refresh(work, state)
+                    work.save(state)
+                response = self.service.view(state).model_dump(mode="json")
+                work.finish_reserved_command(session_id, command.request_id, response)
+                return response
+
+    def _finish_once(self, session_id, command, fingerprint, call, binding, result, elapsed):
         with self.service.repository.transaction() as work:
             state = work.load(session_id)
             cached = work.cached(session_id, command.request_id, fingerprint)
@@ -407,6 +800,9 @@ class AdvisorService:
                 else ("PROVIDER_ERROR" if result.reason_code else None)
             )
             output = None
+            batch = None
+            dropped = {}
+            detail = None
             if not current:
                 reason = "INPUT_CANCELLED"
             else:
@@ -417,8 +813,33 @@ class AdvisorService:
                     reason = "PROVIDER_TIMEOUT"
                 elif reason is None:
                     try:
+                        normalized = {}
+                        if getattr(command, "wellness_batch", False):
+                            result, normalized = self._normalize_batch(result, command.text)
                         output = self._validate(result, command.text)
                         wellness_id = getattr(command, "wellness_question_id", None)
+                        batch = (
+                            (intake_state(state) or {}).get("batch")
+                            if getattr(command, "wellness_batch", False)
+                            else None
+                        )
+                        if output.wellness_answers and not batch:
+                            raise ValueError("grouped answers need the intake context")
+                        if batch and output.wellness_answer and not output.wellness_answers:
+                            # A single correction in grouped intake is one item of the list.
+                            output = output.model_copy(
+                                update={
+                                    "wellness_answers": [output.wellness_answer],
+                                    "wellness_answer": None,
+                                }
+                            )
+                        if batch:
+                            output, dropped = self._screen_batch(state, batch, output, command.text)
+                            dropped = {**normalized, **dropped}
+                        else:
+                            output = output.model_copy(update={"user_questions": []})
+                        if batch and output.wellness_answer:
+                            raise ValueError("grouped intake uses wellness_answers")
                         if wellness_id and output.fields:
                             raise ValueError("questionnaire answers must use shared schema")
                         if output.intent == "EDIT_ANSWER" and not wellness_id:
@@ -442,8 +863,10 @@ class AdvisorService:
                                 raise ValueError("wrong question")
                             if candidate.status == "known":
                                 validate_answer(question, candidate.value)
-                    except (ValueError, TypeError, RecursionError, ServiceError):
+                    except (ValueError, TypeError, RecursionError, ServiceError) as error:
                         reason = "INVALID_OUTPUT"
+                        # Our own validation message (never the model output) for diagnosis.
+                        detail = str(error).splitlines()[0][:200]
                 if reason is None:
                     state.active_question = review.previous_question
                     self._apply(
@@ -456,6 +879,8 @@ class AdvisorService:
                         == "conversation",
                         wellness_question_id=getattr(command, "wellness_question_id", None),
                         request_id=command.request_id,
+                        batch=batch,
+                        dropped=dropped,
                     )
                     reason = (
                         "PROPOSED"
@@ -466,7 +891,6 @@ class AdvisorService:
                     state.input_review = review.model_copy(
                         update={"status": "fallback", "reason_code": reason}
                     )
-                    self._invalidate(work, state, reason)
             completed = call.model_copy(
                 update={
                     "model": result.model,
@@ -481,7 +905,11 @@ class AdvisorService:
             )
             state.llm_calls.append(completed)
             self.service.event(
-                work, state, "advisor_finished", call=completed.model_dump(mode="json")
+                work,
+                state,
+                "advisor_finished",
+                call=completed.model_dump(mode="json"),
+                **({"detail": detail} if detail else {}),
             )
             self.service.refresh(work, state)
             work.save(state)
@@ -511,6 +939,8 @@ class AdvisorService:
         conversation=False,
         wellness_question_id=None,
         request_id=None,
+        batch=None,
+        dropped=None,
     ):
         kind, message, constraints = (
             "clarification",
@@ -539,7 +969,32 @@ class AdvisorService:
             message = (
                 "这次修改还没有保存。你想改哪项信息、改成什么？例如：‘刚才饮食选错了，我什么都吃。’"
             )
-        if output.wellness_answer:
+        conflicts, outcome = [], None
+        changes = []
+        # In the free round (after the key questions) an unrelated question, such as
+        # "why these products?", goes to the Advisor's answer instead.
+        free = bool(batch) and batch["kind"] == "free"
+        batch_handled = bool(batch) and bool(
+            output.wellness_answers
+            or dropped
+            or any(q.kind != "other" for q in output.user_questions)
+            or (output.user_questions and not free)
+        )
+        if batch_handled:
+            kind, message, conflicts, outcome, changes = self._apply_batch(
+                work, state, output, text, batch, request_id, dropped or {}
+            )
+            wellness_question_id = conflicts[0].question_id if conflicts else None
+            proposed_value = conflicts[0].value if conflicts else None
+            # A budget said along the way goes to the usual budget confirmation.
+            if output.budget and output.budget.amount is not None and not conflicts:
+                budget_kind, budget_message, budget_constraints = self._budget_reply(
+                    state, output.budget
+                )
+                if budget_kind == "budget":
+                    kind, constraints, outcome = "budget", budget_constraints, None
+                    message = budget_message
+        elif output.wellness_answer:
             candidate = output.wellness_answer
             wellness_question_id = candidate.question_id
             question = next(q for q in eligible_questions(state) if q["id"] == wellness_question_id)
@@ -645,28 +1100,7 @@ class AdvisorService:
             else:
                 message = "目前还没有有效方案。请完成必要确认并生成方案后，再查看选择依据。"
         elif output.intent == "ADJUST_BUDGET":
-            budget = output.budget
-            if budget and budget.currency == "USD":
-                message = (
-                    "当前模拟报价是人民币 / 30 天，尚不支持美元报价或换算。"
-                    "预算没有修改；请给出人民币预算。"
-                )
-            elif (
-                not budget
-                or budget.amount is None
-                or budget.currency != "CNY"
-                or budget.period == "unknown"
-            ):
-                message = (
-                    "希望每月预算上限是多少人民币？例如“每月不超过200元”。"
-                    "本 Demo 按30天计算，确认前不会修改方案。"
-                )
-            elif self.service.controller.decide(state).status != "READY_FOR_DEMO":
-                message = "预算尚未修改。请先完成资料确认，生成方案后再调整预算。"
-            else:
-                cents = int(Decimal(budget.amount) * 100)
-                constraints = state.constraints.model_copy(update={"monthly_budget_cents": cents})
-                kind, message = "budget", "已理解你的预算要求。请确认下面的修改，再重新配置组合。"
+            kind, message, constraints = self._budget_reply(state, output.budget)
         state.advisor_reply = AdvisorReply(
             id=call.call_id,
             kind=kind,
@@ -674,10 +1108,587 @@ class AdvisorService:
             context_fingerprint=self.service.advisor_binding(state),
             run_id=state.current_run_id,
             proposed_constraints=constraints,
-            can_stream=output.intent in {"EXPLAIN_PLAN", "UNKNOWN"} and not bool(unrecognized_edit),
+            # Grouped intake replies are worded by the reply model from `intake_outcome`.
+            can_stream=(
+                batch_handled and kind != "budget" and not (outcome or {}).get("new_person")
+            )
+            or (
+                not batch_handled
+                and output.intent in {"EXPLAIN_PLAN", "UNKNOWN"}
+                and not bool(unrecognized_edit)
+            ),
+            intake_outcome=outcome,
+            wellness_changes=changes,
             wellness_question_id=wellness_question_id,
             proposed_wellness_value=proposed_value,
+            wellness_conflicts=conflicts,
         )
+
+    @staticmethod
+    def _screen_batch(state, batch, output, text):
+        """Keep each well-formed grouped answer; drop and log the rest individually."""
+        known = {q["id"] for q in intake_capture(state, batch)}
+        kept, dropped = [], {}
+        for candidate in output.wellness_answers:
+            if candidate.question_id not in known:
+                dropped[candidate.question_id] = "unknown_question"
+            elif not quoted(candidate.quote, text):
+                dropped[candidate.question_id] = "invalid_quote"
+            else:
+                if candidate.status == "ambiguous" and candidate.value is not None:
+                    candidate = candidate.model_copy(update={"value": None})
+                kept.append(candidate)
+        asked = [
+            q.model_copy(update={"question_id": None}) if q.question_id not in known else q
+            for q in output.user_questions
+            if q.quote.strip() and q.quote in text
+        ]
+        return output.model_copy(
+            update={"wellness_answers": kept, "user_questions": asked}
+        ), dropped
+
+    def _batch_context(self, state, batch):
+        answers = effective_answers(state)
+        keys = ("id", "text", "kind", "options", "unit", "minimum", "maximum", "step")
+        keys += ("minimum_items", "maximum_items", "goal")
+        return {
+            "mode": "batch",
+            "id": batch["anchor_id"],
+            "focus_question_ids": [q["id"] for q in batch["questions"]],
+            "opening": batch["kind"] == "opening",
+            "questions": [
+                {
+                    **{k: q[k] for k in keys if k in q},
+                    **({"saved_answer": answers[q["id"]]} if q["id"] in answers else {}),
+                }
+                for q in intake_capture(state, batch)
+            ],
+        }
+
+    def _apply_batch(self, work, state, output, text, batch, request_id, dropped):
+        """Save every clear answer, including ones not asked about this turn.
+
+        Answers are applied in intake order, and a question that depends on another
+        (a goal's follow-up questions, fish after diet) is retried once the answer it
+        depends on is saved from the same message. Statements that contradict each
+        other are not saved; unclear answers are asked again; differing answers wait for
+        the user's choice; asked questions the user skipped are counted so they can
+        move to a turn of their own.
+        """
+        if batch["kind"] == "opening":
+            state.intake_opened = True
+        capture = intake_capture(state, batch)
+        sources = {q["id"]: q for q in capture}
+        order = {qid: i for i, qid in enumerate(sources)}
+        candidates = sorted(
+            {c.question_id: c for c in output.wellness_answers if c.question_id in order}.values(),
+            key=lambda c: order[c.question_id],
+        )
+        version = state.profile.version
+        recorded, unclear, conflicts = [], [], []
+        # Questions the user asked about (what it means, how to answer, unsure): they are
+        # explained from config, not counted as unclear or skipped, and their hints open.
+        asked_about = {}
+        for item in output.user_questions:
+            if item.question_id in sources and item.kind not in {"other", "decline"}:
+                asked_about.setdefault(item.question_id, item.kind)
+        other_questions = [
+            item.quote
+            for item in output.user_questions
+            if item.kind == "other" or (item.kind != "decline" and item.question_id not in sources)
+        ]
+        declines = [item for item in output.user_questions if item.kind == "decline"]
+        schema = schema_for(state)
+        intake_config = schema.get("intake") or {}
+
+        # Strict goals: only directions the user says they want to work on are goals.
+        held_goals = []
+        goals_candidate = next(
+            (
+                c
+                for c in candidates
+                if c.question_id == "goals" and c.status == "known" and isinstance(c.value, list)
+            ),
+            None,
+        )
+        if goals_candidate:
+            already = effective_answers(state).get("goals", [])
+            kept = [
+                g for g in goals_candidate.value if g in already or goal_intended(schema, text, g)
+            ]
+            held_goals = [g for g in goals_candidate.value if g not in kept]
+            if held_goals:
+                rest = [c for c in candidates if c is not goals_candidate]
+                if kept:
+                    rest.append(goals_candidate.model_copy(update={"value": kept}))
+                candidates = sorted(
+                    [
+                        c
+                        for c in rest
+                        if not (c.question_id == "priority" and c.value in held_goals)
+                    ],
+                    key=lambda c: order[c.question_id],
+                )
+
+        def short(question):
+            return question.get("short") or question["text"]
+
+        # Cross-question contradictions: no new statement involved is saved. When both
+        # sides are new, both are asked again. A saved fact contradicted by one new
+        # statement stays, unless the user explicitly corrects it (EDIT_ANSWER).
+        saved = effective_answers(state)
+        new = {
+            c.question_id: c.value
+            for c in candidates
+            if c.status == "known" and c.value is not None
+        }
+        blocked, contradictions = set(), []
+        for rule, sides in inconsistencies(state, saved, new):
+            news = [qid for qid, _, is_new in sides if is_new]
+            if len(news) == 1 and output.intent == "EDIT_ANSWER":
+                continue
+            blocked.update(news)
+            contradictions.append((rule, sides))
+            if len(news) == 2:
+                unclear.extend(sources[qid] for qid in news)
+        # The other side of a consistency rule was mentioned but unclear: the new
+        # statement it could contradict is held too, and both are asked again.
+        vague = {c.question_id for c in candidates if c.status == "ambiguous"}
+        held_together = []
+        for _, qid, partner in vague_partners(state, new, vague):
+            if qid not in blocked:
+                blocked.add(qid)
+                unclear.append(sources[qid])
+                held_together.append((qid, partner))
+
+        # Several identity facts changing at once looks like a different person: hold
+        # every change for a choice (and the option to start a new assessment).
+        identity = intake_config.get("identity_questions", [])
+        identity_changes = [
+            c
+            for c in candidates
+            if c.question_id in identity
+            and c.status == "known"
+            and saved.get(c.question_id) is not None
+            and saved.get(c.question_id) != c.value
+        ]
+        new_person = len(identity_changes) >= 3
+
+        changed = []
+        pending = [c for c in candidates if c.question_id not in blocked]
+        while True:
+            eligible = {q["id"]: q for q in eligible_questions(state)}
+            candidate = next((c for c in pending if c.question_id in eligible), None)
+            if candidate is None:
+                break
+            pending.remove(candidate)
+            question = eligible[candidate.question_id]
+            if candidate.status == "ambiguous":
+                unclear.append(question)
+                continue
+            try:
+                validate_answer(question, candidate.value)
+            except ServiceError:
+                unclear.append(question)
+                continue
+            previous = effective_answers(state).get(question["id"])
+            if previous == candidate.value:
+                continue
+            # Ordinary information is updated directly (with undo); safety information,
+            # an age under 18, or what looks like another person still needs a choice.
+            if previous is not None and (
+                new_person
+                or self._correction_needs_confirmation(state, question, previous, candidate.value)
+            ):
+                conflicts.append((question, candidate.value, previous))
+                continue
+            self.service.apply_wellness_answer(
+                work,
+                state,
+                question,
+                candidate.value,
+                request_id,
+                source="free_text",
+                raw_text=text,
+            )
+            recorded.append((question, candidate.value, previous))
+            if previous is not None:
+                changed.append((question, candidate.value, previous))
+        # Still not applicable after everything this message saved: a goal the user did
+        # not choose, or a question that waits for another answer.
+        not_applicable = [sources[c.question_id] for c in pending]
+        recheck = []
+        if not new_person:
+            follow = self._pregnancy_follows_sex(work, state, output, request_id, text)
+            if follow and follow[0] == "filled":
+                recorded.append((follow[1], "not_applicable", None))
+            elif follow:
+                recheck.append(follow[1])
+        # One chosen direction is also the primary one; no need to ask.
+        answers = effective_answers(state)
+        if "priority" not in answers and len(answers.get("goals", [])) == 1:
+            priority = next((q for q in eligible_questions(state) if q["id"] == "priority"), None)
+            if priority:
+                value = answers["goals"][0]
+                self.service.apply_wellness_answer(
+                    work, state, priority, value, request_id, source="free_text", raw_text=text
+                )
+                recorded.append((priority, value, None))
+        # Mentioned but unclear: ask again with the next group, then on its own. A question
+        # the user simply did not mention is still missing, not unclear; if it is skipped
+        # while other answers come in, it later gets a turn of its own with options.
+        answers = effective_answers(state)
+        applicable = {q["id"] for q in eligible_questions(state)}
+        for qid in {q["id"] for q in unclear} - set(asked_about):
+            if qid not in answers and qid in applicable:
+                state.wellness_unclear[qid] = state.wellness_unclear.get(qid, 0) + 1
+        # "I'd rather not answer": optional questions are dropped from what is asked;
+        # questions the first pack needs are kept and the reply says why.
+        primary_ids = {q["id"] for q in intake_catalog(state) if q["primary"]}
+        declined, declined_required, topic_closed = [], [], False
+        removed, cannot_remove = [], []
+        for item in declines:
+            targets = (
+                [item.question_id]
+                if item.question_id in sources
+                else [q["id"] for q in batch["questions"]]
+            )
+            for qid in targets:
+                if qid in answers:
+                    # Taking back an answer: optional ones are removed; core ones can only
+                    # be changed, never removed or left unanswered.
+                    question = next((q for q in eligible_questions(state) if q["id"] == qid), None)
+                    if qid in primary_ids or question is None or question.get("core"):
+                        cannot_remove.append(qid)
+                    elif self.service.remove_wellness_answer(work, state, question, request_id):
+                        removed.append(qid)
+                    continue
+                if qid in primary_ids:
+                    declined_required.append(qid)
+                elif qid not in state.wellness_declined:
+                    state.wellness_declined.append(qid)
+                    declined.append(qid)
+            if item.question_id is None and state.intake_refine:
+                state.intake_refine, topic_closed = None, True
+        mentioned = {c.question_id for c in output.wellness_answers} | set(dropped)
+        mentioned |= set(asked_about) | set(declined) | set(declined_required)
+        answers = effective_answers(state)
+        ignored = []
+        moving_on = bool(recorded) and not conflicts and not contradictions
+        if batch["kind"] != "opening" and moving_on:
+            for q in batch["questions"]:
+                qid = q["id"]
+                if qid not in answers and qid in applicable and qid not in mentioned:
+                    state.wellness_ignored[qid] = state.wellness_ignored.get(qid, 0) + 1
+                    ignored.append(qid)
+        self.service.event(
+            work,
+            state,
+            "conversation_input_applied",
+            policy="grouped-intake-v2",
+            question_id=batch["anchor_id"],
+            asked=[q["id"] for q in batch["questions"]],
+            accepted={q["id"]: value for q, value, _ in recorded},
+            changed=[q["id"] for q, _, _ in changed],
+            new_person=new_person,
+            goals_held=held_goals,
+            declined=declined,
+            declined_required=declined_required,
+            removed=removed,
+            cannot_remove=cannot_remove,
+            previous={q["id"]: before for q, _, before in recorded if before is not None},
+            unclear=sorted({q["id"] for q in unclear}),
+            conflicts=[q["id"] for q, _, _ in conflicts],
+            contradictions=[rule["id"] for rule, _ in contradictions],
+            not_applicable=[q["id"] for q in not_applicable],
+            ignored=ignored,
+            dropped=dropped,
+            asked_about=asked_about,
+            other_questions=other_questions,
+            quotes={c.question_id: c.quote for c in candidates},
+        )
+        state.intake_asked_about = [qid for qid in asked_about if qid not in answers]
+        if state.profile.version != version:
+            self._invalidate(work, state, "CONVERSATION_INPUT")
+
+        parts = []
+        fresh_records = [r for r in recorded if r[2] is None]
+        if fresh_records:
+            parts.append(
+                "已记下："
+                + "；".join(
+                    f"{short(q)} {self._answer_label(q, value)}" for q, value, _ in fresh_records
+                )
+                + "。"
+            )
+        if changed:
+            parts.append(
+                "已更新："
+                + "；".join(
+                    f"{short(q)} {self._answer_label(q, previous)} → {self._answer_label(q, value)}"
+                    for q, value, previous in changed
+                )
+                + "（需要的话可以撤销）。"
+            )
+        for qid in [qid for qid in sources if qid in asked_about]:
+            q, kind = sources[qid], asked_about[qid]
+            explain = q.get("explain") or q["text"]
+            labels = [label for key, label in q.get("options", {}).items()]
+            if kind == "options" and labels:
+                parts.append(f"「{short(q)}」可以这样回答：{'、'.join(labels)}。")
+            elif kind == "uncertain":
+                parts.append(f"关于「{short(q)}」：{explain}")
+            else:
+                parts.append(f"「{short(q)}」：{explain}")
+        if other_questions:
+            parts.append(
+                "你问的“"
+                + "”“".join(other_questions)
+                + "”，等这几项聊完后可以接着问我，我会结合你的情况来解释。"
+            )
+        for _, sides in contradictions:
+            (qa, va, new_a), (qb, vb, new_b) = sides
+            pair = (
+                f"「{short(sources[qa])}：{self._answer_label(sources[qa], va)}」和"
+                f"「{short(sources[qb])}：{self._answer_label(sources[qb], vb)}」对不上"
+            )
+            if new_a and new_b:
+                parts.append(f"{pair}，两项都先没记，下面再确认一下。")
+            else:
+                kept = sources[qb] if new_a else sources[qa]
+                parts.append(
+                    f"{pair}，先保留之前记录的「{short(kept)}」；"
+                    "如果之前说错了，直接告诉我要改成什么。"
+                )
+        for q in recheck:
+            parts.append(f"性别改了，之前记的「{short(q)}：不适用」需要重新确认一下。")
+        for qid, partner in held_together:
+            parts.append(
+                f"「{short(sources[qid])}」和「{short(sources[partner])}」可能对不上，"
+                "两项都先没记，下面一起确认一下。"
+            )
+        reported = {q["id"] for q in unclear} - blocked - set(asked_about)
+        # A number needs a concrete figure: say what is needed instead of only "again".
+        numbers = [qid for qid in sources if qid in reported and sources[qid]["kind"] == "number"]
+        for qid in numbers:
+            q = sources[qid]
+            need = q.get("explain") or f"说一个大概的数字就好（{q.get('unit', '')}）。"
+            parts.append(f"「{short(q)}」还需要一个数字：{need}")
+        labels = [short(sources[qid]) for qid in sources if qid in reported - set(numbers)]
+        if labels:
+            parts.append("「" + "」「".join(labels) + "」还不太明确，下面再问一次。")
+        goal_labels = schema_for(state)["goals"]
+        by_goal, waiting = {}, []
+        for q in not_applicable:
+            if q.get("goal") and q["goal"] not in answers.get("goals", []):
+                by_goal.setdefault(q["goal"], []).append(short(q))
+            else:
+                waiting.append(short(q))
+        for goal, labels in by_goal.items():
+            label = goal_labels[goal]
+            parts.append(
+                "提到的「" + "」「".join(labels) + f"」属于{label}方面，"
+                f"如果也想改善{label}，告诉我就会记下。"
+            )
+        if waiting:
+            parts.append("「" + "」「".join(waiting) + "」要等前面的信息确认后再记。")
+        if new_person:
+            parts.append(
+                "这次的信息和之前记录的差别很大，是另一位用户吗？"
+                "可以在下方开始一份新的评估；如果就是你本人，也可以改成这次说的信息，或保留原来的。"
+            )
+        elif conflicts:
+            self._invalidate(work, state, "PENDING_CONFIRMATION")
+            parts.append(
+                "有"
+                + ("这几项" if len(conflicts) > 1 else "一项")
+                + "和之前记录的不一样："
+                + "；".join(
+                    f"「{short(q)}」之前是「{self._answer_label(q, previous)}」，"
+                    f"这次理解为「{self._answer_label(q, value)}」"
+                    for q, value, previous in conflicts
+                )
+                + "。请逐项选择以哪个为准。"
+            )
+        if new_person:
+            self._invalidate(work, state, "PENDING_CONFIRMATION")
+        goal_names = schema.get("goals", {})
+        if held_goals:
+            names = "、".join(goal_names.get(g, g) for g in held_goals)
+            parts.append(f"你提到了{names}方面的情况，如果也想改善{names}，告诉我就会加上。")
+        if declined:
+            parts.append(
+                "好的，「" + "」「".join(short(sources[q]) for q in declined) + "」先不聊了。"
+            )
+        if removed:
+            parts.append(
+                "好的，已去掉「" + "」「".join(short(sources[q]) for q in removed) + "」。"
+            )
+        if cannot_remove:
+            parts.append(
+                "「"
+                + "」「".join(short(sources[q]) for q in cannot_remove)
+                + "」是生成营养包需要的核心信息，会保留现在的记录（"
+                + "；".join(
+                    f"{short(sources[q])} {self._answer_label(sources[q], answers.get(q))}"
+                    for q in cannot_remove
+                )
+                + "）；要改的话直接告诉我新的就好。"
+            )
+        if declined_required:
+            parts.append(
+                "「"
+                + "」「".join(short(sources[q]) for q in declined_required)
+                + "」是生成营养包需要的信息，方便的时候再告诉我就好。"
+            )
+        if output.budget:
+            parts.append("预算我先没有改，生成方案后可以单独调整。")
+        if not parts:
+            parts.append("这段话里没找到能直接记下的信息，可以对照下面几项再说说。")
+        label = self._answer_label
+        outcome = {
+            "recorded": [{"item": short(q), "value": label(q, v)} for q, v, _ in fresh_records],
+            "changed": [
+                {"item": short(q), "from": label(q, previous), "to": label(q, value)}
+                for q, value, previous in changed
+            ],
+            "new_person": new_person,
+            "goals_not_added": [goal_names.get(g, g) for g in held_goals],
+            "declined": [short(sources[q]) for q in declined],
+            "declined_but_needed": [short(sources[q]) for q in declined_required],
+            "removed": [short(sources[q]) for q in removed],
+            "core_cannot_remove": [short(sources[q]) for q in cannot_remove],
+            "core_kept": [
+                {"item": short(sources[q]), "value": label(sources[q], answers.get(q))}
+                for q in cannot_remove
+            ],
+            "topic_closed": topic_closed,
+            "contradictions": [
+                {
+                    "statements": [
+                        f"{short(sources[qid])}：{label(sources[qid], value)}"
+                        for qid, value, _ in sides
+                    ],
+                    "both_new": all(is_new for _, _, is_new in sides),
+                    "kept_saved": [
+                        f"{short(sources[qid])}：{label(sources[qid], value)}"
+                        for qid, value, is_new in sides
+                        if not is_new
+                    ],
+                }
+                for _, sides in contradictions
+            ],
+            "unclear": [
+                {"item": short(sources[qid]), "how_to_answer": sources[qid].get("explain")}
+                for qid in sources
+                if qid in reported
+            ],
+            "differs_from_saved": [
+                {
+                    "item": short(q),
+                    "saved": label(q, previous),
+                    "now": label(q, value),
+                    # An explicit correction that still needs a choice (age under 18 or
+                    # safety information), or a new statement that was not a correction.
+                    "why_choose": "looks_like_another_person" if new_person else "important_change",
+                }
+                for q, value, previous in conflicts
+            ],
+            "asked_about": [
+                {
+                    "item": short(sources[qid]),
+                    "kind": asked_about[qid],
+                    "explain": sources[qid].get("explain") or sources[qid]["text"],
+                    "options": list(sources[qid].get("options", {}).values()),
+                }
+                for qid in sources
+                if qid in asked_about
+            ],
+            "other_questions": other_questions,
+            "not_applicable": [
+                {"item": short(q), "goal": goal_labels.get(q.get("goal"))} for q in not_applicable
+            ],
+            "budget_not_changed": bool(output.budget),
+            "recheck_after_sex_change": [short(q) for q in recheck],
+            "confirm_together": [
+                [short(sources[qid]), short(sources[partner])] for qid, partner in held_together
+            ],
+        }
+        return (
+            "profile",
+            "".join(parts),
+            [
+                WellnessConflict(question_id=q["id"], value=value, previous=previous)
+                for q, value, previous in conflicts
+            ],
+            outcome,
+            [
+                WellnessConflict(question_id=q["id"], value=value, previous=previous)
+                for q, value, previous in changed
+            ]
+            # Undoing the sex change also puts back the "不适用" it reset.
+            + [
+                WellnessConflict(question_id=q["id"], value=None, previous="not_applicable")
+                for q in recheck
+            ],
+        )
+
+    def _pregnancy_follows_sex(self, work, state, output, request_id, text):
+        """Keep pregnancy / lactation consistent with sex stated in this message.
+
+        "不适用" is the option for men, but the model sometimes leaves it out; it is filled
+        from the stated sex. When someone recorded as a man now says otherwise, a saved
+        "不适用" is no longer known to be true: it goes back to unknown and is asked
+        again. A pregnancy answer in the same message always wins.
+        """
+        said = {c.question_id for c in output.wellness_answers if c.status == "known"}
+        if "sex" not in said or "pregnancy_lactation_status" in {
+            c.question_id for c in output.wellness_answers
+        }:
+            return None
+        question = next(
+            (q for q in eligible_questions(state) if q["id"] == "pregnancy_lactation_status"),
+            None,
+        )
+        if question is None:
+            return None
+        answers = effective_answers(state)
+        sex, status = answers.get("sex"), answers.get("pregnancy_lactation_status")
+        if sex == "0" and status is None:
+            self.service.apply_wellness_answer(
+                work,
+                state,
+                question,
+                "not_applicable",
+                request_id,
+                source="free_text",
+                raw_text=text,
+            )
+            return ("filled", question)
+        if sex in {"1", "2"} and status == "not_applicable":
+            before = state.wellness_answers.pop(question["id"], None)
+            state.wellness_revision += 1
+            if question.get("core"):
+                self.service.profiles.commit(
+                    state,
+                    work,
+                    {},
+                    source="free_text",
+                    unresolved={question["core"]: "unknown"},
+                    raw_text=text,
+                )
+            self.service.event(
+                work,
+                state,
+                "wellness_answer_removed",
+                question_id=question["id"],
+                before=before or status,
+                reason="sex_changed",
+                revision=state.wellness_revision,
+                request_id=request_id,
+            )
+            return ("reset", question)
+        return None
 
     def _correction_needs_confirmation(self, state, question, previous, value):
         """Explicit ordinary corrections may save; safety changes still need a choice."""
@@ -789,6 +1800,100 @@ class AdvisorService:
             return self.service._generate(work, state)
 
         return self.service._command(session_id, "advisor_confirm_budget", command, execute)
+
+    def resolve_conflicts(self, session_id, command):
+        """Apply the user's choice for every differing grouped-intake answer at once."""
+
+        def execute(work, state):
+            reply = self.service.view(state).advisor_reply
+            if reply is None or reply.id != command.reply_id or not reply.wellness_conflicts:
+                raise ServiceError(409, "ADVISOR_PROPOSAL_STALE", "该回复已被替换。")
+            listed = {c.question_id: c for c in reply.wellness_conflicts}
+            if not set(command.accept) <= set(listed):
+                raise ServiceError(422, "INVALID_QUESTION_CONTEXT", "只能选择本次列出的差异。")
+            accepted = []
+            for qid in [qid for qid in listed if qid in command.accept]:
+                # An earlier accepted answer may make a later question no longer apply.
+                question = next((q for q in eligible_questions(state) if q["id"] == qid), None)
+                if question is None:
+                    continue
+                validate_answer(question, listed[qid].value)
+                self.service.apply_wellness_answer(
+                    work, state, question, listed[qid].value, command.request_id, source="user_edit"
+                )
+                accepted.append(qid)
+            self.service.event(
+                work,
+                state,
+                "advisor_reply_dismissed",
+                reply_id=reply.id,
+                accepted=accepted,
+                kept=[qid for qid in listed if qid not in command.accept],
+            )
+            self._intake_note(
+                state,
+                {
+                    "resolved": {
+                        "updated": [self._question_short(state, q) for q in accepted],
+                        "kept": [
+                            self._question_short(state, q)
+                            for q in listed
+                            if q not in command.accept
+                        ],
+                    }
+                },
+                "好的，已按你的选择更新。",
+            )
+
+        return self.service._command(session_id, "advisor_resolve_conflicts", command, execute)
+
+    def undo_changes(self, session_id, command):
+        """Put back the answers the last message changed directly."""
+
+        def execute(work, state):
+            reply = self.service.view(state).advisor_reply
+            if reply is None or reply.id != command.reply_id or not reply.wellness_changes:
+                raise ServiceError(409, "ADVISOR_PROPOSAL_STALE", "这次修改已经不能撤销了。")
+            restored = []
+            for change in reply.wellness_changes:
+                question = next(
+                    (q for q in eligible_questions(state) if q["id"] == change.question_id), None
+                )
+                if question is None:
+                    continue
+                validate_answer(question, change.previous)
+                self.service.apply_wellness_answer(
+                    work, state, question, change.previous, command.request_id, source="user_edit"
+                )
+                restored.append(change.question_id)
+            self.service.event(
+                work, state, "wellness_changes_undone", reply_id=reply.id, restored=restored
+            )
+            names = "、".join(self._question_short(state, q) for q in restored)
+            self._intake_note(
+                state,
+                {"undone": [self._question_short(state, q) for q in restored]},
+                f"好的，已撤销刚才的修改：{names}恢复为之前的记录。",
+            )
+
+        return self.service._command(session_id, "advisor_undo", command, execute)
+
+    @staticmethod
+    def _question_short(state, qid):
+        question = next((q for q in schema_for(state)["questions"] if q["id"] == qid), None)
+        return (question or {}).get("short") or (question or {}).get("text") or qid
+
+    def _intake_note(self, state, outcome, message):
+        """A reply without a user message (after a choice), worded like any intake reply."""
+        state.advisor_reply = AdvisorReply(
+            id=identifier(),
+            kind="profile",
+            message=message,
+            context_fingerprint=self.service.advisor_binding(state),
+            run_id=state.current_run_id,
+            can_stream=True,
+            intake_outcome=outcome,
+        )
 
     def dismiss(self, session_id, command):
         def execute(work, state):

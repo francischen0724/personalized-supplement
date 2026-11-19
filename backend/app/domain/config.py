@@ -105,7 +105,9 @@ class SafetyPolicy(VersionedConfig):
 
 class ProductCatalog(VersionedConfig):
     currency: Literal["CNY"] = "CNY"
-    products: list[DemoProduct] = Field(min_length=1, max_length=8)
+    # The optimizer searches only products whose candidates were triggered (goals are
+    # capped at 4), so a 20-product demo catalog keeps the search to a few hundred packs.
+    products: list[DemoProduct] = Field(min_length=1, max_length=20)
 
 
 class PackConstraints(Contract):

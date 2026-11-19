@@ -1,6 +1,7 @@
 import json
 import os
 from contextlib import aclosing, asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Literal
 
@@ -22,6 +23,8 @@ from app.domain.runtime import (
     ExtractionResponse,
     ExtractProfileRequest,
     GenerationResponse,
+    IntakeStyleRequest,
+    IntakeTopicRequest,
     OptimizeRequest,
     PlanExport,
     ProfilePatch,
@@ -29,6 +32,7 @@ from app.domain.runtime import (
     RunView,
     SessionView,
     WellnessAnswerRequest,
+    WellnessConflictRequest,
 )
 from app.language.advisor import AdvisorPrompt, AdvisorService, MockAdvisorProvider
 from app.language.answers import AnswerProvider, AnswerService
@@ -85,7 +89,16 @@ def create_app(
             advisor_adapter = advisor_provider or (
                 MockAdvisorProvider(service.bundle)
                 if configuration.provider == "mock"
-                else OpenAIProvider(configuration, advisor_prompt)
+                # Extraction replies are short; a low cap stops rare runaways early.
+                else OpenAIProvider(
+                    replace(
+                        configuration,
+                        max_output_tokens=min(1500, configuration.max_output_tokens),
+                        # Normal turns take 2-3 s; a slow attempt is retried once instead.
+                        timeout_seconds=min(12.0, configuration.timeout_seconds),
+                    ),
+                    advisor_prompt,
+                )
             )
             application.state.advisor = AdvisorService(service, advisor_adapter, advisor_prompt)
             answer_adapter = answer_provider or AnswerProvider(configuration)
@@ -177,6 +190,32 @@ def create_app(
     def advisor_confirm(session_id: str, body: AdvisorReplyRequest, request: Request):
         return response_contract(
             GenerationResponse, request.app.state.advisor.confirm_budget(session_id, body)
+        )
+
+    @application.post("/api/sessions/{session_id}/wellness/style", response_model=SessionView)
+    def wellness_style(session_id: str, body: IntakeStyleRequest, request: Request):
+        return response_contract(
+            SessionView, request.app.state.service.select_intake_style(session_id, body)
+        )
+
+    @application.post("/api/sessions/{session_id}/wellness/refine", response_model=SessionView)
+    def wellness_refine(session_id: str, body: IntakeTopicRequest, request: Request):
+        return response_contract(
+            SessionView, request.app.state.service.select_intake_topic(session_id, body)
+        )
+
+    @application.post(
+        "/api/sessions/{session_id}/advisor/resolve-conflicts", response_model=SessionView
+    )
+    def advisor_resolve_conflicts(session_id: str, body: WellnessConflictRequest, request: Request):
+        return response_contract(
+            SessionView, request.app.state.advisor.resolve_conflicts(session_id, body)
+        )
+
+    @application.post("/api/sessions/{session_id}/advisor/undo", response_model=SessionView)
+    def advisor_undo(session_id: str, body: AdvisorReplyRequest, request: Request):
+        return response_contract(
+            SessionView, request.app.state.advisor.undo_changes(session_id, body)
         )
 
     @application.post("/api/sessions/{session_id}/advisor/dismiss", response_model=SessionView)

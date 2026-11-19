@@ -427,7 +427,12 @@ def test_explicit_age_correction_updates_profile_once_and_invalidates_old_run(se
     run = service.generate(sid, Command(**command_data(service, sid)))["run"]
     before = service.get(sid)
     v, advisor, command, _ = ai(
-        service, sid, "fruit", 28, intent="EDIT_ANSWER", payload_id="age",
+        service,
+        sid,
+        "fruit",
+        28,
+        intent="EDIT_ANSWER",
+        payload_id="age",
         text="我要修改一下我的信息，我其实28岁了",
     )
     assert v["wellness"]["answers"]["age"] == 28
@@ -443,12 +448,15 @@ def test_explicit_age_correction_updates_profile_once_and_invalidates_old_run(se
     assert applied[-1]["payload"]["previous_value"] == 26
 
 
-@pytest.mark.parametrize("qid,old,new", [
-    ("age", 26, 17),
-    ("age", 17, 26),
-    ("medications", ["none"], ["抗生素"]),
-    ("pregnancy_lactation_status", "none", "pregnant"),
-])
+@pytest.mark.parametrize(
+    "qid,old,new",
+    [
+        ("age", 26, 17),
+        ("age", 17, 26),
+        ("medications", ["none"], ["抗生素"]),
+        ("pregnancy_lactation_status", "none", "pregnant"),
+    ],
+)
 def test_safety_correction_still_requires_confirmation(setup, qid, old, new):
     service, sid = setup
     form(service, sid, qid, old)

@@ -1385,4 +1385,284 @@
   max-width: 908px;
   margin: 0 auto;
   padding: 0 24px 36px;
+}/* Five-axis habit radar, drawn in the report's nutrition-label style. */
+.label-chart {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 12px;
+  border-top: 1px solid var(--c-line-strong);
+}
+.habit-radar {
+  width: min(100%, 300px);
+  height: auto;
+  overflow: visible;
+}
+.habit-radar-ring {
+  fill: none;
+  stroke: var(--c-line-strong);
+  stroke-width: 1;
+}
+.habit-radar-axis {
+  stroke: var(--c-line);
+  stroke-width: 1;
+}
+.habit-radar-shape {
+  fill: var(--c-sprout-strong);
+  fill-opacity: 0.35;
+  stroke: var(--c-moss);
+  stroke-width: 2;
+}
+.habit-radar-dot {
+  fill: var(--c-moss);
+}
+.habit-radar-label {
+  font-size: 12px;
+  fill: var(--c-ink);
+}
+.habit-radar-value {
+  font-family: var(--font-figure);
+  font-size: 13px;
+  fill: var(--c-muted);
+}
+.label-score-precision {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--c-muted);
+}
+.label-row-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.label-precision {
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--c-tint-2);
+  color: var(--c-muted);
+  font-size: var(--fs-xs);
+  font-style: normal;
+  line-height: 18px;
+}
+.label-precision.refined {
+  background: var(--c-tint);
+  color: var(--c-moss);
+}
+.label-refine {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-xs);
+}
+/* Cart: quantity stepper, remove, and products the user adds themselves. */
+.pack-cart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 6px;
+}
+.pack-cart-qty {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-pill);
+}
+.pack-cart-qty button {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+.pack-cart-qty button:disabled {
+  color: var(--c-line-strong);
+  cursor: default;
+}
+.pack-cart-qty span {
+  min-width: 18px;
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+.pack-cart-add ul {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pack-cart-add li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--c-line);
+}
+.pack-cart-add li span {
+  display: grid;
+  font-size: var(--fs-sm);
+}
+.pack-cart-add li small {
+  color: var(--c-muted);
+}
+.budget-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 8px 0 4px;
+  font-size: var(--fs-sm);
+}
+.budget-slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--c-moss);
+}
+.budget-slider-value {
+  font-family: var(--font-figure);
+  font-size: 18px;
+  color: var(--c-ink);
+}
+.budget-current {
+  margin: 0 0 8px;
+  font-size: var(--fs-xs);
+}
+/* Next-stage entry points (demo): label photos in the pack, wearables in the report. */
+.connector-card h2,
+.connector-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.label-scan {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 16px 0 4px;
+  border-top: 1px solid var(--c-line-strong);
+}
+.label-scan h3 {
+  margin: 0;
+  font-size: var(--fs-base);
+  color: var(--c-ink);
+}
+.connector-hint,
+.connector-note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+}
+.connector-upload {
+  position: relative;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.connector-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.connector-samples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.connector-samples button {
+  padding: 4px 12px;
+  border: 1px solid var(--c-sage-soft);
+  border-radius: var(--r-pill);
+  background: var(--c-paper);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+.connector-samples button[aria-pressed="true"] {
+  border-color: var(--c-moss);
+  background: var(--c-tint);
+}
+.connector-result {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-mist);
+  font-size: var(--fs-sm);
+}
+.connector-result p {
+  margin: 0;
+}
+.connector-result .button {
+  justify-self: start;
+}
+.connector-done {
+  margin: 0;
+  color: var(--c-moss);
+  font-size: var(--fs-sm);
+}
+.wearable .chat-options {
+  margin-top: 4px;
+}
+.connector-consent {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  background: var(--c-mist);
+  font-size: var(--fs-sm);
+}
+.connector-consent p {
+  margin: 0;
+}
+.connector-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.connector-metrics div {
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-tint-2);
+}
+.connector-metrics dt {
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+.connector-metrics dd {
+  margin: 2px 0 0;
+  font-family: var(--font-figure);
+  font-size: 20px;
+  color: var(--c-ink);
+}
+.connector-group {
+  margin: 0 0 8px;
+}
+.connector-tag {
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-tint);
+  color: var(--c-moss);
+  font-size: var(--fs-xs);
+}
+.composer-extras {
+  display: inline-flex;
+  gap: 12px;
+  margin-right: auto;
+}
+.composer-extras .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--fs-xs);
 }

@@ -1,11 +1,445 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "demo_only": true,
   "stages": {
     "basic": "基本信息",
     "goals": "营养目标",
     "lifestyle": "生活习惯",
     "health": "身体状况"
+  },
+  "intake": {
+    "opening": {
+      "prompt": "先用一两句话介绍一下自己，说得越全，后面要问的就越少。可以聊聊：",
+      "topics": [
+        "年龄和性别",
+        "身高体重",
+        "是否在孕期、哺乳期或备孕",
+        "最想改善什么",
+        "平时怎么吃",
+        "睡眠和运动",
+        "有没有在用药、吃补剂或过敏"
+      ],
+      "example": "例如：我 28 岁女生，165cm、55kg，没怀孕也没在备孕，最近睡不好也没精神，最想先改善睡眠；平时什么都吃，一周吃一两次鱼；一般睡 6 小时，醒来还是累；每周跑两次步；没在吃药，也没吃补剂。"
+    },
+    "batch_size": 4,
+    "max_retries": 2,
+    "max_ignored": 2,
+    "groups": [
+      {
+        "id": "you",
+        "label": "你和目标",
+        "prompt": "先简单认识一下你，可以一句话说完：",
+        "questions": [
+          "age",
+          "sex",
+          "height",
+          "weight",
+          "pregnancy_lactation_status",
+          "conceiving",
+          "goals",
+          "priority"
+        ],
+        "optional": []
+      },
+      {
+        "id": "diet",
+        "label": "饮食",
+        "prompt": "接着说说你平时怎么吃：",
+        "questions": [
+          "diet_habit",
+          "fish_frequency",
+          "plant_food_frequency",
+          "diet_variety"
+        ],
+        "optional": [
+          "fruit",
+          "vegetables"
+        ]
+      },
+      {
+        "id": "routine",
+        "label": "作息与运动",
+        "prompt": "再聊聊作息和运动：",
+        "questions": [
+          "sleep_hours",
+          "sleep_quality",
+          "late_caffeine",
+          "exercise_sessions_per_week"
+        ],
+        "optional": [
+          "sleep_rating",
+          "mood_rating"
+        ]
+      },
+      {
+        "id": "health",
+        "label": "健康与在用",
+        "prompt": "最后确认几项和安全有关的情况，没有的话直接说“都没有”：",
+        "questions": [
+          "medical_conditions",
+          "medications",
+          "allergies",
+          "diagnosed_deficiencies",
+          "existing_supplements"
+        ],
+        "optional": []
+      }
+    ],
+    "consistency": [
+      {
+        "id": "plant_diet_fish",
+        "a": {
+          "question": "diet_habit",
+          "values": [
+            "vegan",
+            "vegetarian"
+          ]
+        },
+        "b": {
+          "question": "fish_frequency",
+          "values": [
+            "one_to_two",
+            "three_or_more"
+          ]
+        }
+      },
+      {
+        "id": "plant_diet_meat",
+        "a": {
+          "question": "diet_habit",
+          "values": [
+            "vegan",
+            "vegetarian"
+          ]
+        },
+        "b": {
+          "question": "meat",
+          "values": [
+            "1",
+            "2",
+            "3"
+          ]
+        }
+      },
+      {
+        "id": "plant_diet_offal",
+        "a": {
+          "question": "diet_habit",
+          "values": [
+            "vegan",
+            "vegetarian"
+          ]
+        },
+        "b": {
+          "question": "offal",
+          "values": [
+            "1",
+            "2"
+          ]
+        }
+      },
+      {
+        "id": "vegan_eggs",
+        "a": {
+          "question": "diet_habit",
+          "values": [
+            "vegan"
+          ]
+        },
+        "b": {
+          "question": "eggs",
+          "values": [
+            "1",
+            "2",
+            "3"
+          ]
+        }
+      },
+      {
+        "id": "vegan_dairy",
+        "a": {
+          "question": "diet_habit",
+          "values": [
+            "vegan"
+          ]
+        },
+        "b": {
+          "question": "dairy",
+          "values": [
+            "1",
+            "2"
+          ]
+        }
+      },
+      {
+        "id": "male_pregnancy",
+        "a": {
+          "question": "sex",
+          "values": [
+            "0"
+          ]
+        },
+        "b": {
+          "question": "pregnancy_lactation_status",
+          "values": [
+            "pregnant",
+            "breastfeeding"
+          ]
+        }
+      },
+      {
+        "id": "no_exercise_intensity",
+        "a": {
+          "question": "exercise_sessions_per_week",
+          "values": [
+            0
+          ]
+        },
+        "b": {
+          "question": "intensity",
+          "values": [
+            "0",
+            "1",
+            "2"
+          ]
+        }
+      },
+      {
+        "id": "exercise_not_active",
+        "a": {
+          "question": "exercise_sessions_per_week",
+          "minimum": 1
+        },
+        "b": {
+          "question": "intensity",
+          "values": [
+            "3"
+          ]
+        }
+      }
+    ],
+    "mixed_prompt": "还有几项想了解：",
+    "retry_prompt": "这几项还不太明确，再确认一下：",
+    "single_prompt": "这一项还不太明确，直接选一个最接近的就好：",
+    "ignored_prompt": "还没聊到的，可以展开看看怎么回答：",
+    "refine": {
+      "prompt": "想让营养包更贴合你？可以挑一个方向多聊几句：",
+      "topics": [
+        {
+          "id": "budget",
+          "kind": "advisor",
+          "label": "预算有点高？",
+          "hint": "说说你的预算，或者已经在吃的补剂，帮你做减法",
+          "prompt": "可以直接说每月预算，比如“每月不超过 200 元”；如果已经在吃别的补剂，也可以说说，我会尽量避免重复。"
+        },
+        {
+          "id": "goals",
+          "kind": "goals",
+          "label": "{goals}想再细一点",
+          "hint": "聊聊具体情况，让方案更有针对性",
+          "prompt": "聊聊{goals}方面的具体情况："
+        },
+        {
+          "id": "diet",
+          "label": "饮食细节",
+          "hint": "肉蛋奶、豆类、饮水和饮品",
+          "prompt": "说说你平时具体吃些什么：",
+          "questions": [
+            "fruit",
+            "vegetables",
+            "dairy",
+            "legumes",
+            "eggs",
+            "meat",
+            "offal",
+            "grains",
+            "unsaturated",
+            "fermented",
+            "water",
+            "drinks"
+          ]
+        },
+        {
+          "id": "routine",
+          "label": "作息和生活习惯",
+          "hint": "入睡时间、运动强度、烟酒和日照",
+          "prompt": "聊聊作息和生活习惯：",
+          "questions": [
+            "bedtime",
+            "sleep_rating",
+            "mood_rating",
+            "intensity",
+            "sitting",
+            "sun",
+            "winter",
+            "alcohol",
+            "smoking",
+            "secondhand",
+            "bowel",
+            "stool"
+          ]
+        },
+        {
+          "id": "body",
+          "label": "身体状况补充",
+          "hint": "前列腺、泌尿方面",
+          "prompt": "再补充两项身体状况：",
+          "questions": [
+            "prostate",
+            "uti"
+          ]
+        }
+      ]
+    },
+    "default_style": "brief",
+    "styles": {
+      "brief": {
+        "label": "简短",
+        "batch_size": 3,
+        "max_sentences": 3,
+        "max_chars": 90
+      },
+      "standard": {
+        "label": "详细",
+        "batch_size": 4,
+        "max_sentences": 5,
+        "max_chars": 160
+      }
+    },
+    "goal_intent_words": [
+      "想",
+      "希望",
+      "改善",
+      "关注",
+      "提高",
+      "提升",
+      "改变",
+      "调理",
+      "解决",
+      "优先",
+      "重点",
+      "目标",
+      "want",
+      "improve",
+      "focus",
+      "better",
+      "more",
+      "boost",
+      "goal",
+      "priority",
+      "help"
+    ],
+    "goal_keywords": {
+      "skin": [
+        "皮肤",
+        "痘",
+        "斑",
+        "肤",
+        "skin"
+      ],
+      "body": [
+        "身材",
+        "体重",
+        "减肥",
+        "减脂",
+        "瘦",
+        "增肌",
+        "weight",
+        "body"
+      ],
+      "energy": [
+        "精力",
+        "精神",
+        "累",
+        "疲",
+        "乏",
+        "energy",
+        "tired",
+        "fatigue"
+      ],
+      "sleep": [
+        "睡",
+        "失眠",
+        "sleep",
+        "insomnia"
+      ],
+      "immune": [
+        "免疫",
+        "感冒",
+        "抵抗力",
+        "immun"
+      ],
+      "gut": [
+        "肠",
+        "胃",
+        "消化",
+        "便秘",
+        "腹泻",
+        "gut",
+        "digest"
+      ],
+      "brain": [
+        "脑",
+        "注意力",
+        "专注",
+        "记忆",
+        "focus",
+        "memory",
+        "brain"
+      ],
+      "mood": [
+        "情绪",
+        "压力",
+        "焦虑",
+        "心情",
+        "mood",
+        "stress",
+        "anxiety"
+      ],
+      "hair": [
+        "头发",
+        "脱发",
+        "发",
+        "指甲",
+        "hair",
+        "nail"
+      ],
+      "eye": [
+        "眼",
+        "视力",
+        "eye",
+        "vision"
+      ],
+      "sport": [
+        "运动",
+        "健身",
+        "训练",
+        "体能",
+        "sport",
+        "exercise",
+        "fitness"
+      ],
+      "bone": [
+        "骨",
+        "关节",
+        "bone",
+        "joint"
+      ],
+      "heart": [
+        "心血管",
+        "心脏",
+        "血压",
+        "血脂",
+        "heart",
+        "cardio"
+      ]
+    },
+    "identity_questions": [
+      "age",
+      "sex",
+      "height",
+      "weight"
+    ]
   },
   "goals": {
     "skin": "皮肤",
@@ -33,7 +467,9 @@
       "maximum": 120,
       "step": 1,
       "unit": "岁",
-      "core": "age"
+      "core": "age",
+      "short": "年龄",
+      "explain": "按周岁说一个数字就行。"
     },
     {
       "id": "sex",
@@ -44,7 +480,9 @@
         "0": "男",
         "1": "女",
         "2": "不愿透露"
-      }
+      },
+      "short": "性别",
+      "explain": "指生理性别，可以说男、女，或者不愿透露。"
     },
     {
       "id": "height",
@@ -55,7 +493,9 @@
       "minimum": 80,
       "maximum": 250,
       "step": 0.1,
-      "unit": "cm"
+      "unit": "cm",
+      "short": "身高",
+      "explain": "说厘米或米都可以，比如 165 或 1.65 米。"
     },
     {
       "id": "weight",
@@ -66,7 +506,9 @@
       "minimum": 20,
       "maximum": 350,
       "step": 0.1,
-      "unit": "kg"
+      "unit": "kg",
+      "short": "体重",
+      "explain": "说公斤数就行，比如 55 公斤。"
     },
     {
       "id": "pregnancy_lactation_status",
@@ -79,17 +521,27 @@
         "breastfeeding": "哺乳期",
         "not_applicable": "不适用"
       },
-      "core": "pregnancy_lactation_status"
+      "core": "pregnancy_lactation_status",
+      "short": "孕期 / 哺乳期",
+      "explain": "指现在是否怀孕或在哺乳期；都不是就说“都没有”，男性可以说“不适用”。"
     },
     {
       "id": "conceiving",
       "stage": "basic",
       "text": "近期是否有备孕计划？",
+      "short": "备孕计划",
       "kind": "single",
       "options": {
         "yes": "是",
         "no": "否"
-      }
+      },
+      "when": {
+        "sex": [
+          "1",
+          "2"
+        ]
+      },
+      "explain": "指近期是否在计划怀孕。"
     },
     {
       "id": "goals",
@@ -113,7 +565,9 @@
       },
       "minimum_items": 1,
       "maximum_items": 4,
-      "help": "选择 1–4 项。接下来只展开这些目标的相关问题。"
+      "help": "选择 1–4 项。接下来只展开这些目标的相关问题。",
+      "short": "想改善的方面",
+      "explain": "这次最想改善的方面，可以说一个或几个，比如睡眠、精力、皮肤。"
     },
     {
       "id": "priority",
@@ -135,12 +589,15 @@
         "bone": "骨骼 / 关节",
         "heart": "心血管"
       },
-      "selected_from": "goals"
+      "selected_from": "goals",
+      "short": "首要目标",
+      "explain": "如果选了几个方面，挑一个最想先改善的。"
     },
     {
       "id": "sleep_onset",
       "stage": "goals",
       "text": "近一个月，你是否常觉得难以入睡？",
+      "short": "入睡困难",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -154,6 +611,7 @@
       "id": "insomnia",
       "stage": "goals",
       "text": "近一个月，睡不着的情况出现得多频繁？",
+      "short": "失眠频率",
       "kind": "single",
       "options": {
         "never": "几乎没有",
@@ -169,6 +627,7 @@
       "id": "waking",
       "stage": "goals",
       "text": "夜间醒来或过早醒来的频率是？",
+      "short": "夜醒早醒",
       "kind": "single",
       "options": {
         "never": "几乎没有",
@@ -184,6 +643,7 @@
       "id": "skin_face",
       "stage": "goals",
       "text": "你想关注哪些面部皮肤表现？",
+      "short": "面部皮肤",
       "kind": "multi",
       "options": {
         "0": "干燥",
@@ -202,6 +662,7 @@
       "id": "skin_body",
       "stage": "goals",
       "text": "身体皮肤有哪些情况？",
+      "short": "身体皮肤",
       "kind": "multi",
       "options": {
         "dry": "干燥",
@@ -216,6 +677,7 @@
       "id": "sunscreen",
       "stage": "goals",
       "text": "外出时有采取防晒措施吗？",
+      "short": "防晒",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -229,6 +691,7 @@
       "id": "body_goal",
       "stage": "goals",
       "text": "你希望怎样管理身材？",
+      "short": "身材目标",
       "kind": "single",
       "options": {
         "0": "减重",
@@ -243,6 +706,7 @@
       "id": "special_diet",
       "stage": "goals",
       "text": "近一个月有采用以下饮食方式吗？",
+      "short": "特殊饮食方式",
       "kind": "single",
       "options": {
         "0": "低碳 / 无碳",
@@ -259,6 +723,7 @@
       "id": "energy_frequency",
       "stage": "goals",
       "text": "近一个月，感到精力不足的频率是？",
+      "short": "精力不足频率",
       "kind": "single",
       "options": {
         "0": "几乎没有",
@@ -273,6 +738,7 @@
       "id": "energy_cause",
       "stage": "goals",
       "text": "你觉得疲惫主要与什么有关？",
+      "short": "疲惫原因",
       "kind": "multi",
       "options": {
         "0": "睡眠不足或质量差",
@@ -288,6 +754,7 @@
       "id": "colds",
       "stage": "goals",
       "text": "你平时感冒的频率如何？",
+      "short": "感冒频率",
       "kind": "single",
       "options": {
         "0": "经常",
@@ -302,6 +769,7 @@
       "id": "recovery",
       "stage": "goals",
       "text": "感冒后通常需要多久恢复？",
+      "short": "感冒恢复时间",
       "kind": "single",
       "options": {
         "0": "3 天以内",
@@ -317,6 +785,7 @@
       "id": "travel",
       "stage": "goals",
       "text": "是否经常长途旅行或出差？",
+      "short": "长途出差",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -330,6 +799,7 @@
       "id": "respiratory",
       "stage": "goals",
       "text": "最近出现上呼吸道不适的频率是？",
+      "short": "呼吸道不适",
       "kind": "single",
       "options": {
         "0": "经常",
@@ -344,6 +814,7 @@
       "id": "gut_symptoms",
       "stage": "goals",
       "text": "你希望关注哪些消化或排便困扰？",
+      "short": "消化困扰",
       "kind": "multi",
       "options": {
         "indigestion": "消化不良",
@@ -364,6 +835,7 @@
       "id": "focus",
       "stage": "goals",
       "text": "最近是否难以集中注意力？",
+      "short": "注意力",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -377,6 +849,7 @@
       "id": "memory",
       "stage": "goals",
       "text": "最近是否感觉记忆力下降？",
+      "short": "记忆力",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -390,6 +863,7 @@
       "id": "thought",
       "stage": "goals",
       "text": "最近是否常感觉思路被打断？",
+      "short": "思路被打断",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -403,6 +877,7 @@
       "id": "mood_frequency",
       "stage": "goals",
       "text": "近一个月，焦虑或情绪低落的频率是？",
+      "short": "焦虑低落频率",
       "kind": "single",
       "options": {
         "never": "几乎没有",
@@ -418,6 +893,7 @@
       "id": "stress",
       "stage": "goals",
       "text": "最近的压力程度更接近哪一种？",
+      "short": "压力程度",
       "kind": "single",
       "options": {
         "0": "几乎没有",
@@ -433,6 +909,7 @@
       "id": "emotion_food",
       "stage": "goals",
       "text": "情绪波动时，你的饮食会怎样变化？",
+      "short": "情绪与饮食",
       "kind": "multi",
       "options": {
         "sweet": "更想吃甜食",
@@ -448,6 +925,7 @@
       "id": "mood_help",
       "stage": "goals",
       "text": "你感觉哪些方式会影响情绪或精神状态？",
+      "short": "影响情绪的方式",
       "kind": "multi",
       "options": {
         "sleep": "睡眠",
@@ -462,6 +940,7 @@
       "id": "hair_family",
       "stage": "goals",
       "text": "家人是否有脱发情况？",
+      "short": "家族脱发",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -475,6 +954,7 @@
       "id": "hair_symptoms",
       "stage": "goals",
       "text": "你希望关注头发或指甲的哪些表现？",
+      "short": "头发指甲",
       "kind": "multi",
       "options": {
         "break": "头发易断",
@@ -491,6 +971,7 @@
       "id": "screen_hours",
       "stage": "goals",
       "text": "每天使用手机、电脑等屏幕多久？",
+      "short": "屏幕时长",
       "kind": "single",
       "options": {
         "0": "少于 4 小时",
@@ -506,6 +987,7 @@
       "id": "eye_symptoms",
       "stage": "goals",
       "text": "你希望关注哪些眼部情况？",
+      "short": "眼部情况",
       "kind": "multi",
       "options": {
         "0": "干涩 / 疲劳",
@@ -523,6 +1005,7 @@
       "id": "sport_goal",
       "stage": "goals",
       "text": "运动中你最关心哪些方面？",
+      "short": "运动关注点",
       "kind": "multi",
       "options": {
         "0": "肌肉酸痛",
@@ -539,6 +1022,7 @@
       "id": "bone_symptoms",
       "stage": "goals",
       "text": "骨骼或关节有哪些需要关注的情况？",
+      "short": "骨骼关节",
       "kind": "multi",
       "options": {
         "osteoporosis": "已知骨质疏松",
@@ -556,6 +1040,7 @@
       "id": "heart_symptoms",
       "stage": "goals",
       "text": "心血管方面有哪些已知情况或关注点？",
+      "short": "心血管情况",
       "kind": "multi",
       "options": {
         "bp": "血压偏高",
@@ -578,7 +1063,9 @@
         "meat": "偏肉食",
         "vegan": "纯素食",
         "vegetarian": "蛋奶素食"
-      }
+      },
+      "short": "饮食类型",
+      "explain": "平时吃的更接近哪种：荤素均衡、偏素但仍吃肉鱼、偏肉食、纯素，或蛋奶素。"
     },
     {
       "id": "fruit",
@@ -591,7 +1078,8 @@
         "2": "2–3 份",
         "3": "4 份及以上"
       },
-      "help": "以自己的常用食用份量估计，用于本次习惯记录。"
+      "help": "以自己的常用食用份量估计，用于本次习惯记录。",
+      "short": "每天水果份数"
     },
     {
       "id": "vegetables",
@@ -603,12 +1091,14 @@
         "1": "1–2 份",
         "2": "3–5 份",
         "3": "6 份及以上"
-      }
+      },
+      "short": "每天蔬菜份数"
     },
     {
       "id": "dairy",
       "stage": "lifestyle",
       "text": "平均每天吃多少份乳制品？",
+      "short": "乳制品",
       "kind": "single",
       "options": {
         "0": "基本不吃 / 不喝",
@@ -620,6 +1110,7 @@
       "id": "legumes",
       "stage": "lifestyle",
       "text": "平均每天吃多少份豆类或豆制品？",
+      "short": "豆类",
       "kind": "single",
       "options": {
         "0": "基本不吃",
@@ -631,6 +1122,7 @@
       "id": "eggs",
       "stage": "lifestyle",
       "text": "通常多久吃一次鸡蛋？",
+      "short": "鸡蛋",
       "kind": "single",
       "options": {
         "0": "基本不吃",
@@ -643,6 +1135,7 @@
       "id": "meat",
       "stage": "lifestyle",
       "text": "平均每天吃多少份肉类？",
+      "short": "肉类",
       "kind": "single",
       "options": {
         "0": "基本不吃",
@@ -655,6 +1148,7 @@
       "id": "offal",
       "stage": "lifestyle",
       "text": "吃动物肝脏或动物血制品的频率是？",
+      "short": "肝脏和血制品",
       "kind": "single",
       "options": {
         "0": "基本不吃",
@@ -679,12 +1173,15 @@
           "plant",
           "meat"
         ]
-      }
+      },
+      "short": "吃鱼频率",
+      "explain": "大概一周吃几次鱼，说个大概就好。"
     },
     {
       "id": "water",
       "stage": "lifestyle",
       "text": "平均每天喝多少水？",
+      "short": "饮水量",
       "kind": "single",
       "options": {
         "0": "0–500 mL",
@@ -697,6 +1194,7 @@
       "id": "drinks",
       "stage": "lifestyle",
       "text": "平时常喝哪些饮品？",
+      "short": "常喝饮品",
       "kind": "multi",
       "options": {
         "0": "白水",
@@ -715,6 +1213,7 @@
       "id": "fermented",
       "stage": "lifestyle",
       "text": "吃发酵食物的频率如何？",
+      "short": "发酵食物",
       "kind": "single",
       "options": {
         "0": "基本不吃",
@@ -727,6 +1226,7 @@
       "id": "unsaturated",
       "stage": "lifestyle",
       "text": "吃坚果、种子或植物油等食物的频率是？",
+      "short": "坚果和植物油",
       "kind": "single",
       "options": {
         "0": "基本不吃",
@@ -738,6 +1238,7 @@
       "id": "grains",
       "stage": "lifestyle",
       "text": "平均每天吃多少份谷物类主食？",
+      "short": "谷物主食",
       "kind": "single",
       "options": {
         "0": "基本不吃",
@@ -757,7 +1258,9 @@
         "mixed": "有时有",
         "regular": "经常有"
       },
-      "core": "plant_food_frequency"
+      "core": "plant_food_frequency",
+      "short": "蔬果和全谷物",
+      "explain": "蔬菜、水果和糙米、燕麦这类全谷物，在日常饮食里多不多。"
     },
     {
       "id": "diet_variety",
@@ -768,12 +1271,15 @@
         "limited": "种类较单一",
         "varied": "比较多样"
       },
-      "core": "diet_variety"
+      "core": "diet_variety",
+      "short": "食物多样性",
+      "explain": "最近吃的食物种类多不多，还是经常是固定那几样。"
     },
     {
       "id": "alcohol",
       "stage": "lifestyle",
       "text": "近一个月饮酒的频率是？",
+      "short": "饮酒",
       "kind": "single",
       "options": {
         "0": "几乎不喝",
@@ -786,6 +1292,7 @@
       "id": "smoking",
       "stage": "lifestyle",
       "text": "近一个月吸烟的频率是？",
+      "short": "吸烟",
       "kind": "single",
       "options": {
         "0": "不吸烟",
@@ -799,6 +1306,7 @@
       "id": "secondhand",
       "stage": "lifestyle",
       "text": "是否经常接触二手烟？",
+      "short": "二手烟",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -809,6 +1317,7 @@
       "id": "bedtime",
       "stage": "lifestyle",
       "text": "近一个月通常几点入睡？",
+      "short": "入睡时间",
       "kind": "single",
       "options": {
         "0": "22 点以前",
@@ -828,7 +1337,9 @@
       "step": 0.5,
       "unit": "小时",
       "core": "sleep_hours",
-      "help": "填写大致时长，例如 7.5 小时。"
+      "help": "填写大致时长，例如 7.5 小时。",
+      "short": "每晚睡眠时长",
+      "explain": "平均每晚大概睡几个小时，说一个数字就好，比如 6.5。"
     },
     {
       "id": "sleep_rating",
@@ -841,7 +1352,8 @@
         "2": "3 · 一般",
         "3": "4 · 较好",
         "4": "5 · 很好"
-      }
+      },
+      "short": "睡眠自评"
     },
     {
       "id": "sleep_quality",
@@ -853,7 +1365,9 @@
         "unrested": "仍感疲惫",
         "variable": "每天不同"
       },
-      "core": "sleep_quality"
+      "core": "sleep_quality",
+      "short": "睡醒后的感受",
+      "explain": "早上醒来时，是觉得休息够了、仍然疲惫，还是每天不一样。"
     },
     {
       "id": "late_caffeine",
@@ -865,7 +1379,9 @@
         "false": "不会"
       },
       "core": "late_caffeine",
-      "conversion": "boolean"
+      "conversion": "boolean",
+      "short": "睡前咖啡因",
+      "explain": "睡前几个小时会不会喝咖啡、浓茶、能量饮料这类含咖啡因的饮品。"
     },
     {
       "id": "exercise_sessions_per_week",
@@ -877,12 +1393,15 @@
       "maximum": 21,
       "step": 1,
       "unit": "次 / 周",
-      "core": "exercise_sessions_per_week"
+      "core": "exercise_sessions_per_week",
+      "short": "每周运动次数",
+      "explain": "一周大概运动几次，说一个数字就好；不运动就说 0。"
     },
     {
       "id": "intensity",
       "stage": "lifestyle",
       "text": "通常的运动强度是？",
+      "short": "运动强度",
       "kind": "single",
       "options": {
         "0": "低强度",
@@ -902,12 +1421,14 @@
         "2": "3 · 一般",
         "3": "4 · 较好",
         "4": "5 · 很好"
-      }
+      },
+      "short": "心理状态自评"
     },
     {
       "id": "bowel",
       "stage": "lifestyle",
       "text": "平时排便的频率是？",
+      "short": "排便频率",
       "kind": "single",
       "options": {
         "0": "每天 1–2 次，规律",
@@ -920,6 +1441,7 @@
       "id": "stool",
       "stage": "lifestyle",
       "text": "大部分时候，便便的形态更接近哪一种？",
+      "short": "便便形态",
       "kind": "single",
       "options": {
         "0": "硬块、难排出",
@@ -934,6 +1456,7 @@
       "id": "sitting",
       "stage": "lifestyle",
       "text": "每天大约坐着多久？",
+      "short": "久坐时长",
       "kind": "single",
       "options": {
         "0": "少于 1 小时",
@@ -947,6 +1470,7 @@
       "id": "sun",
       "stage": "lifestyle",
       "text": "每天是否有至少 20 分钟户外日照时间？",
+      "short": "户外日照",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -958,6 +1482,7 @@
       "id": "winter",
       "stage": "lifestyle",
       "text": "目前是否处于冬季，或住在高纬度地区？",
+      "short": "冬季或高纬度",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -968,6 +1493,7 @@
       "id": "prostate",
       "stage": "health",
       "text": "是否有前列腺疾病或相关病史？",
+      "short": "前列腺",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -979,6 +1505,7 @@
       "id": "uti",
       "stage": "health",
       "text": "过去半年是否有尿路感染困扰？",
+      "short": "尿路感染",
       "kind": "single",
       "options": {
         "yes": "是",
@@ -1019,7 +1546,9 @@
       "minimum_items": 1,
       "core": "medical_conditions",
       "conversion": "names",
-      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。"
+      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。",
+      "short": "已知健康状况",
+      "explain": "指医生诊断过、目前仍有的健康问题，比如高血压、糖尿病。只是觉得亚健康、容易累，不算在这一题里。"
     },
     {
       "id": "medications",
@@ -1054,7 +1583,9 @@
       "minimum_items": 1,
       "core": "medications",
       "conversion": "names",
-      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。"
+      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。",
+      "short": "正在用的药",
+      "explain": "目前在用的药，尤其是长期服用的处方药；不确定算不算，也可以直接说药名。"
     },
     {
       "id": "allergies",
@@ -1083,7 +1614,9 @@
       "minimum_items": 1,
       "core": "allergies",
       "conversion": "names",
-      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。"
+      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。",
+      "short": "过敏",
+      "explain": "对食物、药物或其他成分的过敏；没有就说没有。"
     },
     {
       "id": "diagnosed_deficiencies",
@@ -1105,7 +1638,9 @@
       "minimum_items": 1,
       "core": "diagnosed_deficiencies",
       "conversion": "names",
-      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。"
+      "help": "按已知事实选择。选择后沿用 Demo 的专业确认流程，不会据此诊断或声称完成药物相互作用检查。",
+      "short": "确诊的营养素缺乏",
+      "explain": "这题只问是否被医生或专业人士诊断过缺乏某种营养素。不确定自己缺不缺没关系，没被诊断过就算没有。"
     },
     {
       "id": "existing_supplements",
@@ -1120,11 +1655,23 @@
         "mock_b12": "B12（模拟）",
         "mock_fiber": "膳食纤维（模拟）",
         "mock_multi_standard": "基础营养组合（模拟）",
-        "mock_multi_vegan": "纯素基础组合（模拟）"
+        "mock_multi_vegan": "纯素基础组合（模拟）",
+        "mock_b_complex": "B 族组合（模拟）",
+        "mock_magnesium": "镁（模拟）",
+        "mock_probiotic": "益生菌（模拟）",
+        "mock_zinc_elderberry": "锌 + 接骨木（模拟）",
+        "mock_collagen": "胶原蛋白肽（模拟）",
+        "mock_lutein": "叶黄素（模拟）",
+        "mock_calcium_d3": "钙 + D3（模拟）",
+        "mock_calm_blend": "舒缓组合（模拟）",
+        "mock_biotin": "生物素（模拟）",
+        "mock_electrolyte": "运动电解质（模拟）"
       },
       "minimum_items": 1,
       "core": "existing_supplements",
-      "conversion": "empty_none"
+      "conversion": "empty_none",
+      "short": "正在吃的补剂",
+      "explain": "目前在吃的维生素、鱼油、益生菌等补剂；没有就说没有。"
     }
   ],
   "reference_catalog": [
@@ -1248,5 +1795,287 @@
       "category": "类胡萝卜素",
       "status": "reference_only"
     }
-  ]
+  ],
+  "report_scoring": {
+    "version": "abl-habits-demo-2",
+    "note": "生活习惯演示分，不是健康诊断或营养充足度。五项等权；首要信息算出初版，补充信息让分数更准。",
+    "dimensions": [
+      {
+        "id": "diet",
+        "label": "饮食",
+        "topic": "diet",
+        "primary": [
+          {
+            "q": "diet_habit",
+            "map": {
+              "balanced": 85,
+              "plant": 80,
+              "meat": 55,
+              "vegan": 75,
+              "vegetarian": 78
+            }
+          },
+          {
+            "q": "plant_food_frequency",
+            "map": {
+              "low": 40,
+              "mixed": 65,
+              "regular": 90
+            }
+          },
+          {
+            "q": "diet_variety",
+            "map": {
+              "limited": 45,
+              "varied": 90
+            }
+          },
+          {
+            "q": "fish_frequency",
+            "map": {
+              "less_than_weekly": 55,
+              "one_to_two": 80,
+              "three_or_more": 90
+            }
+          }
+        ],
+        "extra": [
+          {
+            "q": "fruit",
+            "map": {
+              "0": 25,
+              "1": 60,
+              "2": 85,
+              "3": 95
+            }
+          },
+          {
+            "q": "vegetables",
+            "map": {
+              "0": 25,
+              "1": 60,
+              "2": 85,
+              "3": 95
+            }
+          },
+          {
+            "q": "water",
+            "map": {
+              "0": 30,
+              "1": 60,
+              "2": 85,
+              "3": 95
+            }
+          }
+        ]
+      },
+      {
+        "id": "sleep",
+        "label": "睡眠",
+        "topic": "routine",
+        "primary": [
+          {
+            "q": "sleep_hours",
+            "ranges": [
+              [
+                0,
+                5,
+                35
+              ],
+              [
+                5,
+                6,
+                55
+              ],
+              [
+                6,
+                7,
+                72
+              ],
+              [
+                7,
+                9.01,
+                92
+              ],
+              [
+                9.01,
+                25,
+                72
+              ]
+            ]
+          },
+          {
+            "q": "sleep_quality",
+            "map": {
+              "rested": 90,
+              "variable": 62,
+              "unrested": 40
+            }
+          },
+          {
+            "q": "late_caffeine",
+            "map": {
+              "false": 88,
+              "true": 50
+            }
+          }
+        ],
+        "extra": [
+          {
+            "q": "sleep_rating",
+            "map": {
+              "0": 20,
+              "1": 40,
+              "2": 60,
+              "3": 80,
+              "4": 100
+            }
+          },
+          {
+            "q": "bedtime",
+            "map": {
+              "0": 92,
+              "1": 85,
+              "2": 55,
+              "3": 35
+            }
+          }
+        ]
+      },
+      {
+        "id": "activity",
+        "label": "运动",
+        "topic": "routine",
+        "primary": [
+          {
+            "q": "exercise_sessions_per_week",
+            "ranges": [
+              [
+                0,
+                1,
+                30
+              ],
+              [
+                1,
+                2,
+                50
+              ],
+              [
+                2,
+                3,
+                68
+              ],
+              [
+                3,
+                5,
+                85
+              ],
+              [
+                5,
+                22,
+                95
+              ]
+            ]
+          }
+        ],
+        "extra": [
+          {
+            "q": "intensity",
+            "map": {
+              "0": 62,
+              "1": 82,
+              "2": 92,
+              "3": 30
+            }
+          },
+          {
+            "q": "sitting",
+            "map": {
+              "0": 95,
+              "1": 85,
+              "2": 60,
+              "3": 40
+            }
+          }
+        ]
+      },
+      {
+        "id": "mood",
+        "label": "情绪与压力",
+        "topic": "routine",
+        "estimate": {
+          "q": "sleep_quality",
+          "map": {
+            "rested": 78,
+            "variable": 64,
+            "unrested": 52
+          }
+        },
+        "primary": [],
+        "extra": [
+          {
+            "q": "mood_rating",
+            "map": {
+              "0": 20,
+              "1": 40,
+              "2": 60,
+              "3": 80,
+              "4": 100
+            }
+          },
+          {
+            "q": "stress",
+            "map": {
+              "0": 92,
+              "1": 75,
+              "2": 55,
+              "3": 35
+            }
+          }
+        ]
+      },
+      {
+        "id": "lifestyle",
+        "label": "生活方式",
+        "topic": "routine",
+        "default": 75,
+        "primary": [],
+        "extra": [
+          {
+            "q": "smoking",
+            "map": {
+              "0": 95,
+              "1": 60,
+              "2": 45,
+              "3": 30,
+              "4": 20
+            }
+          },
+          {
+            "q": "alcohol",
+            "map": {
+              "0": 95,
+              "1": 80,
+              "2": 55,
+              "3": 35
+            }
+          },
+          {
+            "q": "sun",
+            "map": {
+              "yes": 88,
+              "no": 55
+            }
+          },
+          {
+            "q": "secondhand",
+            "map": {
+              "no": 90,
+              "yes": 55
+            }
+          }
+        ]
+      }
+    ]
+  }
 }

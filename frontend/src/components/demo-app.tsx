@@ -13,7 +13,7 @@ import { Arrow, Busy, DataNotice, Eyebrow, ProfileSummary } from "./shared";
 import { StandardQuestionnaire } from "./standard-questionnaire";
 import { QuestionAssistant } from "./question-assistant";
 import { GuidedAssessment } from "./guided-assessment";
-import { wellnessAnswerLabel, wellnessOf, type Wellness, type WellnessQuestion, type WellnessValue } from "@/lib/wellness";
+import { intakeBatchText, isFreeTextBatch, wellnessAnswerLabel, wellnessOf, type Wellness, type WellnessQuestion, type WellnessValue } from "@/lib/wellness";
 import { NutritionReport } from "./nutrition-report";
 import { WorkspaceBar } from "./workspace-bar";
 import { HomeView } from "./home";
@@ -40,7 +40,7 @@ export function DemoApp() {
 }
 
 function DemoWorkspace() {
-  const { s } = useLocale();
+  const { s, t } = useLocale();
   const demo = useDemo();
   const answer = useAnswer(demo.refresh);
   const { session, config, health, busy, uncertain, error } = demo;
@@ -137,7 +137,9 @@ function DemoWorkspace() {
 
   async function openReport() {
     if (!session || disabled) return;
-    if (screen === "ready" && wellnessOf(session)?.complete && !session.current_run_id) {
+    // Grouped intake can build the first pack once the key questions are answered.
+    const survey = wellnessOf(session);
+    if (screen === "ready" && (survey?.complete || survey?.intake?.primary_complete) && !session.current_run_id) {
       const generated = await demo.command("/recommendations");
       if (!generated) return;
     }
@@ -150,32 +152,111 @@ function DemoWorkspace() {
     setOutgoing({ text: message, prompt: q.text });
     try {
       const fresh = await demo.command("/wellness/answers", { question_id: q.id, value, schema_version: survey.schema_version, base_wellness_revision: survey.revision });
-      if (fresh) record(fresh, message, q.text, "message", false, q.id);
+      if (fresh) record(fresh, message, q.text, "message", false, q.id, undefined, false, survey.intake ? t("noted") : undefined);
       return fresh;
+    } finally { setOutgoing(undefined); }
+  }
+  /** One tap for several asked questions ("以上都没有"); each is saved as its own answer. */
+  async function answerMany(questions: WellnessQuestion[], value: WellnessValue, survey: Wellness) {
+    if (disabled) return;
+    let current = survey;
+    const label = questions.length ? wellnessAnswerLabel(questions[0], value) : "";
+    setOutgoing({ text: label });
+    try {
+      let fresh: SessionView | undefined;
+      for (const question of questions) {
+        const target = current.questions.find(item => item.id === question.id);
+        if (!target || target.id in current.answers) continue;
+        fresh = await demo.command("/wellness/answers", { question_id: target.id, value, schema_version: current.schema_version, base_wellness_revision: current.revision });
+        if (!fresh) return;
+        current = wellnessOf(fresh)!;
+      }
+      if (fresh) { record(fresh, label, undefined, "message", false, undefined, undefined, false, t("notedNone")); setWellnessAdvance(v => v + 1); }
     } finally { setOutgoing(undefined); }
   }
   async function sendWellness(q: WellnessQuestion, survey: Wellness) {
     if (disabled || !text.trim()) return;
     answer.clearError(); setReadingMessage(true);
     const message = text;
-    setOutgoing({ text: message, prompt: q.text });
+    // Grouped intake: the text may answer every question in the group, and more.
+    const group = isFreeTextBatch(survey.intake?.batch) ? survey.intake!.batch! : undefined;
+    const prompt = group ? (group.kind === "opening" ? intakeBatchText(group) : undefined) : q.text;
+    setOutgoing({ text: message, prompt });
     try {
       const failedCallId = session?.input_review?.status === "fallback" ? session.input_review.call_id : undefined;
       const released = failedCallId ? await demo.command("/extract-profile/discard", { call_id: failedCallId }) : session;
       if (!released) return;
-      const fresh = await demo.command("/advisor", { text: message, interaction_mode: "conversation", wellness_question_id: q.id, base_wellness_revision: wellnessOf(released)!.revision }, "POST", released);
+      const fresh = await demo.command("/advisor", { text: message, interaction_mode: "conversation", wellness_question_id: group ? group.anchor_id : q.id, base_wellness_revision: wellnessOf(released)!.revision, ...(group ? { wellness_batch: true } : {}) }, "POST", released);
       if (!fresh) return;
       setOutgoing(undefined);
-      const resumePrompt = fresh.advisor_reply?.kind === "profile" && Boolean(fresh.advisor_reply.wellness_question_id && fresh.advisor_reply.wellness_question_id !== q.id);
-      record(fresh, message, q.text, "message", true, wellnessOf(fresh)!.revision !== survey.revision ? fresh.advisor_reply?.wellness_question_id || q.id : undefined, failedCallId, resumePrompt); setText("");
+      const resumePrompt = !group && fresh.advisor_reply?.kind === "profile" && Boolean(fresh.advisor_reply.wellness_question_id && fresh.advisor_reply.wellness_question_id !== q.id);
+      record(fresh, message, prompt, "message", true, wellnessOf(fresh)!.revision !== survey.revision ? fresh.advisor_reply?.wellness_question_id || q.id : undefined, failedCallId, resumePrompt); setText("");
       if (wellnessOf(fresh)!.revision !== survey.revision || fresh.advisor_reply?.kind === "profile") setWellnessAdvance(v => v + 1);
       if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
     } finally { setReadingMessage(false); setOutgoing(undefined); }
   }
 
-  function record(fresh: SessionView, message: string, prompt?: string, kind: "message" | "action" = "action", includeReply = false, questionId?: string, replacesFailedCallId?: string, resumePrompt = false) {
+  // Grouped intake after the key questions: a plain Advisor message (plan, budget,
+  // current supplements); the reply may stream or propose a budget to confirm.
+  async function sendFree() {
+    if (disabled || !text.trim()) return;
+    answer.clearError(); setReadingMessage(true);
+    const message = text;
+    setOutgoing({ text: message });
+    try {
+      const fresh = await demo.command("/advisor", { text: message, interaction_mode: "conversation" });
+      if (!fresh) return;
+      setOutgoing(undefined);
+      record(fresh, message, undefined, "message", true); setText("");
+      if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
+    } finally { setReadingMessage(false); setOutgoing(undefined); }
+  }
+  // Demo label photos: what the user already takes goes into the profile (a confirmed
+  // edit), then the pack is rebuilt; overlapping products drop out by the existing rule.
+  const [labelNote, setLabelNote] = useState<string>();
+  async function confirmLabels(productIds: string[]) {
+    if (!session || disabled) return;
+    const current = (session.assessment.profile.fields?.existing_supplements?.value as string[] | undefined) ?? [];
+    const next = [...new Set([...current, ...productIds])];
+    const updated = await demo.command("/profile", { updates: { existing_supplements: next }, kind: "correction" }, "PATCH");
+    if (!updated) return;
+    const generated = assessmentScreen(updated) === "ready" ? await demo.command("/recommendations", {}, "POST", updated) : undefined;
+    setLabelNote(generated?.current_run_id
+      ? "已记下你在吃的补剂，营养包已重新配置：和它重复的商品不再选，空位可能换成其他候选。"
+      : "已记下你在吃的补剂，可以在报告里重新生成营养包。");
+  }
+  function openConnector(target: "labels" | "wearable") {
+    go("report");
+    if (target === "labels") setCartRequest(n => n + 1);
+    window.setTimeout(() => document.getElementById(target === "labels" ? "label-scan-title" : "wearable-portrait")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+  }
+  async function selectStyle(style: string) {
+    if (disabled) return;
+    const fresh = await demo.command("/wellness/style", { style });
+    if (fresh) setWellnessAdvance(v => v + 1);
+  }
+  async function selectTopic(topic: string | null) {
+    if (disabled || !session) return;
+    const label = wellnessOf(session)?.intake?.refine?.topics.find(t => t.id === topic)?.label;
+    const fresh = await demo.command("/wellness/refine", { topic });
+    if (!fresh) return;
+    setWellnessAdvance(v => v + 1);
+    if (label) {
+      record(fresh, `想聊聊：${label}`, undefined, "message", true);
+      if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
+    }
+  }
+  async function undoChanges() {
+    if (disabled || !session?.advisor_reply) return;
+    const fresh = await demo.command("/advisor/undo", { reply_id: session.advisor_reply.id });
+    if (!fresh) return;
+    record(fresh, "撤销刚才的修改。", undefined, "message", true); setWellnessAdvance(v => v + 1);
+    if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
+  }
+
+  function record(fresh: SessionView, message: string, prompt?: string, kind: "message" | "action" = "action", includeReply = false, questionId?: string, replacesFailedCallId?: string, resumePrompt = false, ack?: string) {
     const sessionId = fresh.assessment.session_id;
-    const reply = includeReply && !fresh.input_review ? fresh.advisor_reply : undefined;
+    const reply = includeReply && !fresh.input_review ? fresh.advisor_reply : ack ? { id: crypto.randomUUID(), message: ack } : undefined;
     if (reply) setAnimatedReplyId(reply.id);
     setConversation(previous => recordTurn(previous?.sessionId === sessionId ? previous : { sessionId, origin: "restored", turns: [] }, {
       id: crypto.randomUUID(), text: message, prompt, questionId, resumePrompt, kind, failedCallId: fresh.input_review?.call_id,
@@ -265,7 +346,7 @@ function DemoWorkspace() {
         const question = event?.payload.question_instance_id;
         const wellnessId = event?.payload.wellness_question_id;
         const survey = wellnessOf(released);
-        const retried = await demo.command(event?.payload.entry === "advisor" ? "/advisor" : "/extract-profile", { text: raw, ...(event?.payload.entry === "advisor" ? { interaction_mode: event.payload.interaction_mode || "review" } : {}), ...(typeof wellnessId === "string" ? { wellness_question_id: wellnessId, base_wellness_revision: survey?.revision } : typeof question === "string" && released.active_question?.instance_id === question ? { question_instance_id: question } : {}) }, "POST", released);
+        const retried = await demo.command(event?.payload.entry === "advisor" ? "/advisor" : "/extract-profile", { text: raw, ...(event?.payload.entry === "advisor" ? { interaction_mode: event.payload.interaction_mode || "review" } : {}), ...(event?.payload.wellness_batch && isFreeTextBatch(survey?.intake?.batch) ? { wellness_question_id: survey!.intake!.batch!.anchor_id, base_wellness_revision: survey!.revision, wellness_batch: true } : typeof wellnessId === "string" ? { wellness_question_id: wellnessId, base_wellness_revision: survey?.revision } : typeof question === "string" && released.active_question?.instance_id === question ? { question_instance_id: question } : {}) }, "POST", released);
         if (retried && typeof wellnessId === "string") {
           record(retried, raw, survey?.questions.find(q => q.id === wellnessId)?.text, "message", true, wellnessOf(retried)?.revision !== survey?.revision ? retried.advisor_reply?.wellness_question_id || wellnessId : undefined, review.call_id); setText("");
           if (wellnessOf(retried)?.revision !== survey?.revision || retried.advisor_reply?.kind === "profile") setWellnessAdvance(v => v + 1);
@@ -290,12 +371,30 @@ function DemoWorkspace() {
 
   function renderQuestionAssistant(q: WellnessQuestion | undefined, survey: Wellness, submit?: (value: WellnessValue) => Promise<SessionView | undefined>, saving = false) {
     if (!session || !health) return null;
+    // Grouped intake (chat only): the backend picks what to ask next. The anchor is the
+    // first applicable asked question; an often-unclear question comes back on its own.
+    const batch = submit ? survey.intake?.batch : undefined;
+    if (batch) {
+      const anchor = survey.questions.find(item => item.id === batch.anchor_id);
+      if (anchor) {
+        q = anchor;
+        submit = async value => { const fresh = await answerWellness(anchor, value, survey); if (fresh) setWellnessAdvance(v => v + 1); return fresh; };
+      }
+    }
+    const proposalQuestion = survey.questions.find(item => item.id === session.advisor_reply?.wellness_question_id) ?? q;
     const props = {
       question: q, session, health, conversation, live: answer.live, text,
       disabled: disabled || saving, thinking: readingMessage && !answer.busy,
       error: answer.error, onText: setText,
-      onSend: () => { if (q) void sendWellness(q, survey); },
-      onAccept: async (value: WellnessValue) => { if (q) { const fresh = await answerWellness(q, value, survey); if (fresh) setWellnessAdvance(v => v + 1); } },
+      onSend: () => { if (survey.intake?.primary_complete && !survey.intake.batch) void sendFree(); else if (q) void sendWellness(q, survey); },
+      onAccept: async (value: WellnessValue) => { if (proposalQuestion) { const fresh = await answerWellness(proposalQuestion, value, survey); if (fresh) setWellnessAdvance(v => v + 1); } },
+      onResolve: async (accept: string[]) => {
+        const fresh = await demo.command("/advisor/resolve-conflicts", { reply_id: session.advisor_reply!.id, accept });
+        if (fresh) {
+          record(fresh, accept.length ? "按我选的更新。" : "保留原回答。", undefined, "message", true); setWellnessAdvance(v => v + 1);
+          if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
+        }
+      },
       onKeep: async () => {
         const fresh = await demo.command("/advisor/dismiss", { reply_id: session.advisor_reply!.id });
         if (fresh) { record(fresh, "保留原回答。", undefined, "message"); setWellnessAdvance(v => v + 1); }
@@ -306,7 +405,7 @@ function DemoWorkspace() {
         ? submit ? <div className="guided-recovery" role="status"><p>这次回答还没有保存。你可以在下方重新说明，或重试。</p><div className="actions"><button className="text-button" disabled={disabled} onClick={() => void retryExtraction()}>重试</button><button className="text-button" disabled={disabled} onClick={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}>继续当前问题</button></div></div> : <Fallback session={session} health={health} disabled={disabled} onManual={async () => { const fresh = await demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id }); if (fresh) rememberEntry(session.assessment.session_id, "standard"); }} onRetry={() => void retryExtraction()} onDiscard={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}/>
         : session.input_review ? <p role="status">正在整理回答。<button className="text-button" disabled={busy} onClick={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}>取消整理</button></p> : undefined,
     };
-    return submit ? <GuidedAssessment {...props} survey={survey} onAnswer={submit} onFinish={() => void openReport()} onOpenPack={() => void openPack()} outgoing={outgoing}/> : <QuestionAssistant {...props}/>;
+    return submit ? <GuidedAssessment {...props} survey={survey} onAnswer={submit} onFinish={() => void openReport()} onOpenPack={() => void openPack()} onAnswerMany={(questions, value) => void answerMany(questions, value, survey)} onTopic={topic => void selectTopic(topic)} onStyle={style => void selectStyle(style)} onUndo={() => void undoChanges()} onConnector={openConnector} onNewAssessment={() => void begin("assessment", "ai")} outgoing={outgoing}/> : <QuestionAssistant {...props}/>;
   }
 
   return <div className={mode === "home" ? "app-shell home-shell" : "app-shell"}><a className="skip-link" href="#main-content">跳转到主要内容</a><header className="site-header"><button className="brand" aria-label="ABL，返回首页" onClick={() => go("home")} disabled={disabled}><span className="brand-icon"><Leaf size={23}/></span><strong>ABL</strong><span className="brand-en">WELLNESS ADVISOR</span></button><div className="header-right"><span className="demo-badge"><span/>{s("demoBadge")}</span><a href="#about-demo">{s("aboutDemo")}<ArrowUpRight size={14}/></a><LanguageSwitch/></div></header>
@@ -320,7 +419,7 @@ function DemoWorkspace() {
           info={<>{wellnessOf(session) ? (wellnessOf(session)!.questions.some(q => q.id in wellnessOf(session)!.answers) ? <dl className="known-answers">{wellnessOf(session)!.questions.filter(q => q.id in wellnessOf(session)!.answers).map(q => <div key={q.id}><dt>{q.text}</dt><dd>{wellnessAnswerLabel(q, wellnessOf(session)!.answers[q.id])}</dd></div>)}</dl> : <p className="muted">{s("noAnswers")}</p>) : <ProfileSummary session={session} config={config}/>}<button className="button secondary small profile-edit" disabled={disabled} onClick={() => go("edit")}>{s("editInfo")}</button></>}/>
         {session.configuration_changed && <div className="notice amber">演示配置已变化。请返回首页开始新的评估，历史记录仍会保留。</div>}
         {mode === "checkout" ? <Checkout run={run} onBack={() => go("report")} onDone={() => go("home")}/>
-        : mode === "report" ? <NutritionReport onCheckout={() => go("checkout")} cartRequest={cartRequest} session={session} config={config} run={run} disabled={disabled} onChat={() => { rememberEntry(session.assessment.session_id, "ai"); go(wellnessOf(session)?.complete ? "chat" : "assessment"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
+        : mode === "report" ? <NutritionReport labelNote={labelNote} onConfirmLabels={ids => void confirmLabels(ids)} onRefine={topic => { rememberEntry(session.assessment.session_id, "ai"); go("assessment"); if (wellnessOf(session)?.intake?.refine) void selectTopic(topic); }} onCheckout={() => go("checkout")} cartRequest={cartRequest} session={session} config={config} run={run} disabled={disabled} onChat={() => { rememberEntry(session.assessment.session_id, "ai"); go(wellnessOf(session)?.complete ? "chat" : "assessment"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
         : mode === "assessment" && !session.pending_proposal && session.advisor_reply?.kind !== "budget" ? <StandardQuestionnaire key={session.assessment.session_id} session={session} disabled={disabled || Boolean(session.input_review) || session.advisor_reply?.proposed_wellness_value != null} advanceKey={wellnessAdvance} onAnswer={answerWellness} onFinish={() => void openReport()} onOpenPack={() => void openPack()}
           conversation={entryMode === "ai" ? renderQuestionAssistant : undefined}
           assistant={session.input_review || session.advisor_reply?.proposed_wellness_value != null ? (q, survey) => renderQuestionAssistant(q, survey) : undefined}/>

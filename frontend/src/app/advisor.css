@@ -2082,3 +2082,279 @@ li[data-state=waiting] .pack-progress-text strong {
   background: transparent;
   box-shadow: none;
 }
+
+/* Grouped intake: several questions asked together, each with a short hint of the options. */
+.intake-group {
+  display: grid;
+  gap: 10px;
+}
+.intake-group .intake-prompt {
+  margin: 0;
+}
+.intake-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.intake-list li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding-left: 16px;
+}
+.intake-list li::before {
+  position: absolute;
+  top: 0.75em;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-sprout-strong);
+  content: "";
+}
+.intake-item {
+  color: var(--c-ink);
+}
+.intake-list small {
+  color: var(--c-muted);
+  font-size: var(--fs-sm);
+  line-height: 1.55;
+}
+.intake-retry {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-amber-bg);
+  color: var(--c-amber);
+  font-size: var(--fs-xs);
+  font-style: normal;
+  line-height: 20px;
+  vertical-align: 1px;
+}
+.intake-ready {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  background: var(--c-mist);
+}
+.intake-ready p {
+  flex: 1 1 240px;
+  margin: 0;
+}
+/* Opening turn: one open self-introduction; topics are hints, not separate questions. */
+.intake-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.intake-topics li {
+  padding: 2px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-pill);
+  background: var(--c-mist);
+  color: var(--c-ink);
+  font-size: var(--fs-sm);
+  line-height: 26px;
+}
+/* Several differing answers from one message, each with its own choice. */
+.conflict-list {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.conflict-list li {
+  display: grid;
+  gap: 6px;
+}
+/* Answer hints for each asked point are folded by default (shown for repeat questions). */
+.intake-hint-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--c-muted);
+  vertical-align: -4px;
+  cursor: pointer;
+}
+.intake-hint-toggle:hover {
+  background: var(--c-mist);
+  color: var(--c-ink);
+}
+.intake-hint-toggle svg {
+  transition: transform 0.15s ease;
+}
+.intake-hint-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+/* After the first pack: optional topics the user may pick to refine it. */
+.refine-panel {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+.refine-panel p {
+  margin: 0;
+}
+.refine-panel .text-button {
+  justify-self: start;
+}
+.refine-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+.refine-topics button {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  border: 1px solid var(--c-sage-soft);
+  border-radius: var(--r-md);
+  background: var(--c-paper);
+  text-align: left;
+  cursor: pointer;
+}
+.refine-topics button:hover:not(:disabled) {
+  border-color: var(--c-moss);
+  background: var(--c-tint);
+}
+.refine-topics strong {
+  color: var(--c-ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.refine-topics small {
+  color: var(--c-muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+/* Grouped intake: the reply asks in words; this row names the points being asked. */
+.intake-asking {
+  gap: 8px;
+}
+.intake-asking-label {
+  margin: 0;
+  color: var(--c-muted);
+  font-size: var(--fs-sm);
+}
+.intake-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.intake-chips li {
+  padding: 4px 6px 4px 14px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  background: var(--c-paper);
+}
+.intake-chips li::before {
+  display: none;
+}
+.intake-chips li small {
+  max-width: 320px;
+}
+/* Option chips inside an expanded hint write into the message box. */
+.intake-option-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 520px;
+  padding: 4px 0 2px;
+}
+.intake-option-chips button {
+  padding: 3px 10px;
+  border: 1px solid var(--c-sage-soft);
+  border-radius: var(--r-pill);
+  background: var(--c-paper);
+  color: var(--c-ink);
+  font-size: var(--fs-xs);
+  line-height: 20px;
+  cursor: pointer;
+}
+.intake-option-chips button:hover,
+.intake-option-chips button[aria-pressed="true"] {
+  border-color: var(--c-moss);
+  background: var(--c-tint);
+}
+/* Reply style switch (brief / detailed) above the message box. */
+.reply-style {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0 auto 6px;
+  width: min(100%, 720px);
+  color: var(--c-muted);
+  font-size: var(--fs-xs);
+}
+.reply-style span {
+  margin-right: 4px;
+}
+.reply-style button {
+  padding: 2px 10px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-pill);
+  background: var(--c-paper);
+  color: var(--c-muted);
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+.reply-style button[aria-pressed="true"] {
+  border-color: var(--c-moss);
+  background: var(--c-tint);
+  color: var(--c-ink);
+}
+/* Options for this round live behind one link under the Advisor's question. */
+.intake-options-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  color: var(--c-muted);
+  font-size: var(--fs-sm);
+}
+.intake-options-link[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.intake-options {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  background: var(--c-paper);
+}
+.intake-options li::before {
+  display: none;
+}
+.intake-options li {
+  padding-left: 0;
+}
+/* A direct update, with an undo next to it. */
+.intake-changes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 4px 0 10px;
+  color: var(--c-muted);
+  font-size: var(--fs-sm);
+}

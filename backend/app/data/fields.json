@@ -122,6 +122,16 @@
         "mock_fiber": "膳食纤维（模拟）",
         "mock_multi_standard": "基础营养组合（模拟）",
         "mock_multi_vegan": "纯素基础营养组合（模拟）",
+        "mock_b_complex": "B 族组合（模拟）",
+        "mock_magnesium": "镁（模拟）",
+        "mock_probiotic": "益生菌（模拟）",
+        "mock_zinc_elderberry": "锌 + 接骨木（模拟）",
+        "mock_collagen": "胶原蛋白肽（模拟）",
+        "mock_lutein": "叶黄素（模拟）",
+        "mock_calcium_d3": "钙 + D3（模拟）",
+        "mock_calm_blend": "舒缓组合（模拟）",
+        "mock_biotin": "生物素（模拟）",
+        "mock_electrolyte": "运动电解质（模拟）",
         "other": "其他产品或成分不清楚"
       },
       "minimum": null,
@@ -246,6 +256,32 @@
       "min_items": 0,
       "max_items": null,
       "purpose": "可选运动画像提示；不阻止生成方案"
+    },
+    {
+      "id": "focus_areas",
+      "label": "细分关注方向",
+      "value_type": "enum_list",
+      "options": {
+        "skin": "皮肤",
+        "body": "身材管理",
+        "energy": "精力 / 疲劳",
+        "sleep": "睡眠",
+        "immune": "免疫力",
+        "gut": "胃肠道功能",
+        "brain": "脑力 / 注意力",
+        "mood": "情绪 / 压力",
+        "hair": "头发 / 指甲",
+        "eye": "眼睛 / 视力",
+        "sport": "运动辅助",
+        "bone": "骨骼 / 关节",
+        "heart": "心血管"
+      },
+      "minimum": null,
+      "maximum": null,
+      "safety_critical": false,
+      "min_items": 1,
+      "max_items": 13,
+      "purpose": "新版问卷的细分目标，只用于演示扩展规则"
     }
   ]
 }

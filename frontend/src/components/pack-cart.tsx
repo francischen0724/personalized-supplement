@@ -1,13 +1,14 @@
 "use client";
-import { ArrowRight, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Minus, Plus, ShieldCheck, X } from "lucide-react";
 import type { Constraints, RecommendationRun, SessionView } from "@/lib/types";
-import { CART_DAYS, cartSummary, type useCart } from "@/lib/cart";
+import { CART_DAYS, MAX_QTY, cartSummary, type useCart } from "@/lib/cart";
 import { money, reviewCopy } from "@/lib/display";
 import { unitIn, useLocale } from "@/lib/i18n";
 import { assessmentScreen } from "@/lib/view";
 import { PackGlyph, ProductArt } from "./art";
 import { DailyPlanDetails, PlanDownloads } from "./daily-plan";
 import { BudgetEditor, PlanExclusions } from "./results";
+import { LabelScan } from "./connectors";
 
 type Cart = ReturnType<typeof useCart>;
 
@@ -16,8 +17,15 @@ type Cart = ReturnType<typeof useCart>;
  * daily amounts and prices come from the run; only "skip this time" and the
  * supply length are purchase choices made here.
  */
-export function PackCart({ session, run, cart, complete, disabled, open = false, embedded = false, onClose, onGenerate, onQuestionnaire, onOptimize, onCheckout }: {
+type CatalogProduct = { id: string; name: string; form: string; active: boolean; suitable_diets: string[];
+  price: { amount_cents: number; basis_units: number }; quantity_policy: { options: { units_per_day: number }[] } };
+
+export function PackCart({ session, run, cart, complete, disabled, open = false, embedded = false, catalog, labelNote, onConfirmLabels, onClose, onGenerate, onQuestionnaire, onOptimize, onCheckout }: {
+  /** Demo label photos: confirm what the user already takes, then re-plan without overlap. */
+  labelNote?: string; onConfirmLabels?: (productIds: string[]) => void;
   session: SessionView; run?: RecommendationRun; cart: Cart; complete: boolean; disabled: boolean; open?: boolean;
+  /** Demo catalog for "add products"; omitted where adding is not offered. */
+  catalog?: CatalogProduct[];
   /** Inside the chat sidebar: no sheet behaviour, no budget editor (the chat has its own). */
   embedded?: boolean;
   onClose?: () => void; onGenerate?: () => void; onQuestionnaire?: () => void; onOptimize?: (constraints: Constraints) => void; onCheckout?: () => void;
@@ -53,16 +61,40 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
       <h3>{s("emptyPlanTitle")}</h3><p>{s("emptyPlanText")}</p>
       <PlanDownloads run={run} disabled={disabled}/>
     </section> : <>
-      <ul className="pack-cart-items">{summary.lines.map(({ line, skipped, costCents }) => <li key={line.sku_id} data-skipped={skipped || undefined}>
+      <ul className="pack-cart-items">{summary.lines.map(({ line, skipped, costCents, qty, added }) => <li key={line.sku_id} data-skipped={skipped || undefined}>
         <ProductArt form={line.form}/>
         <div className="pack-cart-item">
           <div className="pack-cart-item-top"><strong>{line.name}</strong><span className="pack-cart-price">{money(costCents)}</span></div>
           <p className="pack-cart-dose">{s("perDay", { u: line.units_per_day, unit: l => unitIn(l, line.form, line.units_per_day) })}</p>
           {line.explanations[0] && <p className="pack-cart-reason">{line.explanations[0]}</p>}
-          <button className="pack-cart-toggle" aria-pressed={skipped} disabled={disabled} onClick={() => cart.toggle(line.sku_id)}>{skipped ? s("putBack") : s("skip")}</button>
+          {added && <p className="pack-cart-reason">{s("addedByYou")}</p>}
+          <div className="pack-cart-controls">
+            {!skipped && <span className="pack-cart-qty" role="group" aria-label={t("quantity")}>
+              <button type="button" aria-label={`${t("quantityLess")} ${line.name}`} disabled={disabled || qty <= 1} onClick={() => cart.setQty(line.sku_id, qty - 1)}><Minus size={13}/></button>
+              <span>{qty}</span>
+              <button type="button" aria-label={`${t("quantityMore")} ${line.name}`} disabled={disabled || qty >= MAX_QTY} onClick={() => cart.setQty(line.sku_id, qty + 1)}><Plus size={13}/></button>
+            </span>}
+            {added
+              ? <button className="pack-cart-toggle" disabled={disabled} onClick={() => cart.removeAdded(line.sku_id)}>{s("removeItem")}</button>
+              : <button className="pack-cart-toggle" aria-pressed={skipped} disabled={disabled} onClick={() => cart.toggle(line.sku_id)}>{skipped ? s("putBack") : s("removeItem")}</button>}
+          </div>
         </div>
       </li>)}</ul>
       <p className="pack-cart-note">{s("skipNote")}</p>
+      {catalog && (() => {
+        const diet = session.assessment.profile.fields?.diet_type?.value as string | undefined;
+        const inCart = new Set(summary.lines.map(l => l.line.sku_id));
+        const more = catalog.filter(p => p.active && !inCart.has(p.id) && (!diet || p.suitable_diets.includes(diet)));
+        return more.length > 0 && <details className="pack-cart-add"><summary>{s("addProducts")}</summary>
+          <p className="pack-cart-note">{s("addProductsHint")}</p>
+          <ul>{more.map(p => {
+            const units = p.quantity_policy.options[0]?.units_per_day ?? 1;
+            const monthly = Math.round(p.price.amount_cents * units * 30 / p.price.basis_units);
+            return <li key={p.id}><span>{p.name}<small>{money(monthly)} / 30</small></span>
+              <button type="button" className="button secondary small" disabled={disabled} onClick={() => cart.add({ sku_id: p.id, name: p.name, form: p.form, units_per_day: units, monthly_cents: monthly })}><Plus size={14}/>{s("addToCart")}</button></li>;
+          })}</ul>
+        </details>;
+      })()}
       <fieldset className="pack-cart-cycle">
         <legend>{s("cycle")}</legend>
         <div>{CART_DAYS.map(days => <button key={days} aria-pressed={cart.state.days === days} disabled={disabled} onClick={() => cart.setDays(days)}>{s("days", { d: days })}</button>)}</div>
@@ -80,7 +112,8 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
     {run && <div className="pack-cart-more">
       {plan && summary.lines.length > 0 && <details><summary>{s("planDetails")}</summary><DailyPlanDetails run={run}/><PlanDownloads run={run} disabled={disabled}/></details>}
       <PlanExclusions run={run}/>
-      {!embedded && onOptimize && <details><summary>{s("budget")}</summary><BudgetEditor key={run.id} constraints={session.constraints} disabled={disabled} onOptimize={onOptimize}/></details>}
+      {!embedded && onConfirmLabels && <LabelScan disabled={disabled} note={labelNote} onConfirm={onConfirmLabels}/>}
+      {!embedded && onOptimize && <details open><summary>{s("budget")}</summary><BudgetEditor key={run.id} constraints={session.constraints} disabled={disabled} onOptimize={onOptimize} currentCents={summary.totalCents * 30 / summary.days}/></details>}
     </div>}
   </Root>;
 }

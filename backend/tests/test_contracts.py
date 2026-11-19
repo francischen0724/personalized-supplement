@@ -51,9 +51,13 @@ def test_committed_bundle_is_internally_consistent():
     bundle = load_bundle()
     assert len(bundle.scenarios.scenarios) == 12
     assert sum(len(s.checkpoints) for s in bundle.scenarios.scenarios) == 19
-    assert {r.id for r in bundle.ruleset.rules if not r.required_for_ready} == {
-        "RULE_ACTIVITY_RECORDED"
-    }
+    optional = {r.id for r in bundle.ruleset.rules if not r.required_for_ready}
+    # Besides the activity note, only the new questionnaire's demo expansion rules are
+    # optional; they read focus_areas, which Demo 1 scenarios never set.
+    assert {r for r in optional if not r.startswith("RULE_FOCUS_")} == {"RULE_ACTIVITY_RECORDED"}
+    for rule in bundle.ruleset.rules:
+        if rule.id.startswith("RULE_FOCUS_"):
+            assert rule.dependencies() == {"focus_areas"}
 
 
 def test_missing_information_remains_unknown_and_explicit_empty_is_distinct():

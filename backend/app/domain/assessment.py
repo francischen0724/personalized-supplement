@@ -193,6 +193,10 @@ class AssessmentEvent(Contract):
         "advisor_answer_started",
         "advisor_answer_finished",
         "input_discarded",
+        "intake_topic_selected",
+        "intake_style_selected",
+        "wellness_changes_undone",
+        "wellness_answer_removed",
     ]
     profile_version: int = Field(ge=0)
     payload: dict[str, JsonValue]

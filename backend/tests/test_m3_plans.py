@@ -135,7 +135,8 @@ def test_more_units_do_not_receive_more_score_and_price_rounds_once(bundle):
 
 
 def test_compound_coverage_quantity_and_budget_are_jointly_selected(bundle):
-    raw = bundle.catalog.products[-1].model_dump(mode="json")
+    vegan_multi = next(p for p in bundle.catalog.products if p.id == "mock_multi_vegan")
+    raw = vegan_multi.model_dump(mode="json")
     option = raw["quantity_policy"]["options"][0]
     raw["quantity_policy"]["options"] = [
         dict(option, units_per_day=1, candidate_ids=["basic_nutrition"]),

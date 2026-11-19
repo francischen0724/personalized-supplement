@@ -387,7 +387,6 @@ def test_old_budget_is_rejected_after_constraints_change_without_profile_change(
         budget(currency="USD"),
         budget(amount=None),
         budget(currency="unknown"),
-        budget(period="unknown"),
     ],
 )
 def test_unsupported_or_ambiguous_budget_is_clarified_without_mutation(setup, value):
@@ -395,6 +394,19 @@ def test_unsupported_or_ambiguous_budget_is_clarified_without_mutation(setup, va
     initial = ready(service, sid)
     view, _, _, _ = send(service, sid, output("ADJUST_BUDGET", budget=value), "预算200元")
     assert view["advisor_reply"]["kind"] == "clarification"
+    assert view["current_run_id"] == initial["id"]
+    assert view["constraints"]["monthly_budget_cents"] is None
+
+
+def test_an_amount_without_a_period_is_read_as_monthly(setup):
+    service, sid = setup
+    initial = ready(service, sid)
+    view, _, _, _ = send(
+        service, sid, output("ADJUST_BUDGET", budget=budget(period="unknown")), "预算200元"
+    )
+    # Still only a proposal: the card says it assumed a month before anything changes.
+    assert view["advisor_reply"]["kind"] == "budget"
+    assert "按每月" in view["advisor_reply"]["message"]
     assert view["current_run_id"] == initial["id"]
     assert view["constraints"]["monthly_budget_cents"] is None
 

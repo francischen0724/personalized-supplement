@@ -1,4 +1,5 @@
 "use client";
+import { WearablePortrait } from "./connectors";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronUp, Download, MessageCircle, X } from "lucide-react";
 import type { Config, Constraints, RecommendationRun, SessionView } from "@/lib/types";
@@ -58,8 +59,31 @@ function ReportList({ title, items, empty }: { title: ReactNode; items: ReportIt
 const libraryArt = ["drop", "citrus", "leaf", "tablet", "softgel", "capsule", "scoop", "sachet"] as const;
 const libraryColors = ["#CFDDE3", "#EAD9B8", "#C9D6C1", "#EBCFC4", "#F1E6A8", "#DCCFE0", "#BFD8D0", "#E6ECDC"];
 
-export function NutritionReport({ session, config, run, disabled, onChat, onQuestionnaire, onEdit, onGenerate, onOptimize, onCheckout, cartRequest = 0 }: { session: SessionView; config: Config; run?: RecommendationRun; disabled: boolean; onChat: () => void; onQuestionnaire: () => void; onEdit: () => void; onGenerate: () => void; onOptimize: (constraints: Constraints) => void; onCheckout?: () => void; cartRequest?: number }) {
-  const { s } = useLocale();
+/** Five-axis radar of the demo habit scores (0-100), drawn like a nutrition label. */
+export function HabitRadar({ dimensions, label }: { dimensions: { id: string; label: string; score: number | null }[]; label: string }) {
+  const size = 260, center = 130, radius = 92;
+  const point = (index: number, value: number) => {
+    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / dimensions.length;
+    return [center + Math.cos(angle) * radius * value / 100, center + Math.sin(angle) * radius * value / 100];
+  };
+  const ring = (value: number) => dimensions.map((_, i) => point(i, value).join(",")).join(" ");
+  const shape = dimensions.map((d, i) => point(i, d.score ?? 0).join(",")).join(" ");
+  return <svg className="habit-radar" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={label}>
+    {[20, 40, 60, 80, 100].map(v => <polygon key={v} points={ring(v)} className="habit-radar-ring"/>)}
+    {dimensions.map((d, i) => { const [x, y] = point(i, 100); return <line key={d.id} x1={center} y1={center} x2={x} y2={y} className="habit-radar-axis"/>; })}
+    <polygon points={shape} className="habit-radar-shape"/>
+    {dimensions.map((d, i) => { const [x, y] = point(i, d.score ?? 0); return <circle key={d.id} cx={x} cy={y} r={3.5} className="habit-radar-dot"/>; })}
+    {dimensions.map((d, i) => {
+      const [x, y] = point(i, 122);
+      return <text key={d.id} x={x} y={y} textAnchor={Math.abs(x - center) < 8 ? "middle" : x > center ? "start" : "end"} dominantBaseline="middle" className="habit-radar-label">
+        <tspan>{d.label}</tspan><tspan x={x} dy="1.15em" className="habit-radar-value">{d.score ?? "—"}</tspan>
+      </text>;
+    })}
+  </svg>;
+}
+
+export function NutritionReport({ session, config, run, disabled, onChat, onQuestionnaire, onEdit, onGenerate, onOptimize, onCheckout, onRefine, onConfirmLabels, labelNote, cartRequest = 0 }: { session: SessionView; config: Config; run?: RecommendationRun; disabled: boolean; onChat: () => void; onQuestionnaire: () => void; onEdit: () => void; onGenerate: () => void; onOptimize: (constraints: Constraints) => void; onCheckout?: () => void; onRefine?: (topic: string) => void; onConfirmLabels?: (productIds: string[]) => void; labelNote?: string; cartRequest?: number }) {
+  const { s, t } = useLocale();
   const survey = wellnessOf(session);
   const [detail, setDetail] = useState<string>();
   const [category, setCategory] = useState("全部");
@@ -94,14 +118,21 @@ export function NutritionReport({ session, config, run, disabled, onChat, onQues
     <div className="report-layout"><div className="report-main">
       <section id="report-overview" className="report-label" aria-labelledby="report-rhythm">
         <h2 id="report-rhythm">{s("rhythmTitle")}</h2>
-        <p className="report-label-note">{s("rhythmNote")}</p>
-        <div className="label-score"><span>{s("scoreLabel")}</span><span><strong>{report.score ?? "—"}</strong><small> / 100</small></span></div>
-        {report.dimensions.map(d => <div className="label-row" key={d.id}><span>{d.label}</span><span className="label-bar">{d.score != null && <span style={{ width: `${d.score}%` }}/>}</span><strong>{d.score == null ? s("notFilled") : d.score}</strong></div>)}
+        <p className="report-label-note">{s("rhythmNote", { n: report.dimensions.length })}</p>
+        <div className="label-score"><span>{s("scoreLabel")}{report.score_precision && <small className="label-score-precision">{s(report.score_precision === "refined" ? "scoreRefined" : "scoreBasic")}</small>}</span><span><strong>{report.score ?? "—"}</strong><small> / 100</small></span></div>
+        {report.dimensions.length >= 5 && <div className="label-chart"><HabitRadar dimensions={report.dimensions} label={t("radarLabel")}/></div>}
+        {report.dimensions.map(d => <div className="label-row" key={d.id}>
+          <span className="label-row-name">{d.label}{d.precision && <em className={`label-precision ${d.precision}`}>{s(d.precision === "refined" ? "precisionRefined" : d.precision === "basic" ? "precisionBasic" : "precisionEstimated")}</em>}
+            {onRefine && d.refine_topic && (d.refine_left ?? 0) > 0 && d.precision !== "refined" && <button type="button" className="text-button label-refine" disabled={disabled} onClick={() => onRefine(d.refine_topic!)}>{s("refineMore", { n: d.refine_left ?? 0 })}<ArrowRight size={13}/></button>}
+          </span>
+          <span className="label-bar">{d.score != null && <span style={{ width: `${d.score}%` }}/>}</span><strong>{d.score == null ? s("notFilled") : d.score}</strong></div>)}
         <div className="label-row label-row-strong"><span>BMI</span><span className="label-row-note">{report.bmi == null ? s("bmiMissing") : s("bmiNote")}</span><strong>{report.bmi ?? "—"}</strong></div>
         <p className="report-label-foot">{report.score_note}</p>
         <details className="report-method"><summary>{s("howScored")}</summary><ul>{report.dimensions.map(d => <li key={d.id}>{d.label}：{d.basis}</li>)}</ul><p>{s("scoreMethod")}</p><small>{report.version} · 画像 v{report.profile_version} · 问卷 r{report.survey_revision}</small></details>
         {report.score == null && <button className="text-button" disabled={disabled} onClick={onQuestionnaire}>{s("fillMore")}<ArrowRight size={15}/></button>}
       </section>
+
+      {survey.intake && <WearablePortrait sessionId={session.assessment.session_id} answers={survey.answers} disabled={disabled}/>}
 
       <section className="report-block" aria-labelledby="report-goals">
         <h2 id="report-goals">{s("goalsTitle")}</h2>
@@ -120,7 +151,7 @@ export function NutritionReport({ session, config, run, disabled, onChat, onQues
       {run && <LifestyleInsights run={run}/>}
       <details className="report-profile"><summary>{s("profileDetails")}</summary><ProfileSummary session={session} config={config}/><button className="text-button" disabled={disabled} onClick={onEdit}>{s("editProfile")}</button></details>
     </div>
-    <PackCart session={session} run={run} cart={cart} complete={survey.complete} disabled={disabled} open={cartOpen} onClose={() => setCartOpen(false)} onGenerate={onGenerate} onQuestionnaire={onQuestionnaire} onOptimize={onOptimize} onCheckout={onCheckout}/>
+    <PackCart labelNote={labelNote} onConfirmLabels={onConfirmLabels} catalog={config.catalog?.products as never} session={session} run={run} cart={cart} complete={survey.complete} disabled={disabled} open={cartOpen} onClose={() => setCartOpen(false)} onGenerate={onGenerate} onQuestionnaire={onQuestionnaire} onOptimize={onOptimize} onCheckout={onCheckout}/>
     </div>
     {run?.daily_plan && summary.lines.length > 0 && <button className="cart-bar" onClick={() => setCartOpen(true)}><span>{s("cartBar", { n: summary.kept.length, price: money(summary.totalCents), d: summary.days })}</span><span>{s("viewPack")}<ChevronUp size={16}/></span></button>}
     {cartOpen && <div className="cart-backdrop" aria-hidden="true" onClick={() => setCartOpen(false)}/>}

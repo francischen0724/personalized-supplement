@@ -177,9 +177,9 @@ def test_forced_inclusion_respects_every_later_tie_break(bundle, tie):
                 "quantity_policy": original.quantity_policy.model_copy(
                     update={"options": [option]}
                 ),
-                "ingredients": [original.ingredients[0].model_copy(
-                    update={"ingredient_id": identifier}
-                )],
+                "ingredients": [
+                    original.ingredients[0].model_copy(update={"ingredient_id": identifier})
+                ],
             }
         )
 

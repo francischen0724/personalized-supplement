@@ -129,6 +129,11 @@ def profile_updates(state, q, value):
         if any(g in goals for g in ["sleep", "energy"]):
             mapped.append("sleep_energy")
         primary = state.wellness_answers.get("priority")
+        if primary not in goals:
+            primary = None
+        if goals and q["id"] == "goals":
+            # Detailed goals for the new questionnaire's demo expansion rules.
+            updates["focus_areas"] = list(goals)
         updates.update(
             selected_goals=mapped,
             primary_goal="sleep_energy" if primary in {"sleep", "energy"} else "basic_nutrition",
@@ -172,6 +177,54 @@ def profile_updates(state, q, value):
             conditions += reported
             updates["medical_conditions"] = list(dict.fromkeys(conditions))
     return {key: val for key, val in updates.items() if core_value(state, key) != val}
+
+
+def score_dimensions(scoring, answers, eligible_ids):
+    """Five demo habit dimensions: first version from key answers, refined by extras.
+
+    Each answer maps to 0-100 by the config and a dimension averages what is known.
+    `precision` says how the score was made: `estimated` (a stand-in answer or the
+    default), `basic` (key answers only) or `refined` (at least one extra answer).
+    """
+
+    def value(item):
+        answer = answers.get(item["q"])
+        if answer is None:
+            return None
+        if "map" in item:
+            return item["map"].get(str(answer))
+        for low, high, points in item["ranges"]:
+            if low <= float(answer) < high:
+                return points
+        return None
+
+    result = []
+    for dim in scoring["dimensions"]:
+        basic = [v for v in map(value, dim["primary"]) if v is not None]
+        extra = [v for v in map(value, dim["extra"]) if v is not None]
+        left = [i["q"] for i in dim["extra"] if i["q"] not in answers and i["q"] in eligible_ids]
+        values, precision = basic + extra, "refined" if extra else "basic"
+        if not values:
+            estimate = dim.get("estimate")
+            stand_in = value(estimate) if estimate else None
+            values = [stand_in] if stand_in is not None else []
+            if not values and dim.get("default") is not None:
+                values = [dim["default"]]
+            precision = "estimated"
+        score = math.floor(sum(values) / len(values) + 0.5) if values else None
+        result.append(
+            {
+                "id": dim["id"],
+                "label": dim["label"],
+                "score": score,
+                "precision": precision if score is not None else None,
+                "refine_topic": dim.get("topic"),
+                "refine_left": len(left),
+                "basis": f"{len(basic) + len(extra)} 项回答"
+                + ("，部分为估算" if precision == "estimated" else ""),
+            }
+        )
+    return result
 
 
 def build_report(state, answers, questions):
@@ -224,6 +277,10 @@ def build_report(state, answers, questions):
             "basis": "情绪自评分 1–5 × 20；不是心理健康筛查",
         },
     ]
+    # New questionnaire: five demo dimensions that always have a first-version score.
+    scoring = schema_for(state).get("report_scoring")
+    if scoring:
+        dimensions = score_dimensions(scoring, answers, {q["id"] for q in questions})
     tasks, diet_tips, routine_tips, concerns, reminders = [], [], [], [], []
 
     def item(title, text, source):
@@ -427,9 +484,14 @@ def build_report(state, answers, questions):
         "demo_only": True,
         "score": mean([d["score"] for d in dimensions]),
         "dimensions": dimensions,
-        "score_note": (
-            "生活习惯演示分，不是健康诊断或营养充足度。四项等权；缺少任一维度时不计算总分。"
-        ),
+        "score_note": scoring["note"]
+        if scoring
+        else "生活习惯演示分，不是健康诊断或营养充足度。四项等权；缺少任一维度时不计算总分。",
+        "score_precision": None
+        if not scoring
+        else "refined"
+        if all(d["precision"] == "refined" for d in dimensions)
+        else "basic",
         "bmi": round(weight / (height / 100) ** 2, 1) if height and weight else None,
         "goals": labels,
         "primary_goal": goal_labels.get(answers.get("priority"))
@@ -449,6 +511,488 @@ def build_report(state, answers, questions):
     }
 
 
+def _possible(source, answers):
+    """Could this question apply once the answers it depends on are known?"""
+    if source.get("goal"):
+        return source["goal"] in answers.get("goals", [])
+    for key, values in source.get("when", {}).items():
+        if key in answers and answers[key] not in values:
+            return False
+    picked = source.get("selected_from")
+    if picked and picked in answers and not any(k in answers[picked] for k in source["options"]):
+        return False
+    return True
+
+
+def intake_catalog(state, answers=None, questions=None):
+    """Primary and optional intake questions in group order, as the user would be asked them."""
+    schema = schema_for(state)
+    intake = schema.get("intake")
+    if not intake:
+        return []
+    answers = effective_answers(state) if answers is None else answers
+    questions = eligible_questions(state, answers) if questions is None else questions
+    eligible = {q["id"]: q for q in questions}
+    sources = {q["id"]: q for q in schema["questions"]}
+    result = []
+    for group in intake["groups"]:
+        for role in ("questions", "optional"):
+            for qid in group.get(role, []):
+                source = sources[qid]
+                if qid not in eligible and not _possible(source, answers):
+                    continue
+                result.append(
+                    {
+                        **copy.deepcopy(eligible.get(qid, source)),
+                        "group": group["id"],
+                        "primary": role == "questions",
+                    }
+                )
+    return result
+
+
+def intake_capture(state, batch=None):
+    """Every question a grouped-intake message may answer, primary groups first.
+
+    The model sees all of them so anything the user mentions can be captured. A question
+    that does not apply yet (its goal or diet is unknown) may still become applicable from
+    the same message; the server decides that after saving the answers it depends on.
+    """
+    schema = schema_for(state)
+    eligible = {q["id"]: q for q in eligible_questions(state)}
+    result, listed = [], set()
+    for q in intake_catalog(state) + list((batch or {}).get("questions", [])):
+        if q["id"] not in listed:
+            listed.add(q["id"])
+            result.append(q)
+    for source in schema["questions"]:
+        if source["id"] not in listed:
+            listed.add(source["id"])
+            result.append(copy.deepcopy(eligible.get(source["id"], source)))
+    return result
+
+
+def _holds(side, value):
+    if value is None:
+        return False
+    values = value if isinstance(value, list) else [value]
+    if "values" in side:
+        return any(v in side["values"] for v in values)
+    return any(isinstance(v, int | float) and v >= side["minimum"] for v in values)
+
+
+def inconsistencies(state, saved, new):
+    """Pairs of statements that cannot both be true, where at least one is new.
+
+    `saved` are the effective saved answers and `new` the clear answers from this
+    message. Returns (rule, sides) with each side as (question_id, value, is_new).
+    """
+    found = []
+    for rule in (schema_for(state).get("intake") or {}).get("consistency", []):
+        sides = []
+        for key in ("a", "b"):
+            qid = rule[key]["question"]
+            is_new = qid in new and new[qid] != saved.get(qid)
+            sides.append((qid, new[qid] if is_new else saved.get(qid), is_new))
+        if any(is_new for _, _, is_new in sides) and all(
+            _holds(rule[key], value) for key, (_, value, _) in zip(("a", "b"), sides, strict=True)
+        ):
+            found.append((rule, sides))
+    return found
+
+
+def vague_partners(state, new, vague):
+    """New statements whose consistency partner was mentioned but unclear in this message.
+
+    "我是蛋奶素，但每天吃两份肉" with the amount unclear could still contradict the diet,
+    so the diet is not saved on its own either. Returns (rule, question_id, partner_id).
+    """
+    found = []
+    for rule in (schema_for(state).get("intake") or {}).get("consistency", []):
+        for key, other in (("a", "b"), ("b", "a")):
+            qid, partner = rule[key]["question"], rule[other]["question"]
+            if partner in vague and qid in new and _holds(rule[key], new[qid]):
+                found.append((rule, qid, partner))
+    return found
+
+
+# Profile fields written by a question besides its own `core` field (see profile_updates).
+DERIVED_FIELDS = {
+    "diet_habit": {"diet_type"},
+    "goals": {"selected_goals", "primary_goal", "focus_areas"},
+    "priority": {"primary_goal"},
+}
+
+
+def check_intake(schema, rule_fields):
+    """Configuration problems in grouped intake; empty when the intake is consistent.
+
+    Every field the decision and safety rules read must be filled by a primary question,
+    otherwise a first pack could be built while that field silently stays unknown.
+    """
+    intake = schema.get("intake")
+    if not intake:
+        return []
+    problems = []
+    questions = {q["id"]: q for q in schema["questions"]}
+    primary = [qid for g in intake["groups"] for qid in g["questions"]]
+    listed = primary + [qid for g in intake["groups"] for qid in g.get("optional", [])]
+    unknown = [qid for qid in listed if qid not in questions]
+    if unknown:
+        problems.append(f"intake lists unknown questions: {unknown}")
+    if len(listed) != len(set(listed)):
+        problems.append("intake lists a question twice")
+    covered = set()
+    for qid in primary:
+        q = questions.get(qid, {})
+        if q.get("goal"):
+            problems.append(f"{qid}: a goal-specific question cannot be primary")
+        if q.get("core"):
+            covered.add(q["core"])
+        covered |= DERIVED_FIELDS.get(qid, set())
+    missing = sorted(set(rule_fields) - covered)
+    if missing:
+        problems.append(f"rule fields without a primary question: {missing}")
+    for rule in intake.get("consistency", []):
+        for key in ("a", "b"):
+            side = rule[key]
+            q = questions.get(side["question"])
+            if q is None:
+                problems.append(f"{rule['id']}: unknown question {side['question']}")
+            elif "values" in side and q["kind"] != "number":
+                bad = [v for v in side["values"] if v not in q["options"]]
+                if bad:
+                    problems.append(f"{rule['id']}: unknown options {bad}")
+            elif ("values" in side) == ("minimum" in side):
+                problems.append(f"{rule['id']}: a side needs values or a minimum")
+    for key in ("prompt", "topics", "example"):
+        if intake.get("opening") is not None and not intake["opening"].get(key):
+            problems.append(f"opening needs {key}")
+    styles = intake.get("styles") or {}
+    if styles and intake.get("default_style") not in styles:
+        problems.append("default_style must be one of styles")
+    for key, style in styles.items():
+        for field in ("label", "batch_size", "max_sentences", "max_chars"):
+            if not style.get(field):
+                problems.append(f"style {key} needs {field}")
+    goals_question = questions.get("goals", {})
+    known_goals = intake.get("goal_keywords", {})
+    missing_goals = [g for g in goals_question.get("options", {}) if g not in known_goals]
+    if known_goals and missing_goals:
+        problems.append(f"goals without keywords: {missing_goals}")
+    lacking = [qid for qid in primary if qid in questions and not questions[qid].get("explain")]
+    if lacking:
+        problems.append(f"primary questions without an explanation: {lacking}")
+    refine = intake.get("refine")
+    if refine:
+        in_topics = []
+        for topic in refine["topics"]:
+            for key in ("id", "label", "hint", "prompt"):
+                if not topic.get(key):
+                    problems.append(f"refine topic {topic.get('id')} needs {key}")
+            in_topics += topic.get("questions", [])
+        unknown = [qid for qid in in_topics if qid not in questions]
+        if unknown:
+            problems.append(f"refine topics list unknown questions: {unknown}")
+        # Every question stays reachable: primary, a goal follow-up, or in a topic.
+        stranded = [
+            qid
+            for qid, q in questions.items()
+            if qid not in primary and not q.get("goal") and qid not in in_topics
+        ]
+        if stranded:
+            problems.append(f"questions outside primary and refine topics: {stranded}")
+    return problems
+
+
+def goal_intended(schema, text, goal):
+    """Strict goals: a goal counts only where the user says they want to work on it.
+
+    The text is split into clauses; some clause must name the goal and also carry an
+    intent word ("想改善睡眠", "精力优先", "I want better sleep"). A symptom on its own
+    ("最近肠胃不太好") is not a goal; the reply offers to add it instead.
+    """
+    import re
+
+    intake = schema.get("intake") or {}
+    keywords = intake.get("goal_keywords", {}).get(goal)
+    if not keywords:
+        return True
+    intents = intake.get("goal_intent_words", [])
+    for clause in re.split(r"[，,。；;！!？?\n]", text.lower()):
+        if any(k.lower() in clause for k in keywords) and any(w in clause for w in intents):
+            return True
+    return False
+
+
+def intake_style(state):
+    """The reply style in effect: questions per round and reply length."""
+    intake = schema_for(state).get("intake") or {}
+    styles = intake.get("styles") or {}
+    key = state.intake_style if state.intake_style in styles else intake.get("default_style")
+    if key not in styles:
+        return None, {"batch_size": intake.get("batch_size", 4)}
+    return key, styles[key]
+
+
+def _take(missing, group_of, size):
+    """Ask what is unclear first, then the next group; never leave one question on its own."""
+    batch, groups = [], []
+    for qid in missing:
+        if len(batch) >= size:
+            break
+        group = group_of[qid]
+        if groups and group != groups[-1] and len(batch) > 1:
+            break
+        batch.append(qid)
+        if group not in groups:
+            groups.append(group)
+    return batch, groups
+
+
+def intake_state(state, answers=None, questions=None):
+    """Deterministic grouped intake: which questions to ask together next, and primary progress.
+
+    The language model never decides what to ask. Primary questions come first, in group
+    order, up to `batch_size` at a time. Questions that stayed unanswered or unclear are
+    asked again together with the next ones, at most `max_retries` times, after which the
+    question is shown on its own with its options.
+    """
+    schema = schema_for(state)
+    intake = schema.get("intake")
+    if not intake:
+        return None
+    answers = effective_answers(state) if answers is None else answers
+    questions = eligible_questions(state, answers) if questions is None else questions
+    eligible = {q["id"]: q for q in questions}
+    catalog = intake_catalog(state, answers, questions)
+    primary = [q for q in catalog if q["primary"]]
+    unclear = state.wellness_unclear
+    style_key, style = intake_style(state)
+    size, retries = style["batch_size"], intake["max_retries"]
+    groups = {g["id"]: g for g in intake["groups"]}
+    primary_missing = [q["id"] for q in primary if q["id"] not in answers]
+    if primary_missing:
+        phase, missing = "primary", primary_missing
+        group_of = {q["id"]: q["group"] for q in primary}
+        labels = {gid: g["label"] for gid, g in groups.items()}
+        prompts = {gid: g["prompt"] for gid, g in groups.items()}
+    else:
+        # Primary questions are in: nothing more is asked until the user picks a topic.
+        topics = refine_topics(state, answers, questions)
+        active = next((t for t in topics if t["id"] == state.intake_refine), None)
+        phase = "more"
+        missing = active["missing"] if active else []
+        missing = [qid for qid in missing if qid not in state.wellness_declined]
+        group_of = {qid: active["id"] for qid in missing}
+        labels = {active["id"]: active["label"]} if active else {}
+        prompts = {active["id"]: active["prompt"]} if active else {}
+    batch = None
+    ignored = state.wellness_ignored
+    max_ignored = intake.get("max_ignored")
+    forced = next(
+        (qid for qid in missing if qid in eligible and unclear.get(qid, 0) > retries), None
+    )
+    skipped = [
+        qid
+        for qid in missing
+        if qid in eligible and max_ignored and ignored.get(qid, 0) >= max_ignored
+    ]
+    opening = intake.get("opening")
+    # Before anything is known, invite one open self-introduction across all groups;
+    # the model may fill any primary question from it, and only gaps are asked after.
+    if (
+        opening
+        and phase == "primary"
+        and not state.intake_opened
+        and len(primary_missing) == len(primary)
+        and not unclear
+    ):
+        first = intake["groups"][0]["id"]
+        ids = [qid for qid in missing if group_of[qid] == first]
+        items = [q for q in catalog if q["id"] in ids]
+        batch = {
+            "kind": "opening",
+            "phase": phase,
+            "group": first,
+            "label": labels[first],
+            "prompt": opening["prompt"],
+            "topics": opening["topics"],
+            "example": opening["example"],
+            "anchor_id": next(qid for qid in ids if qid in eligible),
+            "questions": [{**q, "retry": False} for q in items],
+            "optional": [],
+        }
+        missing = []
+    elif forced:
+        ids, prompt, kind = [forced], intake["single_prompt"], "single"
+    elif skipped:
+        ids, kind = skipped[:size], "group"
+        prompt = intake.get("ignored_prompt", intake["mixed_prompt"])
+    elif missing:
+        retry = [qid for qid in missing if unclear.get(qid, 0)]
+        fresh = [qid for qid in missing if not unclear.get(qid, 0)]
+        ids = retry[:size]
+        if len(ids) < size and fresh:
+            ids += _take(fresh, group_of, size - len(ids))[0]
+        used = list(dict.fromkeys(group_of[qid] for qid in ids))
+        if all(unclear.get(qid, 0) for qid in ids):
+            prompt = intake["retry_prompt"]
+        elif len(used) == 1:
+            prompt = prompts[used[0]]
+        else:
+            prompt = intake["mixed_prompt"]
+        kind = "group"
+    if missing:
+        if phase == "primary":
+            items = [q for q in catalog if q["id"] in ids]
+        else:
+            items = [copy.deepcopy(eligible[qid]) for qid in ids if qid in eligible]
+        items.sort(key=lambda q: ids.index(q["id"]))
+        anchor = next((qid for qid in ids if qid in eligible), None)
+        current = group_of[next((qid for qid in ids if not unclear.get(qid, 0)), ids[0])]
+        optional = []
+        if phase == "primary" and kind == "group":
+            optional = [
+                q
+                for q in catalog
+                if not q["primary"]
+                and q["group"] in {group_of[qid] for qid in ids if not unclear.get(qid, 0)}
+                and q["id"] not in answers
+                and q["id"] in eligible
+                and q["id"] not in state.wellness_declined
+            ]
+        if anchor:
+            batch = {
+                "kind": kind,
+                "phase": phase,
+                "group": current,
+                "label": labels[current],
+                "prompt": prompt,
+                "anchor_id": anchor,
+                "questions": [
+                    {
+                        **q,
+                        "retry": bool(unclear.get(q["id"], 0)),
+                        "asked_about": q["id"] in state.intake_asked_about,
+                        "skipped": q["id"] in skipped,
+                    }
+                    for q in items
+                ],
+                "optional": optional,
+            }
+    # After the key questions, with no topic asked: a "free" round. Nothing is asked, but
+    # whatever the user mentions is still captured the same way.
+    if batch is None and not primary_missing:
+        # A question the last reply asked again (mentioned but unclear) stays the focus,
+        # so a short answer like "6h" is read against it. It drops out once answered,
+        # declined, or passed over `max_ignored` times.
+        pending = [
+            qid
+            for qid, count in unclear.items()
+            if count
+            and qid in eligible
+            and qid not in answers
+            and qid not in state.wellness_declined
+            and not (max_ignored and ignored.get(qid, 0) >= max_ignored)
+        ][:size]
+        batch = {
+            "kind": "free",
+            "phase": "more",
+            "group": None,
+            "label": "",
+            "prompt": "",
+            "anchor_id": pending[0] if pending else next(iter(eligible)),
+            "questions": [
+                {
+                    **copy.deepcopy(eligible[qid]),
+                    "retry": True,
+                    "asked_about": qid in state.intake_asked_about,
+                    "skipped": False,
+                }
+                for qid in pending
+            ],
+            "optional": [],
+        }
+    group_progress = [
+        {
+            "id": g["id"],
+            "label": g["label"],
+            "total": sum(1 for q in primary if q["group"] == g["id"]),
+            "answered": sum(1 for q in primary if q["group"] == g["id"] and q["id"] in answers),
+            "question_ids": [q["id"] for q in primary if q["group"] == g["id"]],
+        }
+        for g in intake["groups"]
+    ]
+    return {
+        "groups": group_progress,
+        "primary_total": len(primary),
+        "primary_answered": len(primary) - len(primary_missing),
+        "primary_complete": not primary_missing,
+        "remaining": len(missing) if phase == "more" else len(primary_missing),
+        "batch": batch,
+        "pack_built": state.intake_pack_built,
+        "style": style_key,
+        "styles": [{"id": k, "label": v["label"]} for k, v in intake.get("styles", {}).items()],
+        "refine": None
+        if primary_missing or not intake.get("refine")
+        else {
+            "prompt": intake["refine"]["prompt"],
+            "active": state.intake_refine,
+            "topics": [
+                {k: t[k] for k in ("id", "kind", "label", "hint", "prompt", "total")}
+                | {"remaining": len(t["missing"])}
+                for t in refine_topics(state, answers, questions)
+            ],
+        },
+    }
+
+
+def refine_topics(state, answers=None, questions=None):
+    """Optional topics after the first pack, each with its still-unanswered questions.
+
+    `kind: "advisor"` topics (budget) have no questions: the user talks to the Advisor.
+    `kind: "goals"` collects the follow-up questions of the goals the user chose.
+    """
+    schema = schema_for(state)
+    refine = (schema.get("intake") or {}).get("refine")
+    if not refine:
+        return []
+    answers = effective_answers(state) if answers is None else answers
+    questions = eligible_questions(state, answers) if questions is None else questions
+    eligible = [q["id"] for q in questions]
+    goal_labels = schema["goals"]
+    chosen = [g for g in answers.get("goals", []) if g in goal_labels]
+    result = []
+    for topic in refine["topics"]:
+        kind = topic.get("kind", "questions")
+        if kind == "goals":
+            ids = [q["id"] for q in questions if q.get("goal") in chosen]
+            names = " / ".join(goal_labels[g] for g in chosen)
+            label = topic["label"].format(goals=names)
+            prompt = topic["prompt"].format(goals=names)
+        else:
+            listed = topic.get("questions", [])
+            ids = [qid for qid in eligible if qid in listed]
+            ids.sort(key=listed.index)
+            label, prompt = topic["label"], topic["prompt"]
+        if kind != "advisor" and not ids:
+            continue
+        result.append(
+            {
+                **topic,
+                "kind": kind,
+                "label": label,
+                "prompt": prompt,
+                "total": len(ids),
+                "missing": [
+                    qid for qid in ids if qid not in answers and qid not in state.wellness_declined
+                ],
+            }
+        )
+    return result
+
+
 def wellness_view(state):
     schema = schema_for(state)
     all_answers = effective_answers(state)
@@ -456,6 +1000,7 @@ def wellness_view(state):
     answers = {q["id"]: all_answers[q["id"]] for q in questions if q["id"] in all_answers}
     missing = [q["id"] for q in questions if q["id"] not in answers]
     return {
+        "intake": intake_state(state, all_answers, questions),
         "schema_version": schema["version"],
         "revision": state.wellness_revision,
         "stages": schema["stages"],

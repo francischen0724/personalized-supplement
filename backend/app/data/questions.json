@@ -276,6 +276,20 @@
       ],
       "allow_unknown": true,
       "allow_decline": true
+    },
+    {
+      "id": "q_focus_areas",
+      "feature_id": "focus_areas",
+      "canonical_question": "这次你想重点关注哪些方面？",
+      "input_type": "multi_choice",
+      "help_text": "新版问卷的细分方向，只用于演示扩展规则。",
+      "burden": "low",
+      "ask_when": null,
+      "clarification_templates": [
+        "请选择至少一个想关注的方面。"
+      ],
+      "allow_unknown": true,
+      "allow_decline": true
     }
   ]
 }
