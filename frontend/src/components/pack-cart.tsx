@@ -55,6 +55,17 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
   const hasCart = Boolean(run && plan && summary.lines.length);
   const Root = embedded ? "section" : "aside";
   const titleId = embedded ? "pack-cart-title-chat" : "pack-cart-title";
+  // The embedded cart has no live catalog: validate against the run's frozen catalog.
+  const frozenProducts = run?.manifest?.config_snapshots.find(x => x.filename === "products.json")?.content.products;
+  const checkCatalog = catalog ?? (Array.isArray(frozenProducts) ? frozenProducts as unknown as CatalogProduct[] : []);
+  const takenValue = session.assessment.profile.fields?.existing_supplements?.value;
+  const taken = Array.isArray(takenValue) ? takenValue as string[] : [];
+  const inPack = summary.kept.map(x => x.line.sku_id);
+  const restoreBlock = (id: string) => {
+    const product = checkCatalog.find(p => p.id === id);
+    return product ? addBlock(product, checkCatalog, taken, inPack) : undefined;
+  };
+  const blockText = (block: NonNullable<ReturnType<typeof addBlock>>) => s(block.reason === "taken" ? "addBlockedTaken" : block.reason === "overlapTaken" ? "addBlockedOverlapTaken" : "addBlockedOverlapPack", { name: block.with });
   return <Root className={embedded ? "pack-cart embedded" : `pack-cart ${hasCart ? "has-cart" : ""} ${open ? "open" : ""}`} id={embedded ? undefined : "personal-plan"} aria-labelledby={titleId}>
     <header className="pack-cart-head">
       <PackGlyph size={48}/>
@@ -79,7 +90,9 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
       <h3>{s("emptyPlanTitle")}</h3><p>{s("emptyPlanText")}</p>
       <PlanDownloads run={run} disabled={disabled}/>
     </section> : <>
-      <ul className="pack-cart-items">{summary.lines.map(({ line, skipped, costCents, qty, added }) => <li key={line.sku_id} data-skipped={skipped || undefined}>
+      <ul className="pack-cart-items">{summary.lines.map(({ line, skipped, costCents, qty, added }) => {
+        const block = skipped ? restoreBlock(line.sku_id) : undefined;
+        return <li key={line.sku_id} data-skipped={skipped || undefined}>
         <ProductArt form={line.form}/>
         <div className="pack-cart-item">
           <div className="pack-cart-item-top"><strong>{line.name}</strong><span className="pack-cart-price">{money(costCents)}</span></div>
@@ -94,10 +107,11 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
             </span>}
             {added
               ? <button className="pack-cart-toggle" disabled={disabled} onClick={() => cart.removeAdded(line.sku_id)}>{s("removeItem")}</button>
-              : <button className="pack-cart-toggle" aria-pressed={skipped} disabled={disabled} onClick={() => cart.toggle(line.sku_id)}>{skipped ? s("putBack") : s("removeItem")}</button>}
+              : <button className="pack-cart-toggle" aria-pressed={skipped} disabled={disabled || Boolean(block)} onClick={() => { if (!skipped || !restoreBlock(line.sku_id)) cart.toggle(line.sku_id); }}>{skipped ? s("putBack") : s("removeItem")}</button>}
           </div>
+          {block && <p className="pack-cart-reason">{blockText(block)}</p>}
         </div>
-      </li>)}</ul>
+      </li>; })}</ul>
       <p className="pack-cart-note">{s("skipNote")}</p>
       {catalog && (() => {
         const diet = session.assessment.profile.fields?.diet_type?.value as string | undefined;

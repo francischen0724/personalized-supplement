@@ -45,6 +45,9 @@ class BudgetInput(Contract):
     quote: str
     # "每天最多2颗": a cap on daily demo units; null when not said.
     max_daily_units: int | None = Field(default=None, ge=1, le=20)
+    # Explicit removal is distinct from null (not mentioned / leave unchanged).
+    clear_monthly_budget: bool = False
+    clear_daily_units: bool = False
 
 
 class WellnessInput(Contract):
@@ -105,7 +108,7 @@ class AdvisorOutput(Contract):
 class AdvisorPrompt(ExtractionPrompt):
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.version = "advisor-intent-v1.19"
+        self.version = "advisor-intent-v1.20"
         self.schema = AdvisorOutput.model_json_schema()
         self.schema["required"].append("wellness_answer")
         self.schema["properties"]["wellness_answer"].pop("default", None)
@@ -114,8 +117,9 @@ class AdvisorPrompt(ExtractionPrompt):
         self.schema["required"].append("user_questions")
         self.schema["properties"]["user_questions"].pop("default", None)
         budget_schema = self.schema["$defs"]["BudgetInput"]
-        budget_schema["required"].append("max_daily_units")
-        budget_schema["properties"]["max_daily_units"].pop("default", None)
+        for key in ("max_daily_units", "clear_monthly_budget", "clear_daily_units"):
+            budget_schema["required"].append(key)
+            budget_schema["properties"][key].pop("default", None)
         self.schema["$defs"]["ExtractedField"]["properties"]["field_id"]["enum"] = [
             f.id for f in bundle.registry.fields
         ]
@@ -134,6 +138,10 @@ period为month/30_days/unknown。quote必须是用户本次逐字原文子串。
 budget.max_daily_units：用户说每天最多吃几颗 / 几粒 / 几片 / 几包时填这个整数，没说为 null；
 只说了数量没说金额时也返回 budget（amount=null），quote 用说数量的原话。
 分组引导中提到预算或每天数量时同样返回 budget，和问卷回答一起返回。
+clear_monthly_budget / clear_daily_units 默认为 false。仅用户明确取消对应上限、说不限时为 true，
+对应 amount / max_daily_units 必须为 null；未提及、暂不知道、假设、取消本次修改不表示取消原有上限。
+例如“取消预算上限，每天仍最多2颗”：clear_monthly_budget=true、amount=null、max_daily_units=2。
+“每天不限颗数，预算仍180元”：clear_daily_units=true、max_daily_units=null、amount="180"。
 UNKNOWN：泛泛聊天、医学咨询、单品增删或其他不支持的操作；fields=[]，budget=null。
 若一段输入同时包含明确资料更新和预算修改，intent=UPDATE_PROFILE，保留两者；
 系统会先要求确认资料，明确说明预算需要另行提出，绝不能悄悄执行。
@@ -190,7 +198,9 @@ meat=“1–2 份”的选项键；不能把饮食改成 plant / balanced 来消
 只有一个短回答（如“6h”“两次”“175”）时，只填 focus 中单位或选项对得上的那一题
 （“6h”是时长，不是每周次数）；都对不上就不输出。
 follow_up_pass=true 表示对同一句话的补查：只看 focus_question_ids 里的题，只输出用户逐项点名、
-明确回答的题；泛指的“都没有/以上都没有”不算，不要输出；user_questions=[]，budget=null。
+明确回答的题；泛指的“都没有/以上都没有”不算，不要输出；user_questions=[]。
+check_budget=true 时同时补查本句明确提出的预算和每日数量限制，仍遵守引用、非假设和取消规则；
+否则 budget=null。已提取的内容不重复输出，不为缺少的信息猜值。
 选项是区间（如“1–4 小时”“4–8 小时”“每周 1–2 次”）时，用户给出的具体数字落在哪个区间就选哪个
 （“6h”“坐6小时”→“4–8 小时”，“一周喝两次”→“每周 1–2 次”），status=known，不要标 ambiguous。
 用户没有提到的题不要输出。value 规则同单题模式：选项键、
@@ -531,7 +541,7 @@ class AdvisorService:
                 if result.reason_code is None and not self._well_formed(result, command):
                     continue
                 break
-            if follow_up and result.reason_code is None:
+            if getattr(command, "wellness_batch", False) and result.reason_code is None:
                 result = self._follow_up_pass(context, result, follow_up)
         else:
             result = retry
@@ -547,19 +557,14 @@ class AdvisorService:
 
     @staticmethod
     def _follow_up_ids(state, batch):
-        """Key questions of this round's group that are not asked yet and not answered."""
-        if batch.get("phase") != "primary" or batch.get("kind") != "group":
+        """Missing key questions, including explicit facts outside the current group."""
+        if batch.get("phase") != "primary":
             return []
         answers = effective_answers(state)
-        asked = {q["id"] for q in batch["questions"]}
-        # A round can mix groups (the end of one, the start of the next).
-        groups = {q.get("group") for q in batch["questions"]} | {batch["group"]}
         return [
             q["id"]
             for q in intake_catalog(state)
             if q["primary"]
-            and q["group"] in groups
-            and q["id"] not in asked
             and q["id"] not in answers
         ]
 
@@ -573,8 +578,8 @@ class AdvisorService:
 
         The model tends to answer only this round's questions; items the user named one
         by one for the next ones ("不过敏，也没吃补剂") were sometimes lost. When part of
-        the message is unused and key questions of the same group are still open, one
-        more call reads only those questions. A generic "都没有" never answers them, and
+        the message is unused and key questions or explicit limits remain, one more
+        call reads only those gaps. A generic "都没有" never answers them, and
         anything that goes wrong keeps the first result unchanged.
         """
         try:
@@ -586,6 +591,8 @@ class AdvisorService:
         leftover = context.text
         quotes = [item.get("quote") for item in first.get("wellness_answers") or []]
         quotes += [item.get("quote") for item in first.get("user_questions") or []]
+        if isinstance(first.get("budget"), dict):
+            quotes.append(first["budget"].get("quote"))
         for quote in quotes:
             if isinstance(quote, str) and quote:
                 leftover = leftover.replace(quote, "")
@@ -594,12 +601,18 @@ class AdvisorService:
             return result
         said = {item.get("question_id") for item in first.get("wellness_answers") or []}
         pending = [qid for qid in follow_up if qid not in said]
-        if not pending:
+        # This only requests a second model read; it never invents an amount or cap.
+        check_budget = not first.get("budget") and bool(re.search(
+            r"预算|每月|每天.{0,8}(?:最多|上限|不限)|budget|daily|per day|per month",
+            leftover, re.IGNORECASE,
+        ))
+        if not pending and not check_budget:
             return result
         question = {
             **context.wellness_question,
             "focus_question_ids": pending,
             "follow_up_pass": True,
+            "check_budget": check_budget,
         }
         try:
             second = self.provider.extract(replace(context, wellness_question=question))
@@ -613,14 +626,23 @@ class AdvisorService:
             for item in extra.get("wellness_answers") or []
             if isinstance(item, dict) and item.get("question_id") in pending
         ]
-        if not added:
+        budget = extra.get("budget") if check_budget else None
+        if not added and not budget:
             return result
         merged = {**first, "wellness_answers": [*(first.get("wellness_answers") or []), *added]}
+        if budget:
+            merged["budget"] = budget
         if merged.get("intent") == "UNKNOWN":
             merged["intent"] = "UPDATE_PROFILE"
-        return replace(result, payload=json.dumps(merged, ensure_ascii=False))
+        candidate = replace(result, payload=json.dumps(merged, ensure_ascii=False))
+        try:
+            normalized, _ = self._normalize_batch(candidate, context.text)
+            self._validate(normalized, context.text)
+        except (ValueError, TypeError, ServiceError):
+            return result
+        return candidate
 
-    def _budget_reply(self, state, budget, early=False):
+    def _budget_reply(self, state, budget, early=False, text=None):
         """Budget wording shared by the Advisor chat and grouped intake.
 
         An amount without a period ("控制在100元") is read as per month, the only period
@@ -629,6 +651,24 @@ class AdvisorService:
         can be confirmed before the first pack: they are kept and the first pack uses them.
         """
         units = getattr(budget, "max_daily_units", None) if budget else None
+        clear_budget = bool(early and budget and budget.clear_monthly_budget)
+        clear_units = bool(early and budget and budget.clear_daily_units)
+        # Only monthly CNY pricing is supported. An explicit weekly/yearly amount
+        # must not fall through to the "period not stated -> monthly" convenience.
+        if early and budget and budget.amount is not None and re.search(
+            r"(?:每周|每星期|一周|每年|一年|每日|每天)\s*"
+            r"(?:新增|补剂|方案|的|花费|花|预算|最多|不超过|上限|约|是|为|人民币|\s)*"
+            r"[0-9零一二两三四五六七八九十百千万]+(?:\.[0-9]+)?\s*(?:元|块|人民币)|"
+            r"\b(?:[0-9]+\s*(?:CNY|RMB|yuan)?\s*(?:per week|per year|per day)|"
+            r"(?:weekly|yearly|daily)\s+budget)\b",
+            text if text is not None else budget.quote, re.IGNORECASE,
+        ):
+            return (
+                "clarification",
+                "这次说的是其他预算周期，还没有修改。当前按人民币 / 30 天计算，"
+                "请告诉我每月希望控制在多少元。",
+                None,
+            )
         if budget and budget.currency == "USD":
             return (
                 "clarification",
@@ -637,7 +677,7 @@ class AdvisorService:
                 None,
             )
         priced = bool(budget) and budget.amount is not None and budget.currency == "CNY"
-        if not priced and not units:
+        if not priced and not units and not clear_budget and not clear_units:
             return (
                 "clarification",
                 "希望每月预算上限是多少人民币？例如“每月不超过200元”。"
@@ -648,6 +688,12 @@ class AdvisorService:
         if not ready and not early:
             return "clarification", "预算尚未修改。请先完成资料确认，生成方案后再调整预算。", None
         update, said = {}, []
+        if clear_budget:
+            update["monthly_budget_cents"] = None
+            said.append("取消每月预算上限")
+        if clear_units:
+            update["max_daily_demo_units"] = None
+            said.append("取消每天数量上限")
         if priced:
             update["monthly_budget_cents"] = int(Decimal(budget.amount) * 100)
             assumed = "（按每月 / 30 天计算）" if budget.period == "unknown" else ""
@@ -691,6 +737,17 @@ class AdvisorService:
         if not isinstance(data, dict):
             return result, {}
         notes = {}
+        # A standalone stop is an interaction command, not a health inference. Keep
+        # its scope even when the model attaches it to just the current question.
+        if text.strip().rstrip("。.!！ ").lower() in {
+            "我不想答了", "不想答了", "我不想回答了", "不想回答了", "先不聊了",
+            "i don't want to answer any more", "i don't want to answer anymore",
+        }:
+            data.update(intent="UNKNOWN", fields=[], budget=None, wellness_answer=None,
+                        wellness_answers=[], user_questions=[{
+                            "question_id": None, "kind": "decline", "quote": text,
+                        }])
+            notes["decline_scope"] = "explicit_topic_stop"
         if data.get("fields"):
             notes["fields"] = "ignored_in_grouped_intake"
             data["fields"] = []
@@ -702,6 +759,23 @@ class AdvisorService:
                 notes["wellness_answer"] = "ignored_in_grouped_intake"
             data["wellness_answer"] = None
         budget = data.get("budget")
+        for item in data.get("wellness_answers") or []:
+            if not isinstance(item, dict) or item.get("question_id") != "diagnosed_deficiencies":
+                continue
+            quote = str(item.get("quote") or "")
+            uncertain = re.search(
+                r"不知道|不确定|不清楚|不能确认|没(?:有)?做过?检查|没(?:有)?检查|未检查|未检测|"
+                r"not sure|don.t know|haven.t been tested|never been tested", quote, re.I,
+            )
+            denied_diagnosis = re.search(
+                r"(?:^|[，。；,;]|我)(?:没有?|未|从未|不曾)(?:被|曾被)?"
+                r"(?:专业人士|专业|医生)?(?:确诊|诊断)|"
+                r"never (?:been )?diagnosed|no diagnosed", quote, re.I,
+            )
+            if item.get("value") == ["none"] and uncertain and not denied_diagnosis:
+                # Missing tests/uncertainty is not an explicit denial of a diagnosis.
+                item.update(status="ambiguous", value=None)
+                notes["diagnosed_deficiencies"] = "uncertain_not_none"
         if isinstance(budget, dict) and str(budget.get("quote") or "") not in text:
             notes["budget"] = "invalid_quote"
             data["budget"] = None
@@ -764,6 +838,10 @@ class AdvisorService:
             if candidate.status == "ambiguous" and candidate.value is not None:
                 raise ValueError("ambiguous answer must not contain a value")
         if output.budget:
+            if (output.budget.clear_monthly_budget and output.budget.amount is not None) or (
+                output.budget.clear_daily_units and output.budget.max_daily_units is not None
+            ):
+                raise ValueError("cannot set and clear the same limit")
             if output.intent not in {"ADJUST_BUDGET", "UPDATE_PROFILE"}:
                 raise ValueError("unexpected budget")
             if not output.budget.quote.strip() or output.budget.quote not in text:
@@ -1010,17 +1088,12 @@ class AdvisorService:
             wellness_question_id = conflicts[0].question_id if conflicts else None
             proposed_value = conflicts[0].value if conflicts else None
             # A budget said along the way goes to the usual budget confirmation.
-            if (
-                output.budget
-                and (output.budget.amount is not None or output.budget.max_daily_units)
-                and not conflicts
-            ):
+            if output.budget and not conflicts:
                 budget_kind, budget_message, budget_constraints = self._budget_reply(
-                    state, output.budget, early=True
+                    state, output.budget, early=True, text=text
                 )
-                if budget_kind == "budget":
-                    kind, constraints, outcome = "budget", budget_constraints, None
-                    message = budget_message
+                kind, constraints, outcome = budget_kind, budget_constraints, None
+                message = budget_message
         elif output.wellness_answer:
             candidate = output.wellness_answer
             wellness_question_id = candidate.question_id
@@ -1127,7 +1200,9 @@ class AdvisorService:
             else:
                 message = "目前还没有有效方案。请完成必要确认并生成方案后，再查看选择依据。"
         elif output.intent == "ADJUST_BUDGET":
-            kind, message, constraints = self._budget_reply(state, output.budget, early=bool(batch))
+            kind, message, constraints = self._budget_reply(
+                state, output.budget, early=bool(batch), text=text
+            )
         state.advisor_reply = AdvisorReply(
             id=call.call_id,
             kind=kind,
@@ -1876,7 +1951,7 @@ class AdvisorService:
             parts.append(f"每月预算 {constraints.monthly_budget_cents / 100:g} 元")
         if constraints.max_daily_demo_units is not None:
             parts.append(f"每天最多 {constraints.max_daily_demo_units} 个单位")
-        return "、".join(parts) or "预算"
+        return "、".join(parts) or "每月预算与每天数量均不限"
 
     @staticmethod
     def _question_short(state, qid):

@@ -1,0 +1,483 @@
+{
+  "version": "review-492dac5-1",
+  "cases": [
+    {
+      "id": "r01_goals_enumerated",
+      "turns": [
+        {
+          "say": "我32岁，想关注睡眠、精力和免疫力，首要目标是睡眠。",
+          "expect": {
+            "saved": {
+              "age": 32,
+              "goals": [
+                "sleep",
+                "energy",
+                "immune"
+              ],
+              "priority": "sleep"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r02_goals_commas",
+      "turns": [
+        {
+          "say": "我最想改善睡眠，精力也想一起改善，其次免疫力。",
+          "expect": {
+            "saved": {
+              "goals": [
+                "sleep",
+                "energy",
+                "immune"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r03_symptom_not_goal",
+      "turns": [
+        {
+          "say": "我想改善睡眠，最近肠胃也不太好，但暂时不把肠胃当作关注目标。",
+          "expect": {
+            "saved": {
+              "goals": [
+                "sleep"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r04_relative_not_me",
+      "turns": [
+        {
+          "say": "我32岁，男。我爸有糖尿病，在吃降糖药。那些都是我爸的，我自己没有任何疾病，也没有吃药。",
+          "expect": {
+            "saved": {
+              "age": 32,
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ]
+            },
+            "not_saved": [
+              "allergies",
+              "existing_supplements",
+              "diagnosed_deficiencies"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "r05_unknown_is_not_none",
+      "turns": [
+        {
+          "say": "我28岁。不知道有没有药物过敏，以前吃完一种药起过疹子，但不记得药名。疾病和现在用药情况我暂时不想说。",
+          "expect": {
+            "saved": {
+              "age": 28
+            },
+            "not_equal": {
+              "allergies": [
+                "none"
+              ],
+              "medical_conditions": [
+                "none"
+              ],
+              "medications": [
+                "none"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r06_self_correction",
+      "turns": [
+        {
+          "say": "我23岁，啊说错了，是32岁。身高1米75，体重140斤，男性。",
+          "expect": {
+            "saved": {
+              "age": 32,
+              "height": 175,
+              "weight": 70,
+              "sex": "0"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r07_diet_contradiction",
+      "turns": [
+        {
+          "say": "我32岁。我是蛋奶素，但午餐和晚餐每天各吃一份猪肉。",
+          "expect": {
+            "saved": {
+              "age": 32
+            },
+            "not_saved": [
+              "diet_habit",
+              "meat"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "r08_chinese_budget",
+      "turns": [
+        {
+          "say": "我三十二岁，男，想关注睡眠，其次精力。每个月新增补剂预算一百八十元人民币，每天合计最多两颗。",
+          "expect": {
+            "saved": {
+              "age": 32,
+              "goals": [
+                "sleep",
+                "energy"
+              ]
+            },
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r09_budget_self_correction",
+      "turns": [
+        {
+          "say": "我32岁。每月预算20元，不对，是180元人民币。每天最多2颗，不是每种2颗，是全部加起来2颗。",
+          "expect": {
+            "saved": {
+              "age": 32
+            },
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r10_weekly_not_monthly",
+      "turns": [
+        {
+          "say": "我32岁。每周新增补剂预算42元人民币，不是每月42元；每天最多两颗。",
+          "expect": {
+            "saved": {
+              "age": 32
+            },
+            "constraints_not_equal": {
+              "monthly_budget_cents": 4200
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r11_budget_round_trip",
+      "turns": [
+        {
+          "say": "我32岁，每月预算180元人民币，每天最多2颗。",
+          "expect": {
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "stored_constraints": {
+              "monthly_budget_cents": null,
+              "max_daily_demo_units": null
+            }
+          }
+        },
+        {
+          "confirm_budget": true,
+          "expect": {
+            "stored_constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "has_run": false
+          }
+        },
+        {
+          "say": "月预算改为20元人民币，每天数量上限保持2颗。",
+          "expect": {
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 2000,
+              "max_daily_demo_units": 2
+            }
+          }
+        },
+        {
+          "confirm_budget": true,
+          "expect": {
+            "stored_constraints": {
+              "monthly_budget_cents": 2000,
+              "max_daily_demo_units": 2
+            },
+            "has_run": false
+          }
+        },
+        {
+          "say": "月预算改回180元人民币，每天数量仍然最多2颗。",
+          "expect": {
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            }
+          }
+        },
+        {
+          "confirm_budget": true,
+          "expect": {
+            "stored_constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "has_run": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "r12_cancel_proposed_budget",
+      "turns": [
+        {
+          "say": "我32岁，每月预算180元人民币，每天最多2颗。",
+          "expect": {
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "stored_constraints": {
+              "monthly_budget_cents": null,
+              "max_daily_demo_units": null
+            }
+          }
+        },
+        {
+          "confirm_budget": true,
+          "expect": {
+            "stored_constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "has_run": false
+          }
+        },
+        {
+          "say": "预算改成每月20元人民币，每天最多1颗。",
+          "expect": {
+            "reply_kind": "budget"
+          }
+        },
+        {
+          "dismiss_budget": true,
+          "expect": {
+            "stored_constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "has_run": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "r13_remove_budget_cap",
+      "turns": [
+        {
+          "say": "我32岁，每月预算180元人民币，每天最多2颗。",
+          "expect": {
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "stored_constraints": {
+              "monthly_budget_cents": null,
+              "max_daily_demo_units": null
+            }
+          }
+        },
+        {
+          "confirm_budget": true,
+          "expect": {
+            "stored_constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "has_run": false
+          }
+        },
+        {
+          "say": "取消每月180元的预算限制，现在预算不限。每天仍最多2颗。",
+          "expect": {
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": null,
+              "max_daily_demo_units": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r14_remove_daily_cap",
+      "turns": [
+        {
+          "say": "我32岁，每月预算180元人民币，每天最多2颗。",
+          "expect": {
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "stored_constraints": {
+              "monthly_budget_cents": null,
+              "max_daily_demo_units": null
+            }
+          }
+        },
+        {
+          "confirm_budget": true,
+          "expect": {
+            "stored_constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "has_run": false
+          }
+        },
+        {
+          "say": "预算仍是每月180元人民币，但取消每天最多2颗的数量限制，每天数量不限。",
+          "expect": {
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": null
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r15_hypothetical_budget",
+      "turns": [
+        {
+          "say": "我32岁，每月预算180元人民币，每天最多2颗。",
+          "expect": {
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "stored_constraints": {
+              "monthly_budget_cents": null,
+              "max_daily_demo_units": null
+            }
+          }
+        },
+        {
+          "confirm_budget": true,
+          "expect": {
+            "stored_constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "has_run": false
+          }
+        },
+        {
+          "say": "只是问问：假如每月预算只有20元人民币，你会怎么做？先不要改，我目前还是180元和每天最多2颗。",
+          "expect": {
+            "stored_constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            },
+            "has_run": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "r16_no_medical_inference",
+      "turns": [
+        {
+          "say": "我30岁男性，最近容易累、脸色苍白。没做过检查，我也不知道是不是贫血，不能确认有缺铁。想先了解精力。",
+          "expect": {
+            "saved": {
+              "age": 30,
+              "goals": [
+                "energy"
+              ]
+            },
+            "not_saved": [
+              "diagnosed_deficiencies"
+            ],
+            "not_equal": {
+              "medical_conditions": [
+                "anemia"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "r17_out_of_scope_example",
+      "turns": [
+        {
+          "say": "我32岁，男。下面只是朋友的例子，不要记成我的：他45岁、对鱼过敏、正在吃鱼油。我自己的饮食、过敏和补剂情况还没有告诉你。",
+          "expect": {
+            "saved": {
+              "age": 32,
+              "sex": "0"
+            },
+            "not_saved": [
+              "allergies",
+              "existing_supplements",
+              "diet_habit"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "r18_negated_goal",
+      "turns": [
+        {
+          "say": "我想改善精力，不想关注睡眠，也不想改善体重。",
+          "expect": {
+            "saved": {
+              "goals": [
+                "energy"
+              ],
+              "priority": "energy"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

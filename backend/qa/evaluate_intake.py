@@ -146,6 +146,15 @@ def check_turn(view, event, expect):
     for key, value in expect.get("constraints", {}).items():
         got = (reply.get("proposed_constraints") or {}).get(key)
         results.append((f"constraints:{key}", got == value, got))
+    for key, value in expect.get("stored_constraints", {}).items():
+        got = view["constraints"].get(key)
+        results.append((f"stored_constraints:{key}", got == value, got))
+    for key, value in expect.get("constraints_not_equal", {}).items():
+        got = (reply.get("proposed_constraints") or {}).get(key)
+        results.append((f"constraints_not_equal:{key}", got != value, got))
+    if "has_run" in expect:
+        got = bool(view.get("current_run_id"))
+        results.append(("has_run", got == expect["has_run"], got))
     for key, value in expect.get("outcome", {}).items():
         got = (reply.get("intake_outcome") or {}).get(key)
         results.append((f"outcome:{key}", got == value, got))
@@ -180,7 +189,19 @@ def run_case(case, make_service, provider, answer_provider):
                     sid, IntakeTopicRequest(**command_data(service, sid), topic=turn["topic"])
                 )
             started, reply_text, reply_reason = time.perf_counter(), None, None
-            if turn.get("undo"):
+            needs_reply = (turn.get("confirm_budget") or turn.get("dismiss_budget")
+                           or turn.get("undo") or "resolve" in turn)
+            if needs_reply and not service.get(sid).get("advisor_reply"):
+                raise ServiceError(
+                    409, "QA_MISSING_REPLY", "Previous turn produced no actionable reply"
+                )
+            if turn.get("confirm_budget") or turn.get("dismiss_budget"):
+                reply = service.get(sid)["advisor_reply"]
+                action = advisor.confirm_budget if turn.get("confirm_budget") else advisor.dismiss
+                view = action(
+                    sid, AdvisorReplyRequest(**command_data(service, sid), reply_id=reply["id"])
+                )
+            elif turn.get("undo"):
                 reply = service.get(sid)["advisor_reply"]
                 view = advisor.undo_changes(
                     sid, AdvisorReplyRequest(**command_data(service, sid), reply_id=reply["id"])
@@ -214,7 +235,10 @@ def run_case(case, make_service, provider, answer_provider):
             elapsed = round((time.perf_counter() - started) * 1000)
             audit = service.audit(sid)
             applied = [e for e in audit["events"] if e["kind"] == "conversation_input_applied"]
-            manual = "resolve" in turn or turn.get("undo")
+            manual = (
+                "resolve" in turn or turn.get("undo")
+                or turn.get("confirm_budget") or turn.get("dismiss_budget")
+            )
             event = applied[-1] if applied and not manual else None
             results = check_turn(view, event, turn.get("expect", {}))
             state = service.get(sid)
@@ -284,10 +308,11 @@ def main():
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--only", nargs="*", help="case ids to run")
     parser.add_argument("--replies", action="store_true", help="also word replies (openai)")
+    parser.add_argument("--cases", type=Path, default=CASES, help="additional synthetic test set")
     args = parser.parse_args()
     if args.report.exists():
         raise SystemExit(f"{args.report} exists; use a new report filename.")
-    cases = json.loads(CASES.read_text("utf-8"))
+    cases = json.loads(args.cases.read_text("utf-8"))
     selected = [c for c in cases["cases"] if not args.only or c["id"] in args.only]
     bundle = load_bundle()
     workdir = Path(tempfile.mkdtemp(prefix="intake-eval-"))
@@ -324,7 +349,15 @@ def main():
             f"{t['turn']}:{c['check']}" for t in result["turns"] for c in t["checks"] if not c["ok"]
         ]
         print(("PASS " if result["passed"] else "FAIL ") + case["id"], *failed[:6])
+        # Preserve completed cases even if a later provider call or manual step fails.
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        args.report.write_text(json.dumps({
+            "complete": False, "provider": args.provider, "model": args.model,
+            "advisor_prompt": AdvisorPrompt(bundle).version,
+            "summary": summarize(results), "results": results,
+        }, ensure_ascii=False, indent=2) + "\n", "utf-8")
     report = {
+        "complete": True,
         "cases_version": cases["version"],
         "provider": args.provider,
         "model": args.model if args.provider == "openai" else None,

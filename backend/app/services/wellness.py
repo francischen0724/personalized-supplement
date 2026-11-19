@@ -730,15 +730,31 @@ def goal_intended(schema, text, goal):
     # "最关注睡眠，其次精力": a clause after an intent clause in the same sentence that
     # starts with a follow word ("其次", "还有就是") keeps that intent.
     follows = tuple(intake.get("goal_follow_words", []))
+    labels = next(
+        (q.get("options", {}) for q in schema.get("questions", []) if q["id"] == "goals"), {}
+    )
+    goal_words = sorted(
+        {k.lower() for words in intake.get("goal_keywords", {}).values() for k in words}
+        | {part.strip().lower() for label in labels.values() for part in label.split("/")},
+        key=len, reverse=True,
+    )
     for sentence in re.split(r"[。！!？?\n]", text.lower()):
         intended = False
         for clause in re.split(r"[，,；;、]", sentence):
             clause = clause.strip()
             named = any(k.lower() in clause for k in keywords)
             wanted = any(w in clause for w in intents)
-            if named and (wanted or (intended and follows and clause.startswith(follows))):
+            # A bare list continues the preceding intent ("想关注睡眠、精力和免疫力").
+            # Other clauses, including symptoms and negations, are not bare lists.
+            rest = clause
+            rest = re.sub("|".join(re.escape(word) for word in goal_words), "", rest)
+            bare_list = not re.sub(r"以及|还有|和|与|及|\band\b|\s|&", "", rest)
+            follows_intent = intended and (
+                bare_list or (follows and clause.startswith(follows))
+            )
+            if named and (wanted or follows_intent):
                 return True
-            intended = intended or wanted
+            intended = wanted or bool(follows_intent)
     return False
 
 
