@@ -154,6 +154,15 @@ describe("grouped intake in the Advisor chat", () => {
     fireEvent.click(screen.getByRole("button", { name: "是另一位用户，开始新的评估" }));
     expect(p.onNewAssessment).toHaveBeenCalled();
   });
+  it("asks the round's questions when the last answer came from the questionnaire", () => {
+    // No Advisor reply for this round (e.g. answered in the form, then switched to chat).
+    const { rerender } = render(<GuidedAssessment {...props()}/>);
+    expect(screen.getByText(/^最后确认几项和安全有关的情况：目前有哪些已知健康状况/)).toBeInTheDocument();
+    // An Advisor reply already asked them: no second question.
+    const replied = { ...session(), advisor_reply: { id: "r9", kind: "profile", message: "好的，下面问问健康状况。", context_fingerprint: "x", wellness_conflicts: [], wellness_changes: [] } } as unknown as SessionView;
+    rerender(<GuidedAssessment {...props()} session={replied}/>);
+    expect(screen.queryByText(/^最后确认几项和安全有关的情况：目前有哪些已知健康状况/)).not.toBeInTheDocument();
+  });
   it("shows the options of a question asked again after the pack", () => {
     const p = props();
     const again = { ...health[1], primary: false, retry: true };

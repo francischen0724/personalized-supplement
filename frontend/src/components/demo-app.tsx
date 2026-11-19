@@ -261,6 +261,16 @@ function DemoWorkspace() {
     const fresh = await demo.command("/wellness/decline", { question_id: q.id, schema_version: survey.schema_version, base_wellness_revision: survey.revision });
     if (fresh) setWellnessAdvance(v => v + 1);
   }
+  // Before the first pack the limits are only kept; the Advisor says so and asks on.
+  async function confirmBudget(id: string) {
+    if (!session) return;
+    if (session.current_run_id) { await send("/advisor/confirm", { reply_id: id }, "POST", "确认预算修改并更新方案。"); return; }
+    const fresh = await demo.command("/advisor/confirm", { reply_id: id });
+    if (!fresh) return;
+    record(fresh, "确认预算，生成营养包时按这个配置。", undefined, "message", true);
+    setWellnessAdvance(v => v + 1);
+    if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
+  }
   async function undoChanges() {
     if (disabled || !session?.advisor_reply) return;
     const fresh = await demo.command("/advisor/undo", { reply_id: session.advisor_reply.id });
@@ -448,13 +458,15 @@ function DemoWorkspace() {
               : session.advisor_reply?.can_stream && (answer.error || session.advisor_turns?.filter(t => t.reply_id === session.advisor_reply!.id).at(-1)?.status === "interrupted") && <button className="text-button" disabled={disabled} onClick={() => void answer.start(session)}>重新生成回答</button>}
             <div className="active-advisor-card" ref={activeRef} tabIndex={-1}>
               {busy || seeding ? <div className="working-indicator" aria-live="polite"><Busy text={seeding ? "正在载入虚构演示资料…" : readingMessage ? "正在理解你的消息…" : mode === "describe" ? "正在整理你的描述…" : "正在同步你的选择…"}/></div> : null}
-              <AdvisorResponseCard messageInHistory={conversation?.sessionId === session.assessment.session_id && conversation.turns.some(turn => turn.reply?.id === session.advisor_reply?.id)} session={session} disabled={disabled} onConfirm={id => void send("/advisor/confirm", { reply_id: id }, "POST", "确认预算修改并更新方案。")} onDismiss={id => void send("/advisor/dismiss", { reply_id: id }, "POST", "保留原预算。")}/>
+              <AdvisorResponseCard messageInHistory={conversation?.sessionId === session.assessment.session_id && conversation.turns.some(turn => turn.reply?.id === session.advisor_reply?.id)} session={session} disabled={disabled} onConfirm={id => void confirmBudget(id)} onDismiss={id => void send("/advisor/dismiss", { reply_id: id }, "POST", session.current_run_id ? "保留原预算。" : "先不设预算限制。")}/>
               {outgoing ? null : mode === "describe" ? <section className="chat-assistant-message"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div className="message-body"><h2>{questionContext?.text || "你希望先关注什么？"}</h2><p>{questionContext?.help_text || "可以在下方说说饮食、作息和目标，一次告诉我多项信息。明确的内容会直接记下，不清楚的地方我会继续问。"}</p><DataNotice health={health}/><button className="text-button" disabled={disabled} onClick={() => go("assessment")}>跟着问题逐步回答</button></div></section>
         : mode === "edit" || mode === "fallback-edit" ? <ProfileEditor key={`${mode}-${session.assessment.profile.version}`} session={session} config={config} disabled={disabled} fallback={mode === "fallback-edit"} onCancel={() => go("assessment")} onSave={async (updates, kind) => { const fresh = await send("/profile", { updates, kind, ...(mode === "fallback-edit" ? { resolve_input_id: session.input_review?.call_id } : {}) }, "PATCH", describeUpdates(updates, config), "修改个人资料"); await continueAfterConfirmation(fresh); }}/>
         : screen === "confirmation" ? entryMode === "ai" && Object.keys(session.pending_proposal!.conflicts || {}).length === Object.keys(session.pending_proposal!.update.fields).length ? <ConversationalConflict key={session.pending_proposal!.id} proposal={session.pending_proposal!} config={config} disabled={disabled} onConfirm={async (payload, message, prompt) => { const fresh = await send("/profile/confirm", payload, "POST", message, prompt); await continueAfterConfirmation(fresh); }}/>
         : <ConfirmationCard key={session.pending_proposal!.id} proposal={session.pending_proposal!} config={config} disabled={disabled} onConfirm={async payload => { const fresh = await send("/profile/confirm", payload, "POST", "确认这次整理的信息。"); await continueAfterConfirmation(fresh); }} onReject={() => void send("/profile/reject", { proposal_id: session.pending_proposal!.id }, "POST", "放弃这次候选资料。")}/>
         : screen === "fallback" ? <Fallback session={session} health={health} disabled={disabled} onManual={() => go("fallback-edit")} onRetry={() => void retryExtraction()} onDiscard={() => void send("/extract-profile/discard", { call_id: session.input_review!.call_id }, "POST", "放弃这段描述，继续评估。")}/>
         : screen === "processing" ? <section className="surface state-card"><Busy text="正在理解你的描述…"/><h1>正在整理，马上继续。</h1><p className="lead">页面会自动同步进度。你也可以放弃这次整理，再继续测评。</p><button className="button secondary" disabled={disabled} onClick={() => void send("/extract-profile/discard", { call_id: session.input_review!.call_id }, "POST", "放弃这段描述，继续评估。")}>放弃这次整理</button></section>
+        // While a budget card is open, it is the only thing to answer.
+        : screen === "question" && session.advisor_reply?.kind === "budget" ? null
         : screen === "question" ? <AdvisorQuestion opening={opening} key={session.active_question!.instance_id} question={session.active_question!} field={config.fields.fields.find(f => f.id === session.active_question!.feature_id)!} disabled={disabled} onAnswer={(action, value) => void answerQuestion(action, value)} onEnterNames={enterNames}/>
         : screen === "ready" && run ? <AdvisorResult key={run.id} run={run} session={session} disabled={disabled} onOptimize={constraints => void send("/optimize", { constraints }, "POST", `调整组合限制：预算 ${constraints.monthly_budget_cents == null ? "不限" : `¥${constraints.monthly_budget_cents / 100} / 30 天`}，最多 ${constraints.max_products} 种商品，每日单位上限 ${constraints.max_daily_demo_units ?? "不限"}。`)} onEdit={() => go("edit")}>
           <button className="button primary" disabled={disabled} onClick={() => void openReport()}>查看个人营养报告<Arrow/></button>

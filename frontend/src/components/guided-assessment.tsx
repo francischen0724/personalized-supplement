@@ -197,6 +197,9 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
             <button className="button primary small" disabled={disabled} onClick={hasPack ? onOpenPack ?? onFinish : onFinish}>{s(hasPack ? "openPack" : packBuilt ? "rebuildPack" : "generatePack")}<ArrowRight size={17}/></button>
           </div>}
           {group ? <>
+            {/* Answered in the questionnaire (no Advisor reply asked this round yet), e.g.
+                after switching to the chat: ask the round's questions directly. */}
+            {group.kind === "group" && !session.advisor_reply && <p className="intake-ask">{intakeBatchText(group)}</p>}
             <IntakeGroup batch={group} disabled={disabled || Boolean(blocked) || Boolean(recovery)} onNone={noneAll && onAnswerMany ? () => onAnswerMany(group.questions, ["none"]) : undefined} text={text} onPick={token => onText(toggleToken(text, token, group.questions.some(item => item.kind === "single" && token.startsWith(`${item.short || item.text}：`))))}/>
           </> : q && !freeChat ? <>
             {batch?.kind === "single" && <p className="guided-question-help">{batch.prompt}</p>}

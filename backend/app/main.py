@@ -206,12 +206,15 @@ def create_app(
         return response_contract(SessionView, request.app.state.advisor.send(session_id, body))
 
     @application.post(
-        "/api/sessions/{session_id}/advisor/confirm", response_model=GenerationResponse
+        "/api/sessions/{session_id}/advisor/confirm",
+        response_model=GenerationResponse | SessionView,
     )
     def advisor_confirm(session_id: str, body: AdvisorReplyRequest, request: Request):
-        return response_contract(
-            GenerationResponse, request.app.state.advisor.confirm_budget(session_id, body)
-        )
+        # Before the first pack (grouped intake) the limits are only saved: no run yet.
+        result = request.app.state.advisor.confirm_budget(session_id, body)
+        if "run" in result:
+            return response_contract(GenerationResponse, result)
+        return response_contract(SessionView, result)
 
     @application.post("/api/sessions/{session_id}/transcribe", response_model=TranscriptView)
     async def transcribe(session_id: str, request: Request):

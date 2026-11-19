@@ -1694,3 +1694,6 @@
   font-size: var(--fs-sm);
   text-align: center;
 }
+.pack-cart-add li.blocked small {
+  color: var(--c-clay);
+}

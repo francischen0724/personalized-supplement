@@ -727,9 +727,18 @@ def goal_intended(schema, text, goal):
     if not keywords:
         return True
     intents = intake.get("goal_intent_words", [])
-    for clause in re.split(r"[，,。；;！!？?\n]", text.lower()):
-        if any(k.lower() in clause for k in keywords) and any(w in clause for w in intents):
-            return True
+    # "最关注睡眠，其次精力": a clause after an intent clause in the same sentence that
+    # starts with a follow word ("其次", "还有就是") keeps that intent.
+    follows = tuple(intake.get("goal_follow_words", []))
+    for sentence in re.split(r"[。！!？?\n]", text.lower()):
+        intended = False
+        for clause in re.split(r"[，,；;、]", sentence):
+            clause = clause.strip()
+            named = any(k.lower() in clause for k in keywords)
+            wanted = any(w in clause for w in intents)
+            if named and (wanted or (intended and follows and clause.startswith(follows))):
+                return True
+            intended = intended or wanted
     return False
 
 

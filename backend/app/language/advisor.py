@@ -43,6 +43,8 @@ class BudgetInput(Contract):
     currency: Literal["CNY", "USD", "unknown"]
     period: Literal["month", "30_days", "unknown"]
     quote: str
+    # "每天最多2颗": a cap on daily demo units; null when not said.
+    max_daily_units: int | None = Field(default=None, ge=1, le=20)
 
 
 class WellnessInput(Contract):
@@ -103,7 +105,7 @@ class AdvisorOutput(Contract):
 class AdvisorPrompt(ExtractionPrompt):
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.version = "advisor-intent-v1.17"
+        self.version = "advisor-intent-v1.19"
         self.schema = AdvisorOutput.model_json_schema()
         self.schema["required"].append("wellness_answer")
         self.schema["properties"]["wellness_answer"].pop("default", None)
@@ -111,6 +113,9 @@ class AdvisorPrompt(ExtractionPrompt):
         self.schema["properties"]["wellness_answers"].pop("default", None)
         self.schema["required"].append("user_questions")
         self.schema["properties"]["user_questions"].pop("default", None)
+        budget_schema = self.schema["$defs"]["BudgetInput"]
+        budget_schema["required"].append("max_daily_units")
+        budget_schema["properties"]["max_daily_units"].pop("default", None)
         self.schema["$defs"]["ExtractedField"]["properties"]["field_id"]["enum"] = [
             f.id for f in bundle.registry.fields
         ]
@@ -126,6 +131,9 @@ budget.amount 是用户给出的原始金额的十进制字符串（不乘100、
 period为month/30_days/unknown。quote必须是用户本次逐字原文子串。
 当前演示只支持CNY每30天，用户说月预算时确认卡会明确按30天演示。
 若上一条系统回复明确询问人民币月预算，用户仅答数字可沿用该语境，仍需确认。
+budget.max_daily_units：用户说每天最多吃几颗 / 几粒 / 几片 / 几包时填这个整数，没说为 null；
+只说了数量没说金额时也返回 budget（amount=null），quote 用说数量的原话。
+分组引导中提到预算或每天数量时同样返回 budget，和问卷回答一起返回。
 UNKNOWN：泛泛聊天、医学咨询、单品增删或其他不支持的操作；fields=[]，budget=null。
 若一段输入同时包含明确资料更新和预算修改，intent=UPDATE_PROFILE，保留两者；
 系统会先要求确认资料，明确说明预算需要另行提出，绝不能悄悄执行。
@@ -176,7 +184,9 @@ question_id、status、value、quote。question_id 只能取 wellness_question.q
 不限于 focus_question_ids；questions 是问卷的全部题目，用户顺带说到的任何一项都要输出
 （例如吸烟、饮酒、久坐、入睡困难）；带 goal 的题即使用户还没选该目标，同一句提到了也照常输出，
 是否记录由服务端决定。“主要是入睡难”这类直接说出的情况，就是对应是/否题的明确回答：
-status=known、value=yes，不是 ambiguous。用户说的两件事互相矛盾时如实各自输出，不要替用户取舍。
+status=known、value=yes，不是 ambiguous。用户说的两件事互相矛盾时如实各自输出，不要替用户取舍：
+例如“我是蛋奶素，但每天吃两份肉”，diet_habit=vegetarian（quote“我是蛋奶素”），
+meat=“1–2 份”的选项键；不能把饮食改成 plant / balanced 来消除矛盾，服务端会请用户确认。
 只有一个短回答（如“6h”“两次”“175”）时，只填 focus 中单位或选项对得上的那一题
 （“6h”是时长，不是每周次数）；都对不上就不输出。
 follow_up_pass=true 表示对同一句话的补查：只看 focus_question_ids 里的题，只输出用户逐项点名、
@@ -610,12 +620,15 @@ class AdvisorService:
             merged["intent"] = "UPDATE_PROFILE"
         return replace(result, payload=json.dumps(merged, ensure_ascii=False))
 
-    def _budget_reply(self, state, budget):
+    def _budget_reply(self, state, budget, early=False):
         """Budget wording shared by the Advisor chat and grouped intake.
 
         An amount without a period ("控制在100元") is read as per month, the only period
-        this demo prices; the confirmation card says so before anything changes.
+        this demo prices; the confirmation card says so before anything changes. A daily
+        cap ("每天最多2颗") goes into the same card. In grouped intake (`early`) the limits
+        can be confirmed before the first pack: they are kept and the first pack uses them.
         """
+        units = getattr(budget, "max_daily_units", None) if budget else None
         if budget and budget.currency == "USD":
             return (
                 "clarification",
@@ -623,23 +636,32 @@ class AdvisorService:
                 "预算没有修改；请给出人民币预算。",
                 None,
             )
-        if not budget or budget.amount is None or budget.currency != "CNY":
+        priced = bool(budget) and budget.amount is not None and budget.currency == "CNY"
+        if not priced and not units:
             return (
                 "clarification",
                 "希望每月预算上限是多少人民币？例如“每月不超过200元”。"
                 "本 Demo 按30天计算，确认前不会修改方案。",
                 None,
             )
-        if self.service.controller.decide(state).status != "READY_FOR_DEMO":
+        ready = self.service.controller.decide(state).status == "READY_FOR_DEMO"
+        if not ready and not early:
             return "clarification", "预算尚未修改。请先完成资料确认，生成方案后再调整预算。", None
-        cents = int(Decimal(budget.amount) * 100)
-        constraints = state.constraints.model_copy(update={"monthly_budget_cents": cents})
-        assumed = "（按每月 / 30 天计算）" if budget.period == "unknown" else ""
-        return (
-            "budget",
-            f"已理解你的预算要求{assumed}。请确认下面的修改，再重新配置组合。",
-            constraints,
+        update, said = {}, []
+        if priced:
+            update["monthly_budget_cents"] = int(Decimal(budget.amount) * 100)
+            assumed = "（按每月 / 30 天计算）" if budget.period == "unknown" else ""
+            said.append(f"每月预算 {budget.amount} 元{assumed}")
+        if units:
+            update["max_daily_demo_units"] = units
+            said.append(f"每天最多 {units} 个单位")
+        constraints = state.constraints.model_copy(update=update)
+        follow = (
+            "请确认下面的修改，再重新配置组合。"
+            if ready and state.current_run_id
+            else "确认后先记下，生成营养包时就按这个配置。"
         )
+        return "budget", f"已理解你的要求：{'、'.join(said)}。{follow}", constraints
 
     def _well_formed(self, result, command):
         """State-free structure check, so a malformed answer can be retried before saving."""
@@ -988,9 +1010,13 @@ class AdvisorService:
             wellness_question_id = conflicts[0].question_id if conflicts else None
             proposed_value = conflicts[0].value if conflicts else None
             # A budget said along the way goes to the usual budget confirmation.
-            if output.budget and output.budget.amount is not None and not conflicts:
+            if (
+                output.budget
+                and (output.budget.amount is not None or output.budget.max_daily_units)
+                and not conflicts
+            ):
                 budget_kind, budget_message, budget_constraints = self._budget_reply(
-                    state, output.budget
+                    state, output.budget, early=True
                 )
                 if budget_kind == "budget":
                     kind, constraints, outcome = "budget", budget_constraints, None
@@ -1101,7 +1127,7 @@ class AdvisorService:
             else:
                 message = "目前还没有有效方案。请完成必要确认并生成方案后，再查看选择依据。"
         elif output.intent == "ADJUST_BUDGET":
-            kind, message, constraints = self._budget_reply(state, output.budget)
+            kind, message, constraints = self._budget_reply(state, output.budget, early=bool(batch))
         state.advisor_reply = AdvisorReply(
             id=call.call_id,
             kind=kind,
@@ -1754,6 +1780,14 @@ class AdvisorService:
                 constraints=state.constraints.model_dump(mode="json"),
             )
             state.advisor_reply = None
+            if self.service.controller.decide(state).status != "READY_FOR_DEMO":
+                # Grouped intake before the first pack: keep the limits, keep asking.
+                self._intake_note(
+                    state,
+                    {"budget_saved": self._limits_label(state.constraints)},
+                    f"好的，{self._limits_label(state.constraints)}已记下，生成营养包时会按这个配置。",
+                )
+                return None
             return self.service._generate(work, state)
 
         return self.service._command(session_id, "advisor_confirm_budget", command, execute)
@@ -1834,6 +1868,15 @@ class AdvisorService:
             )
 
         return self.service._command(session_id, "advisor_undo", command, execute)
+
+    @staticmethod
+    def _limits_label(constraints):
+        parts = []
+        if constraints.monthly_budget_cents is not None:
+            parts.append(f"每月预算 {constraints.monthly_budget_cents / 100:g} 元")
+        if constraints.max_daily_demo_units is not None:
+            parts.append(f"每天最多 {constraints.max_daily_demo_units} 个单位")
+        return "、".join(parts) or "预算"
 
     @staticmethod
     def _question_short(state, qid):

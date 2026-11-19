@@ -2448,3 +2448,8 @@ li[data-state=waiting] .pack-progress-text strong {
 .composer-mic.confirm:hover:not(:disabled) {
   background: var(--c-moss);
 }
+.intake-ask {
+  margin: 0 0 6px;
+  line-height: 1.7;
+  color: var(--c-ink);
+}

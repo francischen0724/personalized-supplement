@@ -18,7 +18,25 @@ type Cart = ReturnType<typeof useCart>;
  * supply length are purchase choices made here.
  */
 type CatalogProduct = { id: string; name: string; form: string; active: boolean; suitable_diets: string[];
-  price: { amount_cents: number; basis_units: number }; quantity_policy: { options: { units_per_day: number }[] } };
+  price: { amount_cents: number; basis_units: number }; quantity_policy: { options: { units_per_day: number }[] };
+  ingredients?: { ingredient_id: string }[] };
+
+/**
+ * Why a product should not be added by hand: the same rule the plan uses. Something the
+ * user already takes, or an ingredient already in their supplements or in the pack.
+ */
+export function addBlock(product: CatalogProduct, catalog: CatalogProduct[], taken: string[], inPack: string[]): { reason: "taken" | "overlapTaken" | "overlapPack"; with: string } | undefined {
+  const byId = new Map(catalog.map(p => [p.id, p]));
+  const ingredients = (p?: CatalogProduct) => new Set((p?.ingredients ?? []).map(i => i.ingredient_id));
+  const mine = ingredients(product);
+  if (taken.includes(product.id)) return { reason: "taken", with: product.name };
+  const clash = (ids: string[]) => ids.map(id => byId.get(id)).find(other => other && other.id !== product.id && [...ingredients(other)].some(i => mine.has(i)));
+  const takenClash = clash(taken);
+  if (takenClash) return { reason: "overlapTaken", with: takenClash.name };
+  const packClash = clash(inPack);
+  if (packClash) return { reason: "overlapPack", with: packClash.name };
+  return undefined;
+}
 
 export function PackCart({ session, run, cart, complete, disabled, open = false, embedded = false, catalog, labelNote, onConfirmLabels, onClose, onGenerate, onQuestionnaire, onOptimize, onCheckout }: {
   /** Demo label photos: confirm what the user already takes, then re-plan without overlap. */
@@ -85,13 +103,17 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
         const diet = session.assessment.profile.fields?.diet_type?.value as string | undefined;
         const inCart = new Set(summary.lines.map(l => l.line.sku_id));
         const more = catalog.filter(p => p.active && !inCart.has(p.id) && (!diet || p.suitable_diets.includes(diet)));
+        const takenValue = session.assessment.profile.fields?.existing_supplements?.value;
+        const taken = Array.isArray(takenValue) ? takenValue as string[] : [];
+        const inPack = summary.kept.map(l => l.line.sku_id);
         return more.length > 0 && <details className="pack-cart-add"><summary>{s("addProducts")}</summary>
           <p className="pack-cart-note">{s("addProductsHint")}</p>
           <ul>{more.map(p => {
             const units = p.quantity_policy.options[0]?.units_per_day ?? 1;
             const monthly = Math.round(p.price.amount_cents * units * 30 / p.price.basis_units);
-            return <li key={p.id}><span>{p.name}<small>{money(monthly)} / 30</small></span>
-              <button type="button" className="button secondary small" disabled={disabled} onClick={() => cart.add({ sku_id: p.id, name: p.name, form: p.form, units_per_day: units, monthly_cents: monthly })}><Plus size={14}/>{s("addToCart")}</button></li>;
+            const block = addBlock(p, catalog, taken, inPack);
+            return <li key={p.id} className={block ? "blocked" : undefined}><span>{p.name}<small>{block ? s(block.reason === "taken" ? "addBlockedTaken" : block.reason === "overlapTaken" ? "addBlockedOverlapTaken" : "addBlockedOverlapPack", { name: block.with }) : `${money(monthly)} / 30`}</small></span>
+              <button type="button" className="button secondary small" disabled={disabled || Boolean(block)} onClick={() => cart.add({ sku_id: p.id, name: p.name, form: p.form, units_per_day: units, monthly_cents: monthly })}><Plus size={14}/>{s("addToCart")}</button></li>;
           })}</ul>
         </details>;
       })()}

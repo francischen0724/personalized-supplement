@@ -7,6 +7,7 @@ import pytest
 from app.contracts import load_bundle
 from app.domain.runtime import (
     AdvisorMessageRequest,
+    Command,
     WellnessAnswerRequest,
     WellnessConflictRequest,
 )
@@ -1264,3 +1265,74 @@ def test_an_unclear_unrelated_answer_does_not_hold_the_diet(setup):
     )
     view = send(service, sid, Sequence(payload), text)
     assert view["wellness"]["answers"]["diet_habit"] == "vegetarian"
+
+
+def test_a_budget_and_daily_cap_said_before_the_pack_are_kept_for_the_first_pack(setup):
+    from app.domain.runtime import AdvisorReplyRequest
+
+    service, sid = setup
+    text = "我26岁，预算每月180元，每天最多吃2颗"
+    payload = output(text, {"age": (26, "我26岁")})
+    payload["budget"] = {
+        "amount": "180",
+        "currency": "CNY",
+        "period": "month",
+        "quote": "预算每月180元，每天最多吃2颗",
+        "max_daily_units": 2,
+    }
+    provider = Sequence(payload)
+    view = send(service, sid, provider, text)
+    reply = view["advisor_reply"]
+    assert reply["kind"] == "budget"
+    assert reply["proposed_constraints"]["monthly_budget_cents"] == 18000
+    assert reply["proposed_constraints"]["max_daily_demo_units"] == 2
+    assert view["wellness"]["answers"]["age"] == 26
+    advisor = AdvisorService(service, provider, AdvisorPrompt(service.bundle))
+    view = advisor.confirm_budget(
+        sid, AdvisorReplyRequest(**command_data(service, sid), reply_id=reply["id"])
+    )
+    # Saved, nothing generated yet, and the intake goes on.
+    assert view["constraints"]["monthly_budget_cents"] == 18000
+    assert view["constraints"]["max_daily_demo_units"] == 2
+    assert view["current_run_id"] is None
+    assert view["advisor_reply"]["intake_outcome"] == {
+        "budget_saved": "每月预算 180 元、每天最多 2 个单位"
+    }
+    complete_primary(service, sid)
+    run = service.generate(sid, Command(**command_data(service, sid)))["run"]
+    assert run["total_daily_demo_units"] <= 2
+    assert run["total_monthly_cost_cents"] <= 18000
+
+
+def test_only_a_daily_cap_still_goes_to_the_card(setup):
+    service, sid = setup
+    text = "我26岁，每天最多吃3颗"
+    payload = output(text, {"age": (26, "我26岁")})
+    payload["budget"] = {
+        "amount": None,
+        "currency": "unknown",
+        "period": "unknown",
+        "quote": "每天最多吃3颗",
+        "max_daily_units": 3,
+    }
+    view = send(service, sid, Sequence(payload), text)
+    proposed = view["advisor_reply"]["proposed_constraints"]
+    assert proposed["max_daily_demo_units"] == 3 and proposed["monthly_budget_cents"] is None
+
+
+def test_a_second_goal_after_its_intent_clause_is_kept():
+    from pathlib import Path
+
+    from app.services.wellness import goal_intended
+
+    schema = json.loads(
+        (Path(__file__).resolve().parents[1] / "app/data/wellness.json").read_text("utf-8")
+    )
+    text = "我最关注睡眠，其次精力"
+    assert goal_intended(schema, text, "sleep")
+    assert goal_intended(schema, text, "energy")
+    assert goal_intended(schema, "想改善睡眠，还有就是想有精神一点", "energy")
+    # A symptom without a follow word stays a symptom.
+    assert not goal_intended(schema, "我想改善睡眠，最近肠胃也不太好", "gut")
+    # A follow word without an earlier intent clause is not enough.
+    assert not goal_intended(schema, "其次精力", "energy")

@@ -75,9 +75,17 @@ it("shows a budget proposal without applying it until explicit confirmation", ()
   expect(confirm).not.toHaveBeenCalled();
   rerender(<AdvisorResponseCard session={proposal} disabled={false} onConfirm={confirm} onDismiss={dismiss} messageInHistory/>);
   expect(screen.queryByText("请确认预算")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "确认预算并更新方案" }));
+  fireEvent.click(screen.getByRole("button", { name: /^确认/ }));
   expect(confirm).toHaveBeenCalledWith("p");
   expect(dismiss).not.toHaveBeenCalled();
+});
+
+it("shows a daily cap and, before the first pack, says the limits are kept for it", () => {
+  const proposal = { ...session, current_run_id: null, constraints: { monthly_budget_cents: null, max_products: 4, max_daily_demo_units: null }, advisor_reply: { id: "q", kind: "budget", message: "", context_fingerprint: "test", proposed_constraints: { monthly_budget_cents: 18000, max_products: 4, max_daily_demo_units: 2 } } } as unknown as SessionView;
+  render(<AdvisorResponseCard session={proposal} disabled={false} onConfirm={vi.fn()} onDismiss={vi.fn()}/>);
+  expect(screen.getByText("每天最多 2 个单位")).toBeVisible();
+  expect(screen.getByText(/生成营养包时就按这个配置/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "确认，生成时按这个配置" })).toBeVisible();
 });
 
 it("submits an explicit chat option while preserving free-text input", () => {

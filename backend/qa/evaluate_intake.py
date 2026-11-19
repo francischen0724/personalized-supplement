@@ -143,6 +143,9 @@ def check_turn(view, event, expect):
         results.append(("batch_skipped", ok, got))
     if "reply_kind" in expect:
         results.append(("reply_kind", reply.get("kind") == expect["reply_kind"], reply.get("kind")))
+    for key, value in expect.get("constraints", {}).items():
+        got = (reply.get("proposed_constraints") or {}).get(key)
+        results.append((f"constraints:{key}", got == value, got))
     for key, value in expect.get("outcome", {}).items():
         got = (reply.get("intake_outcome") or {}).get(key)
         results.append((f"outcome:{key}", got == value, got))

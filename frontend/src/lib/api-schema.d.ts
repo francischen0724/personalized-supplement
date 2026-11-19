@@ -1891,7 +1891,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["GenerationResponse"];
+                    "application/json": components["schemas"]["GenerationResponse"] | components["schemas"]["SessionView"];
                 };
             };
             /** @description Validation Error */

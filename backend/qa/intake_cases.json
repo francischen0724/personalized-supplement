@@ -698,10 +698,9 @@
             "saved": {
               "age": 30
             },
-            "outcome": {
-              "budget_not_changed": true
-            }
-          }
+            "reply_kind": "budget"
+          },
+          "note": "A budget said before the first pack goes to the confirmation card; confirming keeps it for the first pack."
         }
       ]
     },
@@ -1182,6 +1181,35 @@
             ]
           },
           "note": "6h is a length of time: it answers sitting, not drinking frequency."
+        }
+      ]
+    },
+    {
+      "id": "c35_budget_and_daily_cap_in_the_opening",
+      "turns": [
+        {
+          "say": "我30岁，男生，想改善睡眠。预算每月180元，每天最多吃2颗",
+          "mock_budget": {
+            "amount": "180",
+            "currency": "CNY",
+            "period": "month",
+            "quote": "预算每月180元，每天最多吃2颗",
+            "max_daily_units": 2
+          },
+          "expect": {
+            "saved": {
+              "age": 30,
+              "sex": "0",
+              "goals": [
+                "sleep"
+              ]
+            },
+            "reply_kind": "budget",
+            "constraints": {
+              "monthly_budget_cents": 18000,
+              "max_daily_demo_units": 2
+            }
+          }
         }
       ]
     }

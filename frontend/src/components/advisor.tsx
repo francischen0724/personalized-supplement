@@ -202,11 +202,19 @@ export function AdvisorResponseCard({ session, disabled, onConfirm, onDismiss, m
   if (!reply || (messageInHistory && reply.kind !== "budget")) return null;
   return <section className={`advisor-response ${reply.kind}`} aria-label="Advisor 回复">
     {!messageInHistory && <p className="reply-text">{reply.message}</p>}
-    {reply.kind === "budget" && reply.proposed_constraints && <>
-      <dl className="budget-proposal"><div><dt>目前预算上限</dt><dd>{session.constraints.monthly_budget_cents == null ? "不限预算" : money(session.constraints.monthly_budget_cents)} / 30 天</dd></div><div><dt>修改为</dt><dd>{money(reply.proposed_constraints.monthly_budget_cents!)} / 30 天</dd></div></dl>
-      <p className="fine-print">这是预算上限，并非最终报价。保留现有商品数和每日单位上限，确认后重新计算。</p>
-      <div className="actions"><button className="button primary" disabled={disabled} onClick={() => onConfirm(reply.id)}>确认预算并更新方案</button><button className="button ghost" disabled={disabled} onClick={() => onDismiss(reply.id)}>保留原预算</button></div>
-    </>}
+    {reply.kind === "budget" && reply.proposed_constraints && (() => {
+      const proposed = reply.proposed_constraints, current = session.constraints;
+      // Before the first pack the limits are only kept; the first pack then uses them.
+      const hasPack = Boolean(session.current_run_id);
+      return <>
+        <dl className="budget-proposal">
+          {(proposed.monthly_budget_cents ?? null) !== (current.monthly_budget_cents ?? null) && <><div><dt>目前预算上限</dt><dd>{current.monthly_budget_cents == null ? "不限预算" : money(current.monthly_budget_cents)} / 30 天</dd></div><div><dt>修改为</dt><dd>{proposed.monthly_budget_cents == null ? "不限预算" : `${money(proposed.monthly_budget_cents)} / 30 天`}</dd></div></>}
+          {(proposed.max_daily_demo_units ?? null) !== (current.max_daily_demo_units ?? null) && <><div><dt>每天数量上限</dt><dd>{current.max_daily_demo_units == null ? "不限" : `${current.max_daily_demo_units} 个单位`}</dd></div><div><dt>修改为</dt><dd>{proposed.max_daily_demo_units == null ? "不限" : `每天最多 ${proposed.max_daily_demo_units} 个单位`}</dd></div></>}
+        </dl>
+        <p className="fine-print">{hasPack ? "这是上限，并非最终报价。确认后按新的限制重新计算。" : "这是上限，并非最终报价。确认后先记下，生成营养包时就按这个配置。"}</p>
+        <div className="actions"><button className="button primary" disabled={disabled} onClick={() => onConfirm(reply.id)}>{hasPack ? "确认并更新方案" : "确认，生成时按这个配置"}</button><button className="button ghost" disabled={disabled} onClick={() => onDismiss(reply.id)}>{hasPack ? "保留原来的限制" : "先不设限制"}</button></div>
+      </>;
+    })()}
   </section>;
 }
 
