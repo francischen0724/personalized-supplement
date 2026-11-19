@@ -189,6 +189,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Speech
+         * @description Read an Advisor reply aloud: MP3 out, nothing saved.
+         */
+        post: operations["speech_api_sessions__session_id__speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/wellness/decline": {
         parameters: {
             query?: never;
@@ -1266,6 +1286,14 @@ export interface components {
             };
         };
         /**
+         * SpeechRequest
+         * @description Read-aloud: the Advisor text to speak. Nothing is saved.
+         */
+        SpeechRequest: {
+            /** Text */
+            text: string;
+        };
+        /**
          * TranscriptView
          * @description Text from the voice button; it fills the input box and nothing is saved.
          */
@@ -1581,6 +1609,16 @@ export interface components {
              * @default null
              */
             transcription_model: string | null;
+            /**
+             * Speech Provider
+             * @default null
+             */
+            speech_provider: string | null;
+            /**
+             * Speech Model
+             * @default null
+             */
+            speech_model: string | null;
         };
     };
     responses: never;
@@ -1923,6 +1961,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TranscriptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speech_api_sessions__session_id__speech_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeechRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

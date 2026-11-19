@@ -2453,3 +2453,169 @@ li[data-state=waiting] .pack-progress-text strong {
   line-height: 1.7;
   color: var(--c-ink);
 }
+/* Opening: one greeting typed out in the middle of the page, nothing else yet. */
+.persona-intake .advisor-layout.assessment-only.guided-assessment.opening-view {
+  grid-template-columns: minmax(0, 1fr);
+}
+.guided-assessment.opening-view .conversation-scroll {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.guided-assessment.opening-view .chat-assistant-message {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.opening-greeting {
+  margin: 0;
+  font-family: var(--font-figure);
+  font-size: 22px;
+  line-height: 1.65;
+  color: var(--c-ink);
+}
+.intake-ask {
+  white-space: pre-wrap;
+}
+@media (max-width: 760px) {
+  .opening-greeting { font-size: 19px; }
+}
+/* Read-aloud: a quiet speaker icon on the right of each Advisor message. */
+.speakable {
+  position: relative;
+  padding-right: 40px;
+}
+.read-aloud-slot {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.read-aloud {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--c-muted);
+  opacity: .55;
+  transition: opacity .16s, background .16s, color .16s;
+}
+.speakable:hover .read-aloud,
+.read-aloud:focus-visible,
+.read-aloud[aria-pressed="true"] {
+  opacity: 1;
+}
+.read-aloud:hover {
+  background: var(--c-tint);
+  color: var(--c-ink);
+}
+.read-aloud.playing,
+.read-aloud.loading {
+  background: var(--c-tint);
+  color: var(--c-moss);
+}
+.read-aloud-bars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.read-aloud-bars i {
+  width: 2px;
+  height: 100%;
+  border-radius: 1px;
+  background: currentColor;
+  animation: read-aloud-bounce 0.9s ease-in-out infinite;
+}
+.read-aloud-bars i:nth-child(2) { animation-delay: .15s; }
+.read-aloud-bars i:nth-child(3) { animation-delay: .3s; }
+.read-aloud-bars i:nth-child(4) { animation-delay: .45s; }
+@keyframes read-aloud-bounce {
+  0%, 100% { transform: scaleY(.35); }
+  50% { transform: scaleY(1); }
+}
+.read-aloud-spin {
+  animation: read-aloud-rotate 0.9s linear infinite;
+}
+@keyframes read-aloud-rotate {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .read-aloud-bars i, .read-aloud-spin { animation: none; }
+}
+.read-aloud-error {
+  max-width: 180px;
+  font-size: var(--fs-xs);
+  color: var(--c-clay);
+  text-align: right;
+}
+/* The chat layout resets message padding; keep room on the right for the speaker icon. */
+.chat-layout .chat-assistant-history.speakable,
+.chat-layout .speakable {
+  padding-right: 44px;
+}
+/* A: this round at a glance, under the Advisor's question. */
+.round-checklist {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.round-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-sm);
+  color: var(--c-ink);
+}
+.round-dot {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--c-line-strong);
+  display: grid;
+  place-items: center;
+}
+.round-checklist li.done {
+  color: var(--c-muted);
+}
+.round-checklist li.done .round-dot {
+  border-color: var(--c-moss);
+  background: var(--c-tint);
+  color: var(--c-moss);
+}
+.round-hint {
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+/* B: still missing after a partial answer, right above the input. */
+.missing-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: min(768px, 100%);
+  margin: 0 auto 8px;
+  padding: 0 4px;
+}
+.missing-chips-label {
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+.missing-chips button {
+  padding: 3px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--c-line-strong);
+  background: var(--c-paper);
+  font-size: var(--fs-xs);
+  color: var(--c-ink);
+}
+.missing-chips button:hover {
+  border-color: var(--c-moss);
+  background: var(--c-tint);
+}

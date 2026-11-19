@@ -55,7 +55,9 @@ def send(service, sid, provider, text):
     )
 
 
-def say(service, sid, answers, text="我想改善睡眠和精力", intent="UPDATE_PROFILE", asks=()):
+def say(
+    service, sid, answers, text="我26岁女生，想改善睡眠和精力", intent="UPDATE_PROFILE", asks=()
+):
     output = {
         "intent": intent,
         "fields": [],
@@ -1160,13 +1162,22 @@ def test_explicit_clear_limits_preserves_the_other_cap(setup, clear_budget, clea
     service, sid = setup
     advisor = AdvisorService(service, Sequence(), AdvisorPrompt(service.bundle))
     for clearing in (False, True):
-        clear_text = "、".join(label for enabled, label in (
-            (clear_budget, "取消预算上限"), (clear_units, "取消每天数量上限")) if enabled)
+        clear_text = "、".join(
+            label
+            for enabled, label in (
+                (clear_budget, "取消预算上限"),
+                (clear_units, "取消每天数量上限"),
+            )
+            if enabled
+        )
         text = clear_text if clearing else "每月180元，每天最多2颗"
         payload = output(text, {})
         payload["budget"] = {
-            "amount": None if clearing else "180", "currency": "CNY", "period": "month",
-            "quote": text, "max_daily_units": None if clearing else 2,
+            "amount": None if clearing else "180",
+            "currency": "CNY",
+            "period": "month",
+            "quote": text,
+            "max_daily_units": None if clearing else 2,
             "clear_monthly_budget": clearing and clear_budget,
             "clear_daily_units": clearing and clear_units,
         }
@@ -1175,8 +1186,10 @@ def test_explicit_clear_limits_preserves_the_other_cap(setup, clear_budget, clea
         if clearing:
             assert view["constraints"]["monthly_budget_cents"] == 18000
             assert view["constraints"]["max_daily_demo_units"] == 2
-        view = advisor.confirm_budget(sid, AdvisorReplyRequest(
-            **command_data(service, sid), reply_id=view["advisor_reply"]["id"]))
+        view = advisor.confirm_budget(
+            sid,
+            AdvisorReplyRequest(**command_data(service, sid), reply_id=view["advisor_reply"]["id"]),
+        )
     assert view["constraints"]["monthly_budget_cents"] == (None if clear_budget else 18000)
     assert view["constraints"]["max_daily_demo_units"] == (None if clear_units else 2)
     assert view["current_run_id"] is None
@@ -1185,9 +1198,10 @@ def test_explicit_clear_limits_preserves_the_other_cap(setup, clear_budget, clea
 def test_opening_recovers_explicit_exercise_outside_current_group(setup):
     service, sid = setup
     text = "我30岁，每周运动2次"
-    provider = Sequence(output(text, {"age": (30, "我30岁")}),
-                        output(text, {"exercise_sessions_per_week": (2, "每周运动2次"),
-                                      "age": (40, "我30岁")}))
+    provider = Sequence(
+        output(text, {"age": (30, "我30岁")}),
+        output(text, {"exercise_sessions_per_week": (2, "每周运动2次"), "age": (40, "我30岁")}),
+    )
     view = send(service, sid, provider, text)
     assert view["wellness"]["answers"]["age"] == 30
     assert view["wellness"]["answers"]["exercise_sessions_per_week"] == 2
@@ -1198,8 +1212,13 @@ def test_opening_recovers_omitted_budget_without_overwriting_first_answers(setup
     service, sid = setup
     text = "我32岁，每月预算180元人民币，每天最多2颗"
     extra = output(text, {})
-    extra["budget"] = {"amount": "180", "currency": "CNY", "period": "month",
-                       "quote": "每月预算180元人民币，每天最多2颗", "max_daily_units": 2}
+    extra["budget"] = {
+        "amount": "180",
+        "currency": "CNY",
+        "period": "month",
+        "quote": "每月预算180元人民币，每天最多2颗",
+        "max_daily_units": 2,
+    }
     provider = Sequence(output(text, {"age": (32, "我32岁")}), extra)
     view = send(service, sid, provider, text)
     assert view["advisor_reply"]["kind"] == "budget"
@@ -1222,11 +1241,9 @@ def test_a_saved_budget_is_not_replaced_by_followup(setup):
     service, sid = setup
     text = "我30岁，预算180元，每周运动2次"
     first = output(text, {"age": (30, "我30岁")})
-    first["budget"] = {"amount": "180", "currency": "CNY", "period": "month",
-                       "quote": "预算180元"}
+    first["budget"] = {"amount": "180", "currency": "CNY", "period": "month", "quote": "预算180元"}
     extra = output(text, {"exercise_sessions_per_week": (2, "每周运动2次")})
-    extra["budget"] = {"amount": "20", "currency": "CNY", "period": "month",
-                       "quote": "预算180元"}
+    extra["budget"] = {"amount": "20", "currency": "CNY", "period": "month", "quote": "预算180元"}
     view = send(service, sid, Sequence(first, extra), text)
     assert view["advisor_reply"]["proposed_constraints"]["monthly_budget_cents"] == 18000
     assert view["wellness"]["answers"]["exercise_sessions_per_week"] == 2
@@ -1238,31 +1255,50 @@ def test_limits_not_mentioned_do_not_remove_existing_caps(setup):
     service, sid = setup
     text = "每月180元，每天最多2颗"
     first = output(text, {})
-    first["budget"] = {"amount": "180", "currency": "CNY", "period": "month",
-                       "quote": text, "max_daily_units": 2}
+    first["budget"] = {
+        "amount": "180",
+        "currency": "CNY",
+        "period": "month",
+        "quote": text,
+        "max_daily_units": 2,
+    }
     view = send(service, sid, Sequence(first), text)
     advisor = AdvisorService(service, Sequence(), AdvisorPrompt(service.bundle))
-    advisor.confirm_budget(sid, AdvisorReplyRequest(
-        **command_data(service, sid), reply_id=view["advisor_reply"]["id"]))
+    advisor.confirm_budget(
+        sid, AdvisorReplyRequest(**command_data(service, sid), reply_id=view["advisor_reply"]["id"])
+    )
     text = "我想便宜一点，多少还没想好"
     payload = output(text, {})
-    payload["budget"] = {"amount": None, "currency": "unknown", "period": "unknown",
-                         "quote": text, "max_daily_units": None}
+    payload["budget"] = {
+        "amount": None,
+        "currency": "unknown",
+        "period": "unknown",
+        "quote": text,
+        "max_daily_units": None,
+    }
     view = send(service, sid, Sequence(payload), text)
     assert view["constraints"]["monthly_budget_cents"] == 18000
     assert view["constraints"]["max_daily_demo_units"] == 2
     assert view["advisor_reply"]["kind"] == "clarification"
 
 
-@pytest.mark.parametrize("text,quote", [
-    ("每周42元人民币，每天最多2颗", "每周42元人民币，每天最多2颗"),
-    ("每周新增补剂预算42元人民币，不是每月42元；每天最多两颗。", "42元人民币"),
-])
+@pytest.mark.parametrize(
+    "text,quote",
+    [
+        ("每周42元人民币，每天最多2颗", "每周42元人民币，每天最多2颗"),
+        ("每周新增补剂预算42元人民币，不是每月42元；每天最多两颗。", "42元人民币"),
+    ],
+)
 def test_weekly_money_is_not_silently_used_as_monthly_budget(setup, text, quote):
     service, sid = setup
     payload = output(text, {})
-    payload["budget"] = {"amount": "42", "currency": "CNY", "period": "unknown",
-                         "quote": quote, "max_daily_units": 2}
+    payload["budget"] = {
+        "amount": "42",
+        "currency": "CNY",
+        "period": "unknown",
+        "quote": quote,
+        "max_daily_units": 2,
+    }
     view = send(service, sid, Sequence(payload), text)
     assert view["advisor_reply"]["kind"] == "clarification"
     assert view["advisor_reply"]["proposed_constraints"] is None
@@ -1273,8 +1309,13 @@ def test_weekly_exercise_does_not_turn_monthly_budget_into_weekly_money(setup):
     service, sid = setup
     text = "每周运动2次，每月预算180元，每天最多2颗"
     payload = output(text, {"exercise_sessions_per_week": (2, "每周运动2次")})
-    payload["budget"] = {"amount": "180", "currency": "CNY", "period": "month",
-                         "quote": text, "max_daily_units": 2}
+    payload["budget"] = {
+        "amount": "180",
+        "currency": "CNY",
+        "period": "month",
+        "quote": text,
+        "max_daily_units": 2,
+    }
     view = send(service, sid, Sequence(payload), text)
     assert view["advisor_reply"]["kind"] == "budget"
     assert view["advisor_reply"]["proposed_constraints"]["monthly_budget_cents"] == 18000
@@ -1483,3 +1524,112 @@ def test_a_second_goal_after_its_intent_clause_is_kept():
     assert not goal_intended(schema, "我想改善睡眠，最近肠胃也不太好", "gut")
     # A follow word without an earlier intent clause is not enough.
     assert not goal_intended(schema, "其次精力", "energy")
+
+
+def test_pregnancy_not_applicable_is_not_taken_from_a_guess(setup):
+    service, sid = setup
+    # "男朋友" says nothing about the user's own sex: no sex, no "不适用".
+    view, _ = say(
+        service,
+        sid,
+        {"age": 24, "pregnancy_lactation_status": "not_applicable"},
+        text="我24岁，男朋友天天给我塞垃圾食品",
+    )
+    assert "pregnancy_lactation_status" not in view["wellness"]["answers"]
+    field = view["assessment"]["profile"]["fields"].get("pregnancy_lactation_status", {})
+    assert field.get("status", "unknown") == "unknown"
+
+
+def test_an_answer_said_before_its_question_applies_is_kept_until_it_does(setup):
+    service, sid = setup
+    say(service, sid, {"age": 24, "sex": "1"}, text="我24岁女生")
+    view, _ = say(service, sid, {"fish_frequency": "one_to_two"}, text="我一周吃一次鱼")
+    assert "fish_frequency" not in view["wellness"]["answers"]
+    outcome = view["advisor_reply"]["intake_outcome"]
+    assert outcome["kept_for_later"] == ["吃鱼频率"] and outcome["not_applicable"] == []
+    assert "先记着" in view["advisor_reply"]["message"]
+    view, _ = say(service, sid, {"diet_habit": "meat"}, text="平时吃肉比较多")
+    assert view["wellness"]["answers"]["fish_frequency"] == "one_to_two"
+
+
+def test_a_kept_answer_is_dropped_when_the_later_answer_rules_it_out(setup):
+    service, sid = setup
+    say(service, sid, {"age": 24, "sex": "1"}, text="我24岁女生")
+    say(service, sid, {"fish_frequency": "one_to_two"}, text="我一周吃一次鱼")
+    view, _ = say(service, sid, {"diet_habit": "vegan"}, text="我吃纯素")
+    assert "fish_frequency" not in view["wellness"]["answers"]
+    state_view = service.get(sid)
+    assert "fish_frequency" not in state_view["wellness"]["answers"]
+
+
+def test_wishes_outside_the_demo_are_said_back_not_saved(setup):
+    service, sid = setup
+    view, _ = say(
+        service,
+        sid,
+        {"age": 24, "goals": ["sleep"]},
+        text="我24岁，想改善睡眠，还希望性欲旺盛",
+        asks=[(None, "unsupported")],
+    )
+    outcome = view["advisor_reply"]["intake_outcome"]
+    assert outcome["not_covered"] == ["我24岁，想改善睡眠，还希望性欲旺盛"]
+    assert outcome["other_questions"] == []
+    assert "暂时不涉及" in view["advisor_reply"]["message"]
+
+
+def test_neck_problems_count_for_the_bone_and_joint_goal():
+    from pathlib import Path
+
+    from app.services.wellness import goal_intended
+
+    schema = json.loads(
+        (Path(__file__).resolve().parents[1] / "app/data/wellness.json").read_text("utf-8")
+    )
+    assert goal_intended(schema, "我想改善的主要是我颈椎不好", "bone")
+
+
+def test_the_prostate_question_is_only_for_men(setup):
+    service, sid = setup
+    say(service, sid, {"age": 24, "sex": "1"}, text="我24岁女生")
+    questions = {q["id"] for q in service.get(sid)["wellness"]["questions"]}
+    assert "prostate" not in questions and "uti" in questions
+    from app.services.wellness import refine_topics
+
+    with service.repository.transaction(write=False) as work:
+        state = work.load(sid)
+    body = next(t for t in refine_topics(state) if t["id"] == "body")
+    assert body["hint"] == "尿路感染"
+
+
+def test_a_question_passed_over_is_marked_missed_for_the_reminder(setup):
+    service, sid = setup
+    say(service, sid, {"age": 24, "sex": "1"}, text="我24岁女生")
+    asked_now = asked(service, sid)
+    first, rest = asked_now[0], asked_now[1:]
+    say(service, sid, {first: 160 if first == "height" else None}, text="身高160")
+    batch = intake(service, sid)["batch"]
+    missed = {q["id"] for q in batch["questions"] if q.get("missed")}
+    assert missed and missed <= set(rest)
+
+
+def test_sex_needs_a_sex_word_in_the_quote(setup):
+    service, sid = setup
+    text = "我24岁，男朋友天天给我塞垃圾食品"
+    payload = output(text, {"age": (24, "我24岁"), "sex": ("1", "男朋友天天给我")})
+    view = send(service, sid, Sequence(payload), text)
+    assert "sex" not in view["wellness"]["answers"]
+    text = "我24岁女生"
+    payload = output(text, {"sex": ("1", "女生")})
+    view = send(service, sid, Sequence(payload), text)
+    assert view["wellness"]["answers"]["sex"] == "1"
+
+
+def test_a_sex_word_inside_a_partner_word_is_not_evidence():
+    from app.language.advisor import sex_stated
+
+    text = "我24岁，男朋友天天给我塞垃圾食品"
+    assert not sex_stated("男", text)
+    assert not sex_stated("男朋友", text)
+    assert not sex_stated("我", text)
+    assert sex_stated("女生", "我是女生，男朋友天天给我塞垃圾食品")
+    assert sex_stated("男", "我是男的")

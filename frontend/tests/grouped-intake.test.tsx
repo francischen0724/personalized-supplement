@@ -28,9 +28,13 @@ describe("grouped intake in the Advisor chat", () => {
   it("asks the group together, marks repeats and answers 'none' for all of them", () => {
     const p = props();
     render(<GuidedAssessment {...p}/>);
-    // A repeat question needs help now, so the options panel is open.
+    // The checklist previews the answers; the full options stay folded until asked for.
+    fireEvent.click(screen.getByRole("button", { name: /看看选项/ }));
     expect(screen.getByRole("button", { name: "收起选项" })).toBeVisible();
-    for (const item of health) expect(screen.getByText(item.text)).toBeVisible();
+    // Each question appears in the round checklist and in the options panel.
+    for (const item of health) expect(screen.getAllByText(item.text).length).toBeGreaterThan(0);
+    const checklist = screen.getByRole("list", { name: "这一轮想了解的" });
+    expect(checklist.querySelectorAll("li")).toHaveLength(health.length);
     expect(screen.getByText("再确认")).toBeVisible();
     // An option chip writes into the message box; the user can add words before sending.
     fireEvent.click(screen.getByRole("button", { name: "血压偏高" }));
@@ -46,14 +50,18 @@ describe("grouped intake in the Advisor chat", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "生成我的营养包" })[0]);
     expect(p.onFinish).toHaveBeenCalled();
   });
-  it("opens with one free self-introduction instead of a question list", () => {
+  it("opens with one typed greeting and nothing else, like the start of a chat", () => {
     const p = props();
     const opening = intake({ batch: { kind: "opening", phase: "primary", group: "health", label: "健康与在用", prompt: "先用一两句话介绍一下自己：", topics: ["年龄", "平时怎么吃"], example: "例如：我 28 岁……", anchor_id: "medical_conditions", questions: health.map(x => ({ ...x, primary: true, retry: false })), optional: [] } });
-    render(<GuidedAssessment {...p} survey={survey({ intake: opening })}/>);
-    expect(screen.getByText("先用一两句话介绍一下自己：")).toBeVisible();
-    expect(screen.getByText("平时怎么吃")).toBeVisible();
+    const { container } = render(<GuidedAssessment {...p} survey={survey({ intake: opening })}/>);
+    expect(screen.getByLabelText(/^你好，我是 ABL Advisor。先用一两句话介绍一下自己吧/)).toBeInTheDocument();
+    // No checklist of topics, no questions, no progress track or side panel yet.
+    expect(screen.queryByText("平时怎么吃")).not.toBeInTheDocument();
     expect(screen.queryByText(health[0].text)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "以上都没有" })).not.toBeInTheDocument();
+    expect(container.querySelector(".stage-track")).toBeNull();
+    expect(container.querySelector(".pack-progress")).toBeNull();
+    expect(screen.getByPlaceholderText(/比如：我28岁女生/)).toBeInTheDocument();
   });
   it("lists every conflicting answer and sends the per-item choice once", () => {
     const p = { ...props(), onResolve: vi.fn() };
@@ -168,7 +176,21 @@ describe("grouped intake in the Advisor chat", () => {
     const again = { ...health[1], primary: false, retry: true };
     const ready = intake({ primary_complete: true, pack_built: true, batch: { kind: "free", phase: "more", group: null, label: "", prompt: "", anchor_id: "medications", questions: [again], optional: [] } } as never);
     render(<GuidedAssessment {...p} survey={survey({ answers: { medical_conditions: ["none"] }, intake: ready })}/>);
-    expect(screen.getByText("降血压药")).toBeInTheDocument();
+    // The checklist names it with an answer hint; the full options are one tap away.
+    expect(screen.getByRole("list", { name: "这一轮想了解的" })).toHaveTextContent("降血压药");
+    expect(screen.getByRole("button", { name: /看看选项/ })).toBeInTheDocument();
+  });
+  it("lists what was just noted and what is still open, and offers missing items above the input", () => {
+    const p = props();
+    const missed = intake({ batch: { kind: "group", phase: "primary", group: "health", label: "健康与在用", prompt: "最后确认几项：", anchor_id: "medications", questions: [{ ...health[1], primary: true, missed: true, short: "用药" }], optional: [] } as never });
+    const replied = { ...session(), advisor_reply: { id: "r7", kind: "profile", message: "好的", context_fingerprint: "x", wellness_conflicts: [], wellness_changes: [], intake_outcome: { recorded: [{ item: "健康状况", value: "以上均无" }] } } } as unknown as SessionView;
+    const conversation = { sessionId: "g", origin: "new", turns: [{ id: "t1", text: "没有健康问题", kind: "message" }] } as never;
+    render(<GuidedAssessment {...p} session={replied} conversation={conversation} survey={survey({ answers: { medical_conditions: ["none"] }, intake: missed })}/>);
+    const checklist = screen.getByRole("list", { name: "这一轮想了解的" });
+    expect(checklist).toHaveTextContent("健康状况 · 以上均无");
+    expect(checklist).toHaveTextContent("用药");
+    fireEvent.click(screen.getByRole("button", { name: "用药" }));
+    expect(p.onText).toHaveBeenCalledWith("用药：");
   });
   it("hides the pack button while the user still has to choose", () => {
     const p = { ...props(), onResolve: vi.fn(), onNewAssessment: vi.fn() };

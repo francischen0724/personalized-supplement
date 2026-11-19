@@ -29,6 +29,8 @@ class Health(Contract):
     model: str | None
     transcription_provider: str | None = None
     transcription_model: str | None = None
+    speech_provider: str | None = None
+    speech_model: str | None = None
 api = create_app().openapi()
 for model in [FrontendConfig, Health]:
     schema = model.model_json_schema(ref_template='#/components/schemas/{model}')

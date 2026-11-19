@@ -207,7 +207,7 @@ def test_the_form_and_the_chat_reach_the_same_answers_report_and_pack(service):
     by_form = new(service)
     answer_key_questions(service, by_form)
     by_chat = new(service)
-    chat(service, by_chat, PERSON, "我想改善睡眠，这是测试用的一段自我介绍")
+    chat(service, by_chat, PERSON, "我30岁男生，想改善睡眠，这是测试用的一段自我介绍")
     views = [service.get(sid) for sid in (by_form, by_chat)]
     assert views[0]["wellness"]["answers"] == views[1]["wellness"]["answers"]
     reports = [v["wellness"]["report"] for v in views]

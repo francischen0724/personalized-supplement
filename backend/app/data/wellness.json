@@ -287,7 +287,8 @@
           "questions": [
             "prostate",
             "uti"
-          ]
+          ],
+          "hint_from_questions": true
         }
       ]
     },
@@ -436,7 +437,13 @@
         "骨",
         "关节",
         "bone",
-        "joint"
+        "joint",
+        "颈椎",
+        "腰椎",
+        "肩颈",
+        "脖子",
+        "neck",
+        "spine"
       ],
       "heart": [
         "心血管",
@@ -529,7 +536,7 @@
       "text": "目前是否处于孕期或哺乳期？",
       "kind": "single",
       "options": {
-        "none": "均无",
+        "none": "都不是",
         "pregnant": "孕期",
         "breastfeeding": "哺乳期",
         "not_applicable": "不适用"
@@ -1512,6 +1519,11 @@
         "yes": "是",
         "no": "否",
         "na": "不适用"
+      },
+      "when": {
+        "sex": [
+          "0"
+        ]
       }
     },
     {

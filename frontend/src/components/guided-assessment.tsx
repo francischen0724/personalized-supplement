@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
-import { ArrowRight, Camera, ChevronDown, Leaf, Send, Watch } from "lucide-react";
+import { ArrowRight, Camera, Check, ChevronDown, Leaf, Send, Watch } from "lucide-react";
 import type { SessionView } from "@/lib/types";
-import { intakeBatchText, intakeHint, isFreeTextBatch, optionToken, toggleChoice, toggleToken, wellnessAnswerLabel, type IntakeBatch, type IntakeQuestion, type Refine, type Wellness, type WellnessConflict, type WellnessQuestion, type WellnessValue } from "@/lib/wellness";
+import { answerHint, intakeBatchText, intakeHint, isFreeTextBatch, optionToken, toggleChoice, toggleToken, wellnessAnswerLabel, type IntakeBatch, type IntakeQuestion, type Refine, type Wellness, type WellnessConflict, type WellnessQuestion, type WellnessValue } from "@/lib/wellness";
 import { useLocale } from "@/lib/i18n";
-import { AdvisorComposer, AdvisorHistory } from "./advisor";
-import { RevealedQuestion } from "./intake-message";
+import { AdvisorComposer, AdvisorHistory, ReadAloud } from "./advisor";
+import { RevealedQuestion, TypedText } from "./intake-message";
 import { PackProgress } from "./pack-progress";
 import { StageTrack } from "./stage-track";
 import type { QuestionAssistant } from "./question-assistant";
@@ -55,18 +55,47 @@ function ConflictCard({ conflicts, questions, disabled, onResolve }: { conflicts
 function IntakeGroup({ batch, disabled, onNone, text = "", onPick }: { batch: IntakeBatch; disabled: boolean; onNone?: () => void; text?: string; onPick?: (token: string) => void }) {
   // After the pack nothing is asked, except a question the last reply asked again.
   if (batch.kind === "free" && batch.questions.length === 0) return null;
-  if (batch.kind === "opening") return <div className="intake-group intake-opening">
-    <p className="intake-prompt">{batch.prompt}</p>
-    <ul className="intake-topics">{(batch.topics ?? []).map(topic => <li key={topic}>{topic}</li>)}</ul>
-    {batch.example && <p className="guided-question-help">{batch.example}</p>}
-  </div>;
+  // The opening is one typed greeting (see GuidedAssessment), not a checklist of topics.
+  if (batch.kind === "opening") return null;
   return <OptionsPanel batch={batch} disabled={disabled} onNone={onNone} text={text} onPick={onPick}/>;
+}
+
+/**
+ * This round at a glance (A): what was just noted (✓ and the value) and what is still
+ * open, one short line each with a hint. Not inputs: answering stays one sentence.
+ */
+function RoundChecklist({ batch, recorded }: { batch: IntakeBatch; recorded: { item: string; value: string }[] }) {
+  const { s, t } = useLocale();
+  if (!batch.questions.length) return null;
+  const noted = recorded.length > 3 ? [{ item: t("notedCount", { n: recorded.length }), value: "" }] : recorded;
+  return <ul className="round-checklist" aria-label={t("roundChecklist")}>
+    {noted.map(row => <li key={`done:${row.item}`} className="done"><span className="round-dot" aria-hidden="true"><Check size={11} strokeWidth={3}/></span><span>{row.item}{row.value && ` · ${row.value}`}</span></li>)}
+    {batch.questions.map(item => <li key={item.id}><span className="round-dot" aria-hidden="true"/><span>{item.short || item.text}</span><span className="round-hint">{answerHint(item)}</span></li>)}
+  </ul>;
+}
+
+/**
+ * Still missing after a partial answer (B): right above the input, where people look
+ * while speaking. Tapping one adds its label to the message box.
+ */
+function MissingChips({ batch, text, onText }: { batch: IntakeBatch; text: string; onText: (value: string) => void }) {
+  const { t, s } = useLocale();
+  // Only what was passed over; an unclear answer is asked again in the reply itself.
+  const missing = batch.questions.filter(item => item.missed);
+  if (!missing.length) return null;
+  return <div className="missing-chips" role="group" aria-label={t("stillMissing")}>
+    <span className="missing-chips-label">{s("stillMissing")}</span>
+    {missing.map(item => { const label = item.short || item.text; return <button type="button" key={item.id} title={t("addToAnswer")}
+      onClick={() => onText(text.trim() ? `${text.trim()}，${label}：` : `${label}：`)}>{label}</button>; })}
+  </div>;
 }
 
 /** Options for this round, folded behind a link unless the user needs them now. */
 function OptionsPanel({ batch, disabled, onNone, text, onPick }: { batch: IntakeBatch; disabled: boolean; onNone?: () => void; text: string; onPick?: (token: string) => void }) {
   const { s } = useLocale();
-  const needed = batch.questions.some(item => item.retry || item.asked_about || item.skipped);
+  // The round checklist already previews how to answer; the full options open by
+  // themselves only when the user asked how to answer or kept passing a question over.
+  const needed = batch.questions.some(item => item.asked_about || item.skipped);
   const [open, setOpen] = useState(needed);
   return <div className="intake-group intake-asking">
     <button type="button" className="text-button intake-options-link" aria-expanded={open} onClick={() => setOpen(v => !v)}>{s(open ? "hideOptions" : "howToAnswer")}<ChevronDown size={15} aria-hidden="true"/></button>
@@ -157,6 +186,9 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
   const following = useRef(true);
   const turns = conversation?.sessionId === session.assessment.session_id ? conversation.turns : [];
   const opening = conversation?.origin === "new" && !turns.length && !outgoing;
+  // Before the first message: only a greeting typed out in the middle of the page (no
+  // progress track or side panel yet), like the start of a chat.
+  const openingView = group?.kind === "opening" && !turns.length && !outgoing;
   // A pending choice between a saved and a new answer: shown and blocking in every
   // mode (group, single or free chat), so it can always be resolved.
   const proposalQuestion = survey.questions.find(item => item.id === session.advisor_reply?.wellness_question_id);
@@ -183,10 +215,10 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
     return () => observer.disconnect();
   }, []);
 
-  return <div className="advisor-layout chat-layout assessment-only guided-assessment"><section className="advisor-conversation" aria-label="Advisor 对话">
-    <StageTrack survey={survey} currentStage={intake ? batch?.group : q?.stage} grouped/>
-    <div className={`conversation-scroll ${opening ? "opening-conversation" : ""}`} ref={scroll} onScroll={() => { const el = scroll.current; if (el) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100; }}><div className="conversation-content" ref={content}>
-      <AdvisorHistory conversation={conversation} sessionId={session.assessment.session_id} live={live} opening={opening} outgoing={outgoing} deduplicatePrompts/>
+  return <div className={`advisor-layout chat-layout assessment-only guided-assessment ${openingView ? "opening-view" : ""}`}><section className="advisor-conversation" aria-label="Advisor 对话">
+    {!openingView && <StageTrack survey={survey} currentStage={intake ? batch?.group : q?.stage} grouped/>}
+    <div className={`conversation-scroll ${opening || openingView ? "opening-conversation" : ""}`} ref={scroll} onScroll={() => { const el = scroll.current; if (el) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 100; }}><div className="conversation-content" ref={content}>
+      {!openingView && <AdvisorHistory conversation={conversation} sessionId={session.assessment.session_id} live={live} opening={opening} outgoing={outgoing} deduplicatePrompts intro={false}/>}
       {!outgoing && <section className="chat-assistant-message" aria-label="当前对话">
         <span className="message-avatar" aria-hidden="true">{!promptInHistory && <Leaf size={21}/>}</span>
         <div className="message-body">
@@ -196,10 +228,12 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
             <p>{s(hasPack ? "intakeMore" : packBuilt ? "intakeRebuild" : "intakeReady")}</p>
             <button className="button primary small" disabled={disabled} onClick={hasPack ? onOpenPack ?? onFinish : onFinish}>{s(hasPack ? "openPack" : packBuilt ? "rebuildPack" : "generatePack")}<ArrowRight size={17}/></button>
           </div>}
+          {openingView && <div className="speakable"><TypedText key="opening" text={t("openingGreeting")} className="opening-greeting"/><ReadAloud id="opening" text={t("openingGreeting")} sessionId={session.assessment.session_id}/></div>}
           {group ? <>
             {/* Answered in the questionnaire (no Advisor reply asked this round yet), e.g.
                 after switching to the chat: ask the round's questions directly. */}
-            {group.kind === "group" && !session.advisor_reply && <p className="intake-ask">{intakeBatchText(group)}</p>}
+            {group.kind === "group" && !session.advisor_reply && <div className="speakable"><TypedText key={intakeBatchText(group)} text={intakeBatchText(group)} className="intake-ask"/><ReadAloud id={`ask:${intakeBatchText(group)}`} text={intakeBatchText(group)} sessionId={session.assessment.session_id}/></div>}
+            {group.kind !== "opening" && <RoundChecklist batch={group} recorded={((session.advisor_reply?.intake_outcome as { recorded?: { item: string; value: string }[] } | null | undefined)?.recorded) ?? []}/>}
             <IntakeGroup batch={group} disabled={disabled || Boolean(blocked) || Boolean(recovery)} onNone={noneAll && onAnswerMany ? () => onAnswerMany(group.questions, ["none"]) : undefined} text={text} onPick={token => onText(toggleToken(text, token, group.questions.some(item => item.kind === "single" && token.startsWith(`${item.short || item.text}：`))))}/>
           </> : q && !freeChat ? <>
             {batch?.kind === "single" && <p className="guided-question-help">{batch.prompt}</p>}
@@ -231,7 +265,7 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
       {onStop && <button className="text-button guided-stream-action" onClick={onStop}>停止生成</button>}
       {onRetry && <button className="text-button guided-stream-action" disabled={disabled} onClick={onRetry}>重新生成回答</button>}
     </div></div>
-    {intake?.styles && intake.styles.length > 1 && onStyle && <div className="reply-style" role="group" aria-label={t("replyStyle")}>
+    {!openingView && intake?.styles && intake.styles.length > 1 && onStyle && <div className="reply-style" role="group" aria-label={t("replyStyle")}>
       {onConnector && packBuilt && <span className="composer-extras">
         <button type="button" className="text-button" disabled={disabled} onClick={() => onConnector("labels")}><Camera size={14} aria-hidden="true"/>拍照识别标签</button>
         <button type="button" className="text-button" disabled={disabled} onClick={() => onConnector("wearable")}><Watch size={14} aria-hidden="true"/>连接穿戴设备</button>
@@ -239,6 +273,7 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
       <span>{s("replyStyle")}</span>
       {intake.styles.map(style => <button key={style.id} type="button" aria-pressed={intake.style === style.id} disabled={disabled} onClick={() => { if (intake.style !== style.id) onStyle(style.id); }}>{style.label}</button>)}
     </div>}
+    {group && group.kind !== "opening" && turns.length > 0 && !blocked && <MissingChips batch={group} text={text} onText={onText}/>}
     <AdvisorComposer voiceSessionId={session.assessment.session_id} health={health} text={text} onChange={onText} onSubmit={onSend} disabled={disabled} blockedReason={blocked} placeholder={freeChat ? t("freePlaceholder") : group?.kind === "opening" ? t("openingPlaceholder") : group ? t("intakePlaceholder") : q?.kind === "number" ? `输入数字${q.unit ? `（${q.unit}）` : ""}或直接描述…` : "回答问题，或说说想修改的信息…"}/>
-  </section><PackProgress survey={survey} currentStage={intake ? batch?.group : q?.stage} grouped hasPack={hasPack} onOpen={disabled ? undefined : intake && !hasPack ? (pendingChoice || newPerson ? undefined : onFinish) : onOpenPack ?? onFinish}/></div>;
+  </section>{!openingView && <PackProgress survey={survey} currentStage={intake ? batch?.group : q?.stage} grouped hasPack={hasPack} onOpen={disabled ? undefined : intake && !hasPack ? (pendingChoice || newPerson ? undefined : onFinish) : onOpenPack ?? onFinish}/>}</div>;
 }

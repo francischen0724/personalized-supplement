@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, Leaf, Mic, Send, RefreshCw, X } from "lucide-react";
+import { Check, Leaf, Loader2, Mic, Send, RefreshCw, Volume2, X } from "lucide-react";
 import demos from "@/lib/demo-data.json";
 import type { ActiveQuestion, Config, Constraints, FieldSpec, FormValue, Health, RecommendationRun, RunView, SessionView } from "@/lib/types";
 import { assessmentScreen } from "@/lib/view";
@@ -15,6 +15,28 @@ import { DataNotice, Eyebrow } from "./shared";
 import { INTAKE_INTRO, RevealedQuestion } from "./intake-message";
 import { MedicationPicker } from "./medication-picker";
 import { transcribe, useVoiceRecorder, voiceSupported, VoiceError, WAVE_BARS } from "@/lib/voice";
+import { readAloudSupported, toggleReading, useReading } from "@/lib/speech";
+
+/**
+ * Speaker icon on the right of an Advisor message: tap to hear it, tap again to stop.
+ * Shows a small spinner while the voice is prepared and moving bars while it plays.
+ */
+export function ReadAloud({ id, text, sessionId }: { id: string; text: string; sessionId: string }) {
+  const phase = useReading(id);
+  const [supported, setSupported] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { setSupported(readAloudSupported()); }, []);
+  if (!supported || !text.trim()) return null;
+  return <span className="read-aloud-slot">
+    <button type="button" className={`read-aloud ${phase ?? ""}`} aria-pressed={Boolean(phase)} aria-label={phase ? "停止朗读" : "朗读这条回复"} title={phase ? "停止朗读" : "朗读"}
+      onClick={async () => { setError(""); const failure = await toggleReading(id, text, sessionId); if (failure) setError(failure); }}>
+      {phase === "loading" ? <Loader2 size={16} className="read-aloud-spin" aria-hidden="true"/>
+        : phase === "playing" ? <span className="read-aloud-bars" aria-hidden="true"><i/><i/><i/><i/></span>
+        : <Volume2 size={16} aria-hidden="true"/>}
+    </button>
+    {error && <span className="read-aloud-error" role="alert">{error}</span>}
+  </span>;
+}
 
 /** Live waveform while recording: recent loudness as bars, newest on the right. */
 function Waveform({ levels }: { levels: number[] }) {
@@ -27,18 +49,20 @@ function Waveform({ levels }: { levels: number[] }) {
 import type { Conversation } from "@/lib/conversation";
 export type { Conversation } from "@/lib/conversation";
 
-export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live, opening = false, outgoing, deduplicatePrompts = false }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string; live?: { replyId: string; text: string }; opening?: boolean; outgoing?: { text: string; prompt?: string }; deduplicatePrompts?: boolean }) {
+export function AdvisorHistory({ conversation, sessionId, animatedReplyId, live, opening = false, outgoing, deduplicatePrompts = false, intro = true }: { conversation?: Conversation; sessionId: string; animatedReplyId?: string; live?: { replyId: string; text: string }; opening?: boolean; outgoing?: { text: string; prompt?: string }; deduplicatePrompts?: boolean;
+  /** The fixed introduction at the top; the guided chat greets in its first turn instead. */
+  intro?: boolean }) {
   const active = conversation?.sessionId === sessionId ? conversation : undefined;
   return <div className="advisor-history" aria-label="聊天记录">
-    {!opening && <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>{INTAKE_INTRO}</p></div>}
+    {!opening && intro && <div className="advisor-intro"><span className="message-avatar"><Leaf size={22}/></span><p>{INTAKE_INTRO}</p></div>}
     {!active || active.origin === "restored" ? <div className="recovery-note"><RefreshCw size={16}/><div><strong>已恢复上次评估进度</strong><p>{active?.turns.length ? "已恢复保存的近期问答；更早的页面聊天可能未保留。" : "此标签页没有此前的聊天记录，从当前问题继续。"}</p></div></div>
       : active.origin === "cached" ? <p className="conversation-note">已恢复上次评估进度</p>
       : active.origin === "preset" ? <p className="recovery-note">已载入虚构演示资料，下面从当前进度继续。</p>
       : null}
     {active?.turns.map((turn, index) => <article className="chat-turn" key={turn.id}>
-      {turn.prompt && (!deduplicatePrompts || turn.prompt !== active.turns[index - 1]?.prompt || active.turns[index - 1]?.resumePrompt) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><p>{turn.prompt}</p></div>}
+      {turn.prompt && (!deduplicatePrompts || turn.prompt !== active.turns[index - 1]?.prompt || active.turns[index - 1]?.resumePrompt) && <div className="chat-assistant-history speakable"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><p>{turn.prompt}</p><ReadAloud id={`${turn.id}:prompt`} text={turn.prompt} sessionId={sessionId}/></div>}
       {turn.kind === "action" ? <p className="chat-action-record">{turn.text}</p> : <div className="chat-user-message">{turn.text}</div>}
-      {(turn.reply || (live && live.replyId === turn.sourceReplyId)) && <div className="chat-assistant-history"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div>
+      {(turn.reply || (live && live.replyId === turn.sourceReplyId)) && <div className="chat-assistant-history speakable"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span>{turn.reply && !(live && live.replyId === turn.sourceReplyId) && <ReadAloud id={turn.reply.id} text={turn.reply.text} sessionId={sessionId}/>}<div>
         {live && live.replyId === turn.sourceReplyId ? <p data-streaming="true">{live.text || "正在组织回答…"}<span className="typing-cursor"/></p>
           : turn.reply?.status ? <><p>{turn.reply.text}</p>{turn.reply.status !== "completed" && <p className="helper">{turn.reply.status === "streaming" ? "回答尚未完成，正在同步状态…" : "此回答未完成，仅保留已收到的内容。"}</p>}</>
           : turn.reply && <ProgressiveText text={turn.reply.text} animate={turn.reply.id === animatedReplyId}/>}

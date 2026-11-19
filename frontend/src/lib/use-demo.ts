@@ -18,6 +18,9 @@ export function useDemo() {
   const [errorCode, setErrorCode] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const [linkedSession, setLinkedSession] = useState(false);
+  // The session came from an explicit ?session= link (a reload or shared link), not only
+  // from browser storage: only then does the app reopen the page the user was on.
+  const [linkedFromUrl, setLinkedFromUrl] = useState(false);
   const busyRef = useRef(false);
   const syncSequence = useRef(0);
   const failedRef = useRef<FailedCommand | null>(null);
@@ -38,7 +41,7 @@ export function useDemo() {
       let savedId: string | null = null;
       try { savedId = localStorage.getItem(STORAGE_KEY); } catch { /* Session still works without browser storage. */ }
       if (queryId || savedId) {
-        try { await sync(queryId || savedId!); setLinkedSession(true); }
+        try { await sync(queryId || savedId!); setLinkedFromUrl(Boolean(queryId)); setLinkedSession(true); }
         catch (err) {
           if (err instanceof ApiError && err.status === 404) {
             try { localStorage.removeItem(STORAGE_KEY); } catch { /* Optional persistence. */ }
@@ -103,7 +106,7 @@ export function useDemo() {
   }, [session?.assessment.session_id, session?.input_review?.status, session?.advisor_turns, busy, sync]);
 
   const audit = () => api<Audit>(`/api/sessions/${session!.assessment.session_id}/audit`);
-  return { config, health, session, runs, loading, busy, error, errorCode, uncertain, linkedSession, initialize, create, command, refresh, audit,
+  return { config, health, session, runs, loading, busy, error, errorCode, uncertain, linkedSession, linkedFromUrl, initialize, create, command, refresh, audit,
     retry: () => failedRef.current ? execute(failedRef.current) : Promise.resolve(undefined),
     clearError: () => { if (!uncertain) setError(""); } };
 }

@@ -155,6 +155,9 @@ def check_turn(view, event, expect):
     if "has_run" in expect:
         got = bool(view.get("current_run_id"))
         results.append(("has_run", got == expect["has_run"], got))
+    for key in expect.get("outcome_nonempty", []):
+        got = (reply.get("intake_outcome") or {}).get(key)
+        results.append((f"outcome_nonempty:{key}", bool(got), got))
     for key, value in expect.get("outcome", {}).items():
         got = (reply.get("intake_outcome") or {}).get(key)
         results.append((f"outcome:{key}", got == value, got))

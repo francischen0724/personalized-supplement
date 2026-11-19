@@ -13,6 +13,7 @@ import { Arrow, Busy, DataNotice, Eyebrow, ProfileSummary } from "./shared";
 import { StandardQuestionnaire } from "./standard-questionnaire";
 import { QuestionAssistant } from "./question-assistant";
 import { GuidedAssessment } from "./guided-assessment";
+import { setSpeechProvider, stopReading } from "@/lib/speech";
 import { intakeBatchText, isFreeTextBatch, wellnessAnswerLabel, wellnessOf, type Wellness, type WellnessQuestion, type WellnessValue } from "@/lib/wellness";
 import { NutritionReport } from "./nutrition-report";
 import { WorkspaceBar } from "./workspace-bar";
@@ -44,9 +45,12 @@ function DemoWorkspace() {
   const demo = useDemo();
   const answer = useAnswer(demo.refresh);
   const { session, config, health, busy, uncertain, error } = demo;
+  useEffect(() => { setSpeechProvider(health?.speech_provider); }, [health?.speech_provider]);
   // Shown under the question in the standard questionnaire instead of the page banner.
   const answerProblem = ["ANSWER_CONTRADICTS", "CORE_REQUIRED"].includes(demo.errorCode) ? error : "";
   const [mode, setMode] = useState<Mode>("home");
+  // Reading stops when the page or the assessment changes.
+  useEffect(() => () => stopReading(), [session?.assessment.session_id, mode]);
   const [text, setText] = useState("");
   const [wellnessAdvance, setWellnessAdvance] = useState(0);
   const [namesQuestion, setNamesQuestion] = useState<string>();
@@ -88,6 +92,9 @@ function DemoWorkspace() {
   const route = `${mode}:${session?.assessment.next_action.action}:${session?.active_question?.instance_id}:${session?.pending_proposal?.id}:${run?.id}:${session?.advisor_reply?.id}`;
   useEffect(() => {
     if (!demo.linkedSession) return;
+    // Opening the demo's address shows the home page ("继续上次评估" is there); a link
+    // with ?session= (reload, shared link) reopens the page the user was on.
+    if (!demo.linkedFromUrl) { setMode("home"); return; }
     try { const saved = sessionStorage.getItem(`abl-page-${session?.assessment.session_id}`); setMode(saved === "report" || saved === "chat" ? saved : saved === "checkout" ? "report" : "assessment"); }
     catch { setMode("assessment"); }
   }, [demo.linkedSession]);
@@ -169,7 +176,8 @@ function DemoWorkspace() {
       for (const question of questions) {
         const target = current.questions.find(item => item.id === question.id);
         if (!target || target.id in current.answers) continue;
-        fresh = await demo.command("/wellness/answers", { question_id: target.id, value, schema_version: current.schema_version, base_wellness_revision: current.revision });
+        // Each save moves the profile version on: send the next one from the latest session.
+        fresh = await demo.command("/wellness/answers", { question_id: target.id, value, schema_version: current.schema_version, base_wellness_revision: current.revision }, "POST", fresh ?? session);
         if (!fresh) return;
         current = wellnessOf(fresh)!;
       }
@@ -182,7 +190,8 @@ function DemoWorkspace() {
     const message = text;
     // Grouped intake: the text may answer every question in the group, and more.
     const group = isFreeTextBatch(survey.intake?.batch) ? survey.intake!.batch! : undefined;
-    const prompt = group ? (group.kind === "opening" ? intakeBatchText(group) : undefined) : q.text;
+    // The opening greeting stays in the history as the Advisor's first message.
+    const prompt = group ? (group.kind === "opening" ? t("openingGreeting") : undefined) : q.text;
     setOutgoing({ text: message, prompt });
     try {
       const failedCallId = session?.input_review?.status === "fallback" ? session.input_review.call_id : undefined;

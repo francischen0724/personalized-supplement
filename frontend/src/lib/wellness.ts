@@ -9,7 +9,17 @@ export type WellnessQuestion = {
 };
 export type ReportItem = { title: string; text: string; source: string };
 /** A question as asked in grouped intake. */
-export type IntakeQuestion = WellnessQuestion & { short?: string; group?: string; primary?: boolean; retry?: boolean; asked_about?: boolean; skipped?: boolean; explain?: string };
+export type IntakeQuestion = WellnessQuestion & { short?: string; group?: string; primary?: boolean; retry?: boolean; asked_about?: boolean; skipped?: boolean; explain?: string;
+  /** Asked last round but not mentioned in the answer. */
+  missed?: boolean };
+
+/** A short "how to answer" hint for a question in the round checklist. */
+export function answerHint(question: IntakeQuestion): string {
+  if (question.kind === "number") return `说个数字${question.unit ? `（${question.unit}）` : ""}`;
+  // "都不是 / 不适用" are fallbacks, not examples of an answer.
+  const labels = Object.entries(question.options).filter(([key]) => key !== "none" && key !== "not_applicable").map(([, label]) => label);
+  return labels.length > 3 ? `${labels.slice(0, 3).join(" / ")} …` : labels.join(" / ");
+}
 /** An optional topic offered after the first pack; "advisor" topics talk to the Advisor. */
 export type RefineTopic = { id: string; kind: "advisor" | "goals" | "questions"; label: string; hint: string; prompt: string; total: number; remaining: number };
 /**

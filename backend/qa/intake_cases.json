@@ -1212,6 +1212,122 @@
           }
         }
       ]
+    },
+    {
+      "id": "c36_no_sex_from_partner_words",
+      "turns": [
+        {
+          "say": "我24岁，男朋友天天给我塞垃圾食品，我想改善睡眠",
+          "expect": {
+            "saved": {
+              "age": 24,
+              "goals": [
+                "sleep"
+              ]
+            },
+            "not_saved": [
+              "sex",
+              "pregnancy_lactation_status"
+            ]
+          },
+          "note": "A boyfriend says nothing about the user's own sex; pregnancy stays unknown."
+        }
+      ]
+    },
+    {
+      "id": "c37_fish_once_a_week_is_one_to_two",
+      "turns": [
+        {
+          "say": "我30岁，平时荤素均衡，一周吃一次鱼",
+          "expect": {
+            "saved": {
+              "age": 30,
+              "diet_habit": "balanced",
+              "fish_frequency": "one_to_two"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c38_fish_before_diet_is_kept_until_diet",
+      "turns": [
+        {
+          "say": "我24岁女生",
+          "expect": {
+            "saved": {
+              "age": 24,
+              "sex": "1"
+            }
+          }
+        },
+        {
+          "say": "我一周最多吃一次鱼",
+          "mock_extra": {
+            "fish_frequency": "one_to_two"
+          },
+          "expect": {
+            "not_saved": [
+              "fish_frequency"
+            ],
+            "outcome": {
+              "kept_for_later": [
+                "吃鱼频率"
+              ]
+            }
+          }
+        },
+        {
+          "say": "平时吃肉比较多",
+          "expect": {
+            "saved": {
+              "diet_habit": "meat",
+              "fish_frequency": "one_to_two"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "c39_neck_goal_and_wish_not_covered",
+      "turns": [
+        {
+          "say": "我30岁，我想改善的主要是颈椎不好，然后还希望性欲旺盛",
+          "mock_asks": [
+            [
+              null,
+              "unsupported"
+            ]
+          ],
+          "expect": {
+            "saved": {
+              "age": 30
+            },
+            "contains": {
+              "goals": [
+                "bone"
+              ]
+            },
+            "outcome_nonempty": [
+              "not_covered"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "c40_plant_food_eaten_little_is_low",
+      "turns": [
+        {
+          "say": "我30岁，蔬菜水果和全谷物吃得不多",
+          "expect": {
+            "saved": {
+              "age": 30,
+              "plant_food_frequency": "low"
+            }
+          }
+        }
+      ]
     }
   ]
 }

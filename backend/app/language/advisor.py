@@ -86,11 +86,39 @@ def first_json(payload):
     return data
 
 
+# Words that state the user's own sex, and partner words that must not count as that.
+SEX_WORDS = ("男", "女", "male", "female", "man", "woman", "boy", "girl")
+PARTNER_WORDS = (
+    "男朋友", "女朋友", "男友", "女友", "男票", "女票", "老公", "老婆", "丈夫", "妻子",
+    "boyfriend", "girlfriend", "husband", "wife",
+)
+
+
+def sex_stated(quote, text):
+    """The quote states the user's own sex: a sex word outside any partner word.
+
+    "男" quoted from "男朋友" does not count, nor does a bare "我".
+    """
+    quote, text = quote.lower(), text.lower()
+    partner_spans = [
+        (m.start(), m.end()) for word in PARTNER_WORDS for m in re.finditer(re.escape(word), text)
+    ]
+    starts = [m.start() for m in re.finditer(re.escape(quote), text)] if quote else []
+    if starts and all(
+        any(a <= start and start + len(quote) <= b for a, b in partner_spans) for start in starts
+    ):
+        return False
+    evidence = quote
+    for word in PARTNER_WORDS:
+        evidence = evidence.replace(word, "")
+    return any(word in evidence for word in SEX_WORDS)
+
+
 class UserQuestion(Contract):
     """Something the user asked (or was unsure about) inside an answering message."""
 
     question_id: str | None
-    kind: Literal["meaning", "options", "uncertain", "decline", "other"]
+    kind: Literal["meaning", "options", "uncertain", "decline", "other", "unsupported"]
     quote: str
 
 
@@ -108,7 +136,7 @@ class AdvisorOutput(Contract):
 class AdvisorPrompt(ExtractionPrompt):
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.version = "advisor-intent-v1.20"
+        self.version = "advisor-intent-v1.22"
         self.schema = AdvisorOutput.model_json_schema()
         self.schema["required"].append("wellness_answer")
         self.schema["properties"]["wellness_answer"].pop("default", None)
@@ -215,6 +243,14 @@ check_budget=true 时同时补查本句明确提出的预算和每日数量限�
 这些 focus 题各返回 ["none"]；这句泛指的“都没有”不能推广到不在 focus 中的题。
 但用户逐项点名说的（如“不过敏，没被诊断过缺什么，也没吃补剂”）不是泛指：
 不在 focus 中也要给每一项各输出 ["none"]。
+不能从伴侣称呼（男朋友 / 女朋友 / 老公 / 老婆）、名字或语气推断性别；没明说就不返回 sex，
+也不返回 pregnancy_lactation_status。
+吃鱼“一周一次 / 每周一次 / 一周最多一次”是 one_to_two（每周 1–2 次），只有“不到一周一次 / 很少 /
+几乎不吃”才是 less_than_weekly。蔬果和全谷物“吃得不多 / 很少吃”是 low（很少）。
+用户说的想改善的方面不在任何 goals 选项里（如“性欲旺盛”），不要硬塞进 goals，
+在 user_questions 里记一条 kind=unsupported、question_id=null、quote=原话。
+unsupported 只用于“想改善 / 希望”这类愿望；用户的提问（“鱼油对睡眠有用吗？”“推荐什么？”）
+一律是 kind=other，不是 unsupported。
 用户说明自己是男性时，同时返回 sex 和 pregnancy_lactation_status=not_applicable，
 两项的 quote 都用表示性别的原话（如“男”）；即使用户没提怀孕也要返回这一项；
 女性说“没怀孕也没哺乳/都没有”时 pregnancy_lactation_status=none，属于明确回答。
@@ -1286,19 +1322,47 @@ class AdvisorService:
             {c.question_id: c for c in output.wellness_answers if c.question_id in order}.values(),
             key=lambda c: order[c.question_id],
         )
+        # Sex must be said, not guessed: the quote needs a sex word once partner words are
+        # taken out ("男朋友天天给我……" or a bare "我" is no evidence). Asked instead.
+        sex_item = next((c for c in candidates if c.question_id == "sex"), None)
+        if sex_item is not None and sex_item.value in {"0", "1"}:
+            if not sex_stated(sex_item.quote, text):
+                candidates = [c for c in candidates if c is not sex_item]
+                dropped["sex"] = "no_sex_word_in_quote"
+        # "不适用" for pregnancy only follows a stated male sex, never a guess (for example
+        # from "男朋友"); unknown safety information stays unknown.
+        stated_sex = next(
+            (c.value for c in candidates if c.question_id == "sex" and c.status == "known"),
+            effective_answers(state).get("sex"),
+        )
+        if stated_sex != "0" and any(
+            c.question_id == "pregnancy_lactation_status" and c.value == "not_applicable"
+            for c in candidates
+        ):
+            candidates = [
+                c
+                for c in candidates
+                if not (
+                    c.question_id == "pregnancy_lactation_status" and c.value == "not_applicable"
+                )
+            ]
+            dropped["pregnancy_lactation_status"] = "not_applicable_needs_male"
         version = state.profile.version
         recorded, unclear, conflicts = [], [], []
         # Questions the user asked about (what it means, how to answer, unsure): they are
         # explained from config, not counted as unclear or skipped, and their hints open.
         asked_about = {}
         for item in output.user_questions:
-            if item.question_id in sources and item.kind not in {"other", "decline"}:
+            if item.question_id in sources and item.kind not in {"other", "decline", "unsupported"}:
                 asked_about.setdefault(item.question_id, item.kind)
         other_questions = [
             item.quote
             for item in output.user_questions
-            if item.kind == "other" or (item.kind != "decline" and item.question_id not in sources)
+            if item.kind == "other"
+            or (item.kind not in {"decline", "unsupported"} and item.question_id not in sources)
         ]
+        # Wishes outside the demo's directions ("性欲旺盛"): said back, never saved.
+        not_covered = [item.quote for item in output.user_questions if item.kind == "unsupported"]
         declines = [item for item in output.user_questions if item.kind == "decline"]
         schema = schema_for(state)
         intake_config = schema.get("intake") or {}
@@ -1417,8 +1481,17 @@ class AdvisorService:
             if previous is not None:
                 changed.append((question, candidate.value, previous))
         # Still not applicable after everything this message saved: a goal the user did
-        # not choose, or a question that waits for another answer.
-        not_applicable = [sources[c.question_id] for c in pending]
+        # not choose (reported), or a question that waits for another answer (kept for
+        # later and saved once that answer is in).
+        not_applicable, kept_for_later = [], []
+        for c in pending:
+            question = sources[c.question_id]
+            if question.get("goal") or c.status != "known" or c.value is None:
+                not_applicable.append(question)
+            else:
+                state.wellness_deferred[c.question_id] = c.value
+                kept_for_later.append(question)
+        recorded.extend(self._apply_deferred(work, state, request_id, text))
         recheck = []
         if not new_person:
             follow = self._pregnancy_follows_sex(work, state, output, request_id, text)
@@ -1593,7 +1666,13 @@ class AdvisorService:
                 f"如果也想改善{label}，告诉我就会记下。"
             )
         if waiting:
-            parts.append("「" + "」「".join(waiting) + "」要等前面的信息确认后再记。")
+            parts.append("「" + "」「".join(waiting) + "」还不太明确，下面再问一次。")
+        if kept_for_later:
+            kept = "」「".join(short(q) for q in kept_for_later)
+            parts.append(f"「{kept}」先记着，相关的问题答完就一起保存。")
+        if not_covered:
+            covered = "」「".join(not_covered)
+            parts.append(f"你提到的「{covered}」这个 Demo 暂时不涉及，先从其他方面帮你看。")
         if new_person:
             parts.append(
                 "这次的信息和之前记录的差别很大，是另一位用户吗？"
@@ -1712,6 +1791,8 @@ class AdvisorService:
             ],
             "budget_not_changed": bool(output.budget),
             "recheck_after_sex_change": [short(q) for q in recheck],
+            "kept_for_later": [short(q) for q in kept_for_later],
+            "not_covered": not_covered,
             "confirm_together": [
                 [short(sources[qid]), short(sources[partner])] for qid, partner in held_together
             ],
@@ -1734,6 +1815,32 @@ class AdvisorService:
                 for q in recheck
             ],
         )
+
+    def _apply_deferred(self, work, state, request_id, text):
+        """Save answers that were said before the question they depend on applied."""
+        from app.services.wellness import _possible
+
+        saved = []
+        sources = {q["id"]: q for q in schema_for(state)["questions"]}
+        for qid, value in list(state.wellness_deferred.items()):
+            answers = effective_answers(state)
+            question = next((q for q in eligible_questions(state) if q["id"] == qid), None)
+            if qid in answers:
+                state.wellness_deferred.pop(qid)
+            elif question is not None:
+                state.wellness_deferred.pop(qid)
+                try:
+                    validate_answer(question, value)
+                except ServiceError:
+                    continue
+                self.service.apply_wellness_answer(
+                    work, state, question, value, request_id, source="free_text", raw_text=text
+                )
+                saved.append((question, value, None))
+            elif qid in sources and not _possible(sources[qid], answers):
+                # The answer it waited for rules it out (e.g. fish for a vegan).
+                state.wellness_deferred.pop(qid)
+        return saved
 
     def _pregnancy_follows_sex(self, work, state, output, request_id, text):
         """Keep pregnancy / lactation consistent with sex stated in this message.

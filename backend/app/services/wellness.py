@@ -909,6 +909,8 @@ def intake_state(state, answers=None, questions=None):
                         "retry": bool(unclear.get(q["id"], 0)),
                         "asked_about": q["id"] in state.intake_asked_about,
                         "skipped": q["id"] in skipped,
+                        # Asked last round but not mentioned: the chat reminds what is left.
+                        "missed": bool(ignored.get(q["id"], 0)),
                     }
                     for q in items
                 ],
@@ -1011,6 +1013,10 @@ def refine_topics(state, answers=None, questions=None):
             label, prompt = topic["label"], topic["prompt"]
         if kind != "advisor" and not ids:
             continue
+        if topic.get("hint_from_questions"):
+            # "前列腺、泌尿方面" only for whom both apply: the hint names what is asked.
+            shorts = {q["id"]: q.get("short") or q["text"] for q in questions}
+            topic = {**topic, "hint": "、".join(shorts[qid] for qid in ids if qid in shorts)}
         result.append(
             {
                 **topic,

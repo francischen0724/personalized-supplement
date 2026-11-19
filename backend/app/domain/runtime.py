@@ -130,6 +130,9 @@ class SessionRecord(BaseModel):
     intake_style: str | None = None
     # Optional questions the user said they do not want to answer; not asked again.
     wellness_declined: list[str] = Field(default_factory=list)
+    # Grouped intake: answers said before the question they depend on applies ("一周吃一次
+    # 鱼" before the diet is known). Saved once it applies, dropped if it never can.
+    wellness_deferred: dict[str, JsonValue] = Field(default_factory=dict)
 
 
 class Command(Contract):
@@ -148,6 +151,12 @@ class WellnessAnswerRequest(Command):
     schema_version: str
     question_id: str
     value: JsonValue
+
+
+class SpeechRequest(Contract):
+    """Read-aloud: the Advisor text to speak. Nothing is saved."""
+
+    text: str = Field(min_length=1, max_length=1200)
 
 
 class TranscriptView(Contract):

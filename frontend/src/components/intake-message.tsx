@@ -6,6 +6,27 @@ import { fieldValue } from "@/lib/display";
 
 export const INTAKE_INTRO = "你好，我是 ABL Advisor。\n我会问几个关于饮食、作息和目标的问题，一起了解适合你的模拟营养方案。";
 
+/**
+ * Advisor text that writes itself out from left to right, like a reply being typed.
+ * Used for questions the server words itself (the opening, a round asked after a
+ * switch); replies from the language model already stream in.
+ */
+export function TypedText({ text, className, speed = 32, maxDuration = 2200 }: { text: string; className?: string; speed?: number; maxDuration?: number }) {
+  const [length, setLength] = useState(0);
+  useEffect(() => {
+    if (!window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setLength(text.length); return; }
+    setLength(0);
+    const start = performance.now(), duration = Math.min(maxDuration, text.length * speed);
+    const timer = window.setInterval(() => {
+      const next = Math.min(text.length, Math.ceil(text.length * (performance.now() - start) / duration));
+      setLength(next);
+      if (next === text.length) window.clearInterval(timer);
+    }, 24);
+    return () => window.clearInterval(timer);
+  }, [text, speed, maxDuration]);
+  return <p className={className} aria-label={text}><span aria-hidden="true">{text.slice(0, length)}{length < text.length && <span className="typing-cursor"/>}</span></p>;
+}
+
 // Deterministic question presentation; natural answers use the separate provider stream.
 export function RevealedQuestion({ text, opening = false }: { text: string; opening?: boolean }) {
   const full = opening ? `${INTAKE_INTRO}\n\n先从这里开始：${text}` : text;

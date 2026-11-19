@@ -31,6 +31,7 @@ from app.domain.runtime import (
     RejectProposalRequest,
     RunView,
     SessionView,
+    SpeechRequest,
     TranscriptView,
     WellnessAnswerRequest,
     WellnessConflictRequest,
@@ -41,6 +42,7 @@ from app.language.answers import AnswerProvider, AnswerService
 from app.language.prompt import ExtractionPrompt
 from app.language.providers import LanguageSettings, OpenAIProvider, build_provider
 from app.language.service import LanguageService
+from app.language.speech import OpenAISpeaker
 from app.language.transcription import (
     AUDIO_TYPES,
     MAX_AUDIO_BYTES,
@@ -71,6 +73,7 @@ def create_app(
     advisor_provider=None,
     answer_provider=None,
     transcriber=None,
+    speaker=None,
 ) -> FastAPI:
     """uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000"""
     default_db = Path(__file__).resolve().parents[1] / "artifacts" / "demo.sqlite"
@@ -119,6 +122,10 @@ def create_app(
                 if configuration.provider == "mock"
                 else OpenAITranscriber(configuration.api_key)
             )
+            # Read-aloud: OpenAI voice with the real provider; the browser reads in mock mode.
+            application.state.speaker = speaker or (
+                None if configuration.provider == "mock" else OpenAISpeaker(configuration.api_key)
+            )
             yield
         finally:
             if adapter is not None:
@@ -127,9 +134,10 @@ def create_app(
                 advisor_adapter.close()
             if answer_adapter is not None:
                 await answer_adapter.close()
-            closing = getattr(getattr(application.state, "transcriber", None), "close", None)
-            if closing:
-                closing()
+            for name in ("transcriber", "speaker"):
+                closing = getattr(getattr(application.state, name, None), "close", None)
+                if closing:
+                    closing()
             repository.close()
 
     application = FastAPI(
@@ -157,6 +165,10 @@ def create_app(
             "model": adapter.model,
             "transcription_provider": request.app.state.transcriber.name,
             "transcription_model": request.app.state.transcriber.model,
+            "speech_provider": speaker.name
+            if (speaker := request.app.state.speaker)
+            else "browser",
+            "speech_model": speaker.model if speaker else None,
         }
 
     @application.get("/api/config")
@@ -238,6 +250,20 @@ def create_app(
         if result.reason_code:
             raise ServiceError(502, result.reason_code, "没听清，可以再说一次，或者直接打字。")
         return TranscriptView(text=result.text, provider=transcriber.name, model=result.model)
+
+    @application.post("/api/sessions/{session_id}/speech")
+    async def speech(session_id: str, body: SpeechRequest, request: Request):
+        """Read an Advisor reply aloud: MP3 out, nothing saved."""
+        request.app.state.service.get(session_id)
+        speaker = request.app.state.speaker
+        if speaker is None:
+            raise ServiceError(409, "SPEECH_IN_BROWSER", "演示模式由浏览器朗读。")
+        result = await run_in_threadpool(speaker.speak, body.text)
+        if result.reason_code:
+            raise ServiceError(502, result.reason_code, "暂时读不出来，可以稍后再试。")
+        return Response(
+            content=result.audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"}
+        )
 
     @application.post("/api/sessions/{session_id}/wellness/decline", response_model=SessionView)
     def decline_wellness(session_id: str, body: WellnessDeclineRequest, request: Request):
