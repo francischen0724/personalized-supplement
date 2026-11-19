@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Leaf, Send, RefreshCw } from "lucide-react";
+import { Check, Leaf, Mic, Send, RefreshCw, X } from "lucide-react";
 import demos from "@/lib/demo-data.json";
 import type { ActiveQuestion, Config, Constraints, FieldSpec, FormValue, Health, RecommendationRun, RunView, SessionView } from "@/lib/types";
 import { assessmentScreen } from "@/lib/view";
@@ -14,6 +14,15 @@ import { frozenProductNames, PlanDownloads } from "./daily-plan";
 import { DataNotice, Eyebrow } from "./shared";
 import { INTAKE_INTRO, RevealedQuestion } from "./intake-message";
 import { MedicationPicker } from "./medication-picker";
+import { transcribe, useVoiceRecorder, voiceSupported, VoiceError, WAVE_BARS } from "@/lib/voice";
+
+/** Live waveform while recording: recent loudness as bars, newest on the right. */
+function Waveform({ levels }: { levels: number[] }) {
+  const bars = [...Array(Math.max(0, WAVE_BARS - levels.length)).fill(0), ...levels];
+  return <div className="composer-wave" role="img" aria-label="正在录音，波形显示音量">
+    {bars.map((level, index) => <span key={index} style={{ height: `${Math.max(8, Math.round(level * 100))}%` }}/>)}
+  </div>;
+}
 
 import type { Conversation } from "@/lib/conversation";
 export type { Conversation } from "@/lib/conversation";
@@ -97,9 +106,53 @@ export function AdvisorModeNotice({ health }: { health: Health }) {
   return <details className="advisor-mode-notice"><summary>{health.language_provider === "mock" ? "演示信息" : "AI 与数据说明"}</summary><DataNotice health={health}/></details>;
 }
 
-export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, blockedReason, field, enteringNames = false, onCancelNames, error, placeholder }: {
+/**
+ * Tap to speak, tap ✓ to turn it into text in the input box (like ChatGPT dictation).
+ * The text is only put in the box: the user reads or edits it, then sends it as usual.
+ */
+function VoiceInput({ sessionId, disabled, text, onChange, onFocus }: { sessionId: string; disabled: boolean; text: string; onChange: (value: string) => void; onFocus: () => void }) {
+  const [error, setError] = useState("");
+  const latest = useRef(text);
+  latest.current = text;
+  const voice = useVoiceRecorder(() => void done());
+  const [supported, setSupported] = useState(false);
+  useEffect(() => { setSupported(voiceSupported()); }, []);
+  async function begin() {
+    setError("");
+    try { await voice.start(); } catch { setError("需要允许使用麦克风才能语音输入，也可以直接打字。"); voice.setState("idle"); }
+  }
+  async function done() {
+    const audio = await voice.finish();
+    if (!audio) { voice.setState("idle"); return; }
+    voice.setState("transcribing");
+    try {
+      const words = await transcribe(sessionId, audio);
+      if (words) { onChange(latest.current.trim() ? `${latest.current.trim()} ${words}` : words); onFocus(); }
+      else setError("没听清，可以再说一次，或者直接打字。");
+    } catch (failure) {
+      setError(failure instanceof VoiceError ? failure.message : "没听清，可以再说一次，或者直接打字。");
+    } finally { voice.setState("idle"); }
+  }
+  if (!supported) return null;
+  const clock = `${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, "0")}`;
+  return <div className={`composer-voice ${voice.state === "recording" ? "recording" : ""}`}>
+    {voice.state === "idle" && <button type="button" className="composer-mic" aria-label="语音输入" title="语音输入" disabled={disabled} onClick={() => void begin()}><Mic size={19}/></button>}
+    {voice.state === "recording" && <div className="composer-recording" role="status">
+      <button type="button" className="composer-mic" aria-label="取消录音" title="取消" onClick={() => voice.cancel()}><X size={17}/></button>
+      <Waveform levels={voice.levels}/>
+      <span className="composer-clock" aria-label={`正在听，已录 ${clock}`}>{clock}</span>
+      <button type="button" className="composer-mic confirm" aria-label="完成，转成文字" title="完成" onClick={() => void done()}><Check size={17}/></button>
+    </div>}
+    {voice.state === "transcribing" && <span className="composer-recording" role="status">正在转成文字…</span>}
+    {error && <span className="composer-voice-error" role="alert">{error}</span>}
+  </div>;
+}
+
+export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, blockedReason, field, enteringNames = false, onCancelNames, error, placeholder, voiceSessionId }: {
   health: Health; text: string; onChange: (value: string) => void; onSubmit: () => void;
   disabled: boolean; blockedReason?: string; field?: FieldSpec; enteringNames?: boolean; onCancelNames?: () => void; error?: string; placeholder?: string;
+  /** Shows the voice button; its text fills the box and is sent like typing. */
+  voiceSessionId?: string;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { if (input.current) { input.current.style.height = "auto"; input.current.style.height = `${Math.min(input.current.scrollHeight, 120)}px`; } }, [text]);
@@ -108,10 +161,11 @@ export function AdvisorComposer({ health, text, onChange, onSubmit, disabled, bl
     <div className="composer-input-row">
       <label className="sr-only" htmlFor="advisor-message">给 ABL Advisor 发消息</label>
       <textarea ref={input} id="advisor-message" rows={1} maxLength={20000} value={text} disabled={disabled || Boolean(blockedReason)} onChange={e => onChange(e.target.value)} placeholder={blockedReason || placeholder || chatPlaceholder(field, enteringNames)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!disabled && !blockedReason && text.trim()) onSubmit(); } }}/>
+      {voiceSessionId && !enteringNames && <VoiceInput sessionId={voiceSessionId} disabled={disabled || Boolean(blockedReason)} text={text} onChange={onChange} onFocus={() => input.current?.focus()}/>}
       <button className="composer-send" aria-label="发送" title="发送" disabled={disabled || Boolean(blockedReason) || !text.trim()} onClick={onSubmit}><Send size={21}/></button>
     </div>
     {error && <p className="composer-error" role="alert">{error}</p>}
-    <div className="composer-footer">{!blockedReason && health.language_provider === "openai" && <p className="composer-data-note">回答由 AI 理解，请勿输入不必要的敏感信息。</p>}<AdvisorModeNotice health={health}/></div>
+    <div className="composer-footer">{!blockedReason && health.language_provider === "openai" && <p className="composer-data-note">回答由 AI 理解，请勿输入不必要的敏感信息。{voiceSessionId && health.transcription_provider === "openai" && "语音会发给 AI 服务转成文字，录音不保存。"}</p>}<AdvisorModeNotice health={health}/></div>
     {health.language_provider === "mock" && <details className="mock-examples"><summary>试试示例描述</summary><div>{demos.mockExamples.map(example => <button key={example.id} disabled={disabled} onClick={() => onChange(example.text)}>{example.text}</button>)}</div></details>}
   </div></section>;
 }

@@ -44,6 +44,8 @@ function DemoWorkspace() {
   const demo = useDemo();
   const answer = useAnswer(demo.refresh);
   const { session, config, health, busy, uncertain, error } = demo;
+  // Shown under the question in the standard questionnaire instead of the page banner.
+  const answerProblem = ["ANSWER_CONTRADICTS", "CORE_REQUIRED"].includes(demo.errorCode) ? error : "";
   const [mode, setMode] = useState<Mode>("home");
   const [text, setText] = useState("");
   const [wellnessAdvance, setWellnessAdvance] = useState(0);
@@ -246,6 +248,19 @@ function DemoWorkspace() {
       if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
     }
   }
+  // The standard questionnaire picks a topic without a chat reply, and "不想回答"
+  // follows the same rule as the chat (optional questions only).
+  async function selectFormTopic(topic: string | null) {
+    if (disabled || !session) return;
+    const fresh = await demo.command("/wellness/refine", { topic });
+    if (fresh) setWellnessAdvance(v => v + 1);
+  }
+  async function declineWellness(q: WellnessQuestion) {
+    const survey = session ? wellnessOf(session) : undefined;
+    if (disabled || !survey) return;
+    const fresh = await demo.command("/wellness/decline", { question_id: q.id, schema_version: survey.schema_version, base_wellness_revision: survey.revision });
+    if (fresh) setWellnessAdvance(v => v + 1);
+  }
   async function undoChanges() {
     if (disabled || !session?.advisor_reply) return;
     const fresh = await demo.command("/advisor/undo", { reply_id: session.advisor_reply.id });
@@ -410,7 +425,7 @@ function DemoWorkspace() {
 
   return <div className={mode === "home" ? "app-shell home-shell" : "app-shell"}><a className="skip-link" href="#main-content">跳转到主要内容</a><header className="site-header"><button className="brand" aria-label="ABL，返回首页" onClick={() => go("home")} disabled={disabled}><span className="brand-icon"><Leaf size={23}/></span><strong>ABL</strong><span className="brand-en">WELLNESS ADVISOR</span></button><div className="header-right"><span className="demo-badge"><span/>{s("demoBadge")}</span><a href="#about-demo">{s("aboutDemo")}<ArrowUpRight size={14}/></a><LanguageSwitch/></div></header>
     <main id="main-content" ref={mainRef} tabIndex={-1}>
-      {(error || localError) && <div className="global-error" role="alert"><p>{error || localError}</p>{uncertain ? <><p className="helper">操作可能已到达服务端。重试将使用同一请求编号，避免重复执行。</p><button className="button secondary small" disabled={busy} onClick={async () => { const fresh = await demo.retry(); if (fresh) go("assessment"); }}>重试并确认操作</button></> : <button className="text-button" disabled={busy} onClick={() => { setLocalError(""); if (config && session) void demo.refresh(); else void demo.initialize(); }}><RefreshCw size={15}/>重新连接 / 同步进度</button>}</div>}
+      {((error && !answerProblem) || localError) && <div className="global-error" role="alert"><p>{error || localError}</p>{uncertain ? <><p className="helper">操作可能已到达服务端。重试将使用同一请求编号，避免重复执行。</p><button className="button secondary small" disabled={busy} onClick={async () => { const fresh = await demo.retry(); if (fresh) go("assessment"); }}>重试并确认操作</button></> : <button className="text-button" disabled={busy} onClick={() => { setLocalError(""); if (config && session) void demo.refresh(); else void demo.initialize(); }}><RefreshCw size={15}/>重新连接 / 同步进度</button>}</div>}
       {demo.loading ? <div className="loading-page"><Busy text="正在连接你的营养探索空间…"/></div> : !config || !health ? <section className="surface offline-card"><h1>暂时无法连接演示服务</h1><p className="lead">请确认后端服务已启动，然后重试。</p><button className="button primary" onClick={() => void demo.initialize()}>重新连接<RefreshCw size={17}/></button></section> : mode === "home" ? <>
         <HomeView disabled={disabled} hasSession={Boolean(session)} onStart={experience => void begin("assessment", experience)} onContinue={() => go("assessment")}/>
       </> : session ? <div className={mode === "report" || mode === "checkout" ? "report-workspace" : entryMode === "ai" ? "advisor-workspace persona-intake" : "standard-workspace standard-intake"}>
@@ -419,8 +434,8 @@ function DemoWorkspace() {
           info={<>{wellnessOf(session) ? (wellnessOf(session)!.questions.some(q => q.id in wellnessOf(session)!.answers) ? <dl className="known-answers">{wellnessOf(session)!.questions.filter(q => q.id in wellnessOf(session)!.answers).map(q => <div key={q.id}><dt>{q.text}</dt><dd>{wellnessAnswerLabel(q, wellnessOf(session)!.answers[q.id])}</dd></div>)}</dl> : <p className="muted">{s("noAnswers")}</p>) : <ProfileSummary session={session} config={config}/>}<button className="button secondary small profile-edit" disabled={disabled} onClick={() => go("edit")}>{s("editInfo")}</button></>}/>
         {session.configuration_changed && <div className="notice amber">演示配置已变化。请返回首页开始新的评估，历史记录仍会保留。</div>}
         {mode === "checkout" ? <Checkout run={run} onBack={() => go("report")} onDone={() => go("home")}/>
-        : mode === "report" ? <NutritionReport labelNote={labelNote} onConfirmLabels={ids => void confirmLabels(ids)} onRefine={topic => { rememberEntry(session.assessment.session_id, "ai"); go("assessment"); if (wellnessOf(session)?.intake?.refine) void selectTopic(topic); }} onCheckout={() => go("checkout")} cartRequest={cartRequest} session={session} config={config} run={run} disabled={disabled} onChat={() => { rememberEntry(session.assessment.session_id, "ai"); go(wellnessOf(session)?.complete ? "chat" : "assessment"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
-        : mode === "assessment" && !session.pending_proposal && session.advisor_reply?.kind !== "budget" ? <StandardQuestionnaire key={session.assessment.session_id} session={session} disabled={disabled || Boolean(session.input_review) || session.advisor_reply?.proposed_wellness_value != null} advanceKey={wellnessAdvance} onAnswer={answerWellness} onFinish={() => void openReport()} onOpenPack={() => void openPack()}
+        : mode === "report" ? <NutritionReport labelNote={labelNote} onConfirmLabels={ids => void confirmLabels(ids)} onRefine={topic => { go("assessment"); if (!wellnessOf(session)?.intake?.refine) return; if (entryMode === "standard") void selectFormTopic(topic); else { rememberEntry(session.assessment.session_id, "ai"); void selectTopic(topic); } }} onCheckout={() => go("checkout")} cartRequest={cartRequest} session={session} config={config} run={run} disabled={disabled} onChat={() => { rememberEntry(session.assessment.session_id, "ai"); go(wellnessOf(session)?.complete ? "chat" : "assessment"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
+        : mode === "assessment" && !session.pending_proposal && session.advisor_reply?.kind !== "budget" ? <StandardQuestionnaire key={session.assessment.session_id} session={session} disabled={disabled || Boolean(session.input_review) || session.advisor_reply?.proposed_wellness_value != null} advanceKey={wellnessAdvance} onAnswer={answerWellness} onFinish={() => void openReport()} onOpenPack={() => void openPack()} onTopic={topic => void selectFormTopic(topic)} onDecline={q => void declineWellness(q)} answerError={answerProblem}
           conversation={entryMode === "ai" ? renderQuestionAssistant : undefined}
           assistant={session.input_review || session.advisor_reply?.proposed_wellness_value != null ? (q, survey) => renderQuestionAssistant(q, survey) : undefined}/>
         : <div className={`advisor-layout chat-layout ${showPlan ? "" : "assessment-only"}`}><section className="advisor-conversation" aria-label="Advisor 对话" id="advisor-dialog">
@@ -449,7 +464,7 @@ function DemoWorkspace() {
         : screen === "incomplete" ? <section className="surface state-card"><div className="icon-bubble"><ClipboardList size={29}/></div><Eyebrow>进度已保留</Eyebrow><h1>还需要一些信息，<br/>才能继续生成方案。</h1><p className="lead">未回答的内容会保持未知。你可以继续测评，或直接补充信息。</p>{(session.assessment.unresolved_safety_fields || []).length > 0 && <p className="notice subtle">待确认：{(session.assessment.unresolved_safety_fields || []).map(id => config.fields.fields.find(f => f.id === id)?.label || id).join("、")}</p>}<div className="actions"><button className="button primary" disabled={disabled} onClick={() => void send("/resume", {}, "POST", "继续测评。")}>继续测评<Arrow/></button><button className="button secondary" disabled={disabled} onClick={() => go("edit")}>补充我的信息</button></div></section>
         : <section className="surface"><h1>正在同步评估状态</h1><button className="button secondary" disabled={disabled} onClick={() => void demo.refresh()}>刷新进度</button></section>}
             </div>
-          </div></div>{entryMode === "ai" && <AdvisorComposer health={health} text={text} error={chatError} onChange={value => { setText(value); setChatError(""); }} disabled={disabled} blockedReason={chatBlocked} field={currentField} enteringNames={enteringNames} onCancelNames={() => setNamesQuestion(undefined)} onSubmit={() => void submitChat()}/>}{entryMode !== "ai" && <AdvisorModeNotice health={health}/>}
+          </div></div>{entryMode === "ai" && <AdvisorComposer voiceSessionId={session.assessment.session_id} health={health} text={text} error={chatError} onChange={value => { setText(value); setChatError(""); }} disabled={disabled} blockedReason={chatBlocked} field={currentField} enteringNames={enteringNames} onCancelNames={() => setNamesQuestion(undefined)} onSubmit={() => void submitChat()}/>}{entryMode !== "ai" && <AdvisorModeNotice health={health}/>}
         </section>{showPlan && <AdvisorSidebar session={session} config={config} run={run} prior={prior} uncertain={uncertain} disabled={disabled} onEdit={() => go("edit")} onCheckout={() => go("checkout")}/>}</div>}
       </div> : <section className="surface offline-card"><h1>先开始一次评估吧</h1><button className="button primary" onClick={() => go("home")}>返回首页</button></section>}
     </main>

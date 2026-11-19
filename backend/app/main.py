@@ -31,14 +31,23 @@ from app.domain.runtime import (
     RejectProposalRequest,
     RunView,
     SessionView,
+    TranscriptView,
     WellnessAnswerRequest,
     WellnessConflictRequest,
+    WellnessDeclineRequest,
 )
 from app.language.advisor import AdvisorPrompt, AdvisorService, MockAdvisorProvider
 from app.language.answers import AnswerProvider, AnswerService
 from app.language.prompt import ExtractionPrompt
 from app.language.providers import LanguageSettings, OpenAIProvider, build_provider
 from app.language.service import LanguageService
+from app.language.transcription import (
+    AUDIO_TYPES,
+    MAX_AUDIO_BYTES,
+    MockTranscriber,
+    OpenAITranscriber,
+    vocabulary,
+)
 from app.plan_export import plan_csv
 from app.repository import ServiceError, SQLiteRepository
 from app.service import AssessmentService
@@ -61,6 +70,7 @@ def create_app(
     provider=None,
     advisor_provider=None,
     answer_provider=None,
+    transcriber=None,
 ) -> FastAPI:
     """uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000"""
     default_db = Path(__file__).resolve().parents[1] / "artifacts" / "demo.sqlite"
@@ -103,6 +113,12 @@ def create_app(
             application.state.advisor = AdvisorService(service, advisor_adapter, advisor_prompt)
             answer_adapter = answer_provider or AnswerProvider(configuration)
             application.state.answers = AnswerService(service, answer_adapter)
+            # Voice follows the language provider: mock stays offline, never a silent switch.
+            application.state.transcriber = transcriber or (
+                MockTranscriber()
+                if configuration.provider == "mock"
+                else OpenAITranscriber(configuration.api_key)
+            )
             yield
         finally:
             if adapter is not None:
@@ -111,6 +127,9 @@ def create_app(
                 advisor_adapter.close()
             if answer_adapter is not None:
                 await answer_adapter.close()
+            closing = getattr(getattr(application.state, "transcriber", None), "close", None)
+            if closing:
+                closing()
             repository.close()
 
     application = FastAPI(
@@ -136,6 +155,8 @@ def create_app(
             "llm_enabled": adapter.name != "mock",
             "language_provider": adapter.name,
             "model": adapter.model,
+            "transcription_provider": request.app.state.transcriber.name,
+            "transcription_model": request.app.state.transcriber.model,
         }
 
     @application.get("/api/config")
@@ -190,6 +211,35 @@ def create_app(
     def advisor_confirm(session_id: str, body: AdvisorReplyRequest, request: Request):
         return response_contract(
             GenerationResponse, request.app.state.advisor.confirm_budget(session_id, body)
+        )
+
+    @application.post("/api/sessions/{session_id}/transcribe", response_model=TranscriptView)
+    async def transcribe(session_id: str, request: Request):
+        """Voice button: audio in the request body, text out. Nothing is saved."""
+        service = request.app.state.service
+        view = service.get(session_id)
+        content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if content_type not in AUDIO_TYPES:
+            raise ServiceError(415, "UNSUPPORTED_AUDIO", "不支持这种录音格式，请直接打字。")
+        audio = await request.body()
+        if not audio:
+            raise ServiceError(422, "EMPTY_AUDIO", "没有收到录音，可以再说一次。")
+        if len(audio) > MAX_AUDIO_BYTES:
+            raise ServiceError(413, "AUDIO_TOO_LARGE", "录音太长了，请分几次说。")
+        words = vocabulary(
+            view["wellness"].get("questions", []),
+            [p.name for p in service.bundle.catalog.products],
+        )
+        transcriber = request.app.state.transcriber
+        result = await run_in_threadpool(transcriber.transcribe, audio, content_type, words)
+        if result.reason_code:
+            raise ServiceError(502, result.reason_code, "没听清，可以再说一次，或者直接打字。")
+        return TranscriptView(text=result.text, provider=transcriber.name, model=result.model)
+
+    @application.post("/api/sessions/{session_id}/wellness/decline", response_model=SessionView)
+    def decline_wellness(session_id: str, body: WellnessDeclineRequest, request: Request):
+        return response_contract(
+            SessionView, request.app.state.service.decline_wellness(session_id, body)
         )
 
     @application.post("/api/sessions/{session_id}/wellness/style", response_model=SessionView)

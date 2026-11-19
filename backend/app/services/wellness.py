@@ -511,6 +511,14 @@ def build_report(state, answers, questions):
     }
 
 
+def answer_label(question, value):
+    """How an answer reads to the user ("蛋奶素食", "165cm", "血压偏高、糖尿病")."""
+    options = question.get("options", {})
+    if isinstance(value, list):
+        return "、".join(options.get(item, item) for item in value)
+    return options.get(str(value), f"{value}{question.get('unit', '')}")
+
+
 def _possible(source, answers):
     """Could this question apply once the answers it depends on are known?"""
     if source.get("goal"):
@@ -984,6 +992,7 @@ def refine_topics(state, answers=None, questions=None):
                 "kind": kind,
                 "label": label,
                 "prompt": prompt,
+                "question_ids": ids,
                 "total": len(ids),
                 "missing": [
                     qid for qid in ids if qid not in answers and qid not in state.wellness_declined
@@ -991,6 +1000,49 @@ def refine_topics(state, answers=None, questions=None):
             }
         )
     return result
+
+
+def form_plan(state, answers=None, questions=None):
+    """The standard questionnaire asks the same way as grouped intake, one question at a time.
+
+    Key questions come first in intake group order; once they are answered the user
+    reaches the same checkpoint (see the first pack, or pick a topic). `order` is the
+    whole questionnaire for "answer everything": key and optional group questions,
+    then each topic, then anything left, skipping questions the user declined.
+    """
+    schema = schema_for(state)
+    if not schema.get("intake"):
+        return None
+    answers = effective_answers(state) if answers is None else answers
+    questions = eligible_questions(state, answers) if questions is None else questions
+    eligible = [q["id"] for q in questions]
+    catalog = [q for q in intake_catalog(state, answers, questions) if q["id"] in eligible]
+    primary = [q["id"] for q in catalog if q["primary"]]
+    group_of = {q["id"]: q["group"] for q in catalog}
+    topics = refine_topics(state, answers, questions)
+    order = list(primary) + [q["id"] for q in catalog if not q["primary"]]
+    for topic in topics:
+        order += topic.get("question_ids", [])
+    order += eligible
+    order = list(dict.fromkeys(qid for qid in order if qid in eligible))
+    declined = set(state.wellness_declined)
+    primary_missing = [qid for qid in primary if qid not in answers]
+    active = next((t for t in topics if t["id"] == state.intake_refine), None)
+    if primary_missing:
+        phase, upcoming = "primary", primary_missing[0]
+    elif active and active["missing"]:
+        phase, upcoming = "topic", active["missing"][0]
+    else:
+        phase, upcoming = "checkpoint", None
+    return {
+        "phase": phase,
+        "next_question_id": upcoming,
+        "topic": active["id"] if active else None,
+        "order": order,
+        "primary_ids": primary,
+        "group_of": group_of,
+        "remaining": [qid for qid in order if qid not in answers and qid not in declined],
+    }
 
 
 def wellness_view(state):
@@ -1001,6 +1053,7 @@ def wellness_view(state):
     missing = [q["id"] for q in questions if q["id"] not in answers]
     return {
         "intake": intake_state(state, all_answers, questions),
+        "form": form_plan(state, all_answers, questions),
         "schema_version": schema["version"],
         "revision": state.wellness_revision,
         "stages": schema["stages"],

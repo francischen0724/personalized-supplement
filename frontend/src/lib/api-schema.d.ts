@@ -169,6 +169,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/transcribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Transcribe
+         * @description Voice button: audio in the request body, text out. Nothing is saved.
+         */
+        post: operations["transcribe_api_sessions__session_id__transcribe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/wellness/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline Wellness */
+        post: operations["decline_wellness_api_sessions__session_id__wellness_decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/wellness/style": {
         parameters: {
             query?: never;
@@ -1228,6 +1265,18 @@ export interface components {
                 [key: string]: components["schemas"]["JsonValue"];
             };
         };
+        /**
+         * TranscriptView
+         * @description Text from the voice button; it fills the input box and nothing is saved.
+         */
+        TranscriptView: {
+            /** Text */
+            text: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1275,6 +1324,19 @@ export interface components {
             reply_id: string;
             /** Accept */
             accept?: string[];
+        };
+        /** WellnessDeclineRequest */
+        WellnessDeclineRequest: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Base Wellness Revision */
+            base_wellness_revision: number;
+            /** Schema Version */
+            schema_version: string;
+            /** Question Id */
+            question_id: string;
         };
         /** AllOf */
         AllOf: {
@@ -1509,6 +1571,16 @@ export interface components {
             language_provider: string;
             /** Model */
             model: string | null;
+            /**
+             * Transcription Provider
+             * @default null
+             */
+            transcription_provider: string | null;
+            /**
+             * Transcription Model
+             * @default null
+             */
+            transcription_model: string | null;
         };
     };
     responses: never;
@@ -1820,6 +1892,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenerationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transcribe_api_sessions__session_id__transcribe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_wellness_api_sessions__session_id__wellness_decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WellnessDeclineRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
                 };
             };
             /** @description Validation Error */

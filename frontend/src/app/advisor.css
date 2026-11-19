@@ -2358,3 +2358,93 @@ li[data-state=waiting] .pack-progress-text strong {
   color: var(--c-muted);
   font-size: var(--fs-sm);
 }
+/* Voice input: tap to speak, tap ✓ to put the text in the box. */
+.composer-voice {
+  grid-column: 1;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+.composer-mic {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-sm);
+  color: var(--c-ink);
+  transition: background .16s;
+}
+.composer-mic:hover:not(:disabled) {
+  background: var(--c-tint);
+}
+.composer-mic.confirm {
+  background: var(--c-moss);
+  color: var(--c-white);
+}
+.composer-recording {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+}
+.composer-recording-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-clay);
+  animation: composer-pulse 1.2s ease-in-out infinite;
+}
+@keyframes composer-pulse {
+  50% { opacity: .35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-recording-dot { animation: none; }
+}
+.composer-voice-error {
+  font-size: var(--fs-xs);
+  color: var(--c-clay);
+}
+/* Recording: the voice row spans the input; live bars show loudness, newest on the right. */
+.composer-voice.recording {
+  justify-self: stretch;
+}
+.composer-voice.recording .composer-recording {
+  flex: 1;
+  min-width: 0;
+  gap: 10px;
+}
+.composer-wave {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  overflow: hidden;
+}
+.composer-wave span {
+  flex: 0 0 3px;
+  min-height: 3px;
+  border-radius: 2px;
+  background: var(--c-ink);
+  transition: height 60ms linear;
+}
+.composer-clock {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-wave span { transition: none; }
+}
+/* ✓ keeps its dark fill on hover (the plain mic hover is a light tint). */
+.composer-mic.confirm {
+  background: var(--c-ink-hover);
+}
+.composer-mic.confirm:hover:not(:disabled) {
+  background: var(--c-moss);
+}

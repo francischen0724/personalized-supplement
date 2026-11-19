@@ -150,6 +150,21 @@ class WellnessAnswerRequest(Command):
     value: JsonValue
 
 
+class TranscriptView(Contract):
+    """Text from the voice button; it fills the input box and nothing is saved."""
+
+    text: str
+    provider: str
+    model: str | None = None
+
+
+class WellnessDeclineRequest(Command):
+    # The standard questionnaire's "不想回答": optional questions only.
+    base_wellness_revision: int = Field(ge=0)
+    schema_version: str
+    question_id: str
+
+
 class IntakeTopicRequest(Command):
     # A refine topic from wellness.intake.refine.topics, or null to close the topic.
     topic: str | None = None

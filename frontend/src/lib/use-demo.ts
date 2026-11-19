@@ -14,6 +14,8 @@ export function useDemo() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Code of the last failed command, so answer-level problems can be shown in place.
+  const [errorCode, setErrorCode] = useState("");
   const [uncertain, setUncertain] = useState(false);
   const [linkedSession, setLinkedSession] = useState(false);
   const busyRef = useRef(false);
@@ -52,7 +54,7 @@ export function useDemo() {
 
   const execute = useCallback(async (operation: FailedCommand): Promise<SessionView | undefined> => {
     if (busyRef.current) return;
-    busyRef.current = true; setBusy(true); setError("");
+    busyRef.current = true; setBusy(true); setError(""); setErrorCode("");
     try {
       const result = await api<SessionView | { session: SessionView }>(operation.path, operation.method, operation.body);
       const returned = "session" in result ? result.session : result;
@@ -76,7 +78,7 @@ export function useDemo() {
           try { await sync(operation.sessionId); } catch { setRuns([]); }
         }
       }
-      setError(failure.message);
+      setError(failure.message); setErrorCode(failure.code);
     } finally { busyRef.current = false; setBusy(false); }
   }, [sync]);
 
@@ -101,7 +103,7 @@ export function useDemo() {
   }, [session?.assessment.session_id, session?.input_review?.status, session?.advisor_turns, busy, sync]);
 
   const audit = () => api<Audit>(`/api/sessions/${session!.assessment.session_id}/audit`);
-  return { config, health, session, runs, loading, busy, error, uncertain, linkedSession, initialize, create, command, refresh, audit,
+  return { config, health, session, runs, loading, busy, error, errorCode, uncertain, linkedSession, initialize, create, command, refresh, audit,
     retry: () => failedRef.current ? execute(failedRef.current) : Promise.resolve(undefined),
     clearError: () => { if (!uncertain) setError(""); } };
 }

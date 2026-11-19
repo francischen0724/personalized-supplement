@@ -1666,3 +1666,31 @@
   gap: 4px;
   font-size: var(--fs-xs);
 }
+/* Standard questionnaire checkpoint after the key questions (same choices as the chat). */
+.form-checkpoint .form-topics {
+  width: min(600px, 100%);
+  margin-top: 8px;
+}
+.form-checkpoint .refine-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.form-checkpoint .refine-topics button {
+  text-align: left;
+}
+.quiz-decline {
+  margin-top: 12px;
+  font-size: var(--fs-sm);
+  color: var(--c-muted);
+}
+.quiz-error {
+  max-width: 520px;
+  margin: 12px auto 0;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-mist);
+  color: var(--c-clay);
+  font-size: var(--fs-sm);
+  text-align: center;
+}

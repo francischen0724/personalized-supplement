@@ -12,6 +12,14 @@ export type ReportItem = { title: string; text: string; source: string };
 export type IntakeQuestion = WellnessQuestion & { short?: string; group?: string; primary?: boolean; retry?: boolean; asked_about?: boolean; skipped?: boolean; explain?: string };
 /** An optional topic offered after the first pack; "advisor" topics talk to the Advisor. */
 export type RefineTopic = { id: string; kind: "advisor" | "goals" | "questions"; label: string; hint: string; prompt: string; total: number; remaining: number };
+/**
+ * The standard questionnaire's plan: the same groups and checkpoint as grouped intake,
+ * asked one question at a time. `order` is the whole questionnaire for "answer everything".
+ */
+export type FormPlan = {
+  phase: "primary" | "topic" | "checkpoint"; next_question_id: string | null; topic: string | null;
+  order: string[]; primary_ids: string[]; group_of: Record<string, string>; remaining: string[];
+};
 export type Refine = { prompt: string; active: string | null; topics: RefineTopic[] };
 /** What to ask together next; chosen by the backend, never by the language model. */
 export type IntakeBatch = {
@@ -41,6 +49,7 @@ export type Wellness = {
   next_question_id: string | null; complete: boolean;
   /** Grouped intake; absent for sessions that started on an older question set. */
   intake?: Intake | null;
+  form?: FormPlan | null;
   report: {
     version: string; profile_version: number; survey_revision: number; schema_version: string;
     run_id: string | null; demo_only: boolean; score: number | null; score_note: string;

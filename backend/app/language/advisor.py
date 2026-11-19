@@ -23,6 +23,7 @@ from app.repository import ServiceError
 from app.service import digest
 from app.services.profiles import identifier, now
 from app.services.wellness import (
+    answer_label,
     effective_answers,
     eligible_questions,
     goal_intended,
@@ -1646,49 +1647,8 @@ class AdvisorService:
             c.question_id for c in output.wellness_answers
         }:
             return None
-        question = next(
-            (q for q in eligible_questions(state) if q["id"] == "pregnancy_lactation_status"),
-            None,
-        )
-        if question is None:
-            return None
-        answers = effective_answers(state)
-        sex, status = answers.get("sex"), answers.get("pregnancy_lactation_status")
-        if sex == "0" and status is None:
-            self.service.apply_wellness_answer(
-                work,
-                state,
-                question,
-                "not_applicable",
-                request_id,
-                source="free_text",
-                raw_text=text,
-            )
-            return ("filled", question)
-        if sex in {"1", "2"} and status == "not_applicable":
-            before = state.wellness_answers.pop(question["id"], None)
-            state.wellness_revision += 1
-            if question.get("core"):
-                self.service.profiles.commit(
-                    state,
-                    work,
-                    {},
-                    source="free_text",
-                    unresolved={question["core"]: "unknown"},
-                    raw_text=text,
-                )
-            self.service.event(
-                work,
-                state,
-                "wellness_answer_removed",
-                question_id=question["id"],
-                before=before or status,
-                reason="sex_changed",
-                revision=state.wellness_revision,
-                request_id=request_id,
-            )
-            return ("reset", question)
-        return None
+        # The rule itself is shared with the standard questionnaire.
+        return self.service.pregnancy_follows_sex(work, state, request_id, raw_text=text)
 
     def _correction_needs_confirmation(self, state, question, previous, value):
         """Explicit ordinary corrections may save; safety changes still need a choice."""
@@ -1704,10 +1664,7 @@ class AdvisorService:
 
     @staticmethod
     def _answer_label(question, value):
-        options = question.get("options", {})
-        if isinstance(value, list):
-            return "、".join(options.get(item, item) for item in value)
-        return options.get(str(value), f"{value}{question.get('unit', '')}")
+        return answer_label(question, value)
 
     def _apply_conversation(self, work, state, fields, text):
         """Accept explicit new statements, retain ambiguity, ask before replacing known facts.

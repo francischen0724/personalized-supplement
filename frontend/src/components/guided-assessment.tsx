@@ -236,6 +236,6 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
       <span>{s("replyStyle")}</span>
       {intake.styles.map(style => <button key={style.id} type="button" aria-pressed={intake.style === style.id} disabled={disabled} onClick={() => { if (intake.style !== style.id) onStyle(style.id); }}>{style.label}</button>)}
     </div>}
-    <AdvisorComposer health={health} text={text} onChange={onText} onSubmit={onSend} disabled={disabled} blockedReason={blocked} placeholder={freeChat ? t("freePlaceholder") : group?.kind === "opening" ? t("openingPlaceholder") : group ? t("intakePlaceholder") : q?.kind === "number" ? `输入数字${q.unit ? `（${q.unit}）` : ""}或直接描述…` : "回答问题，或说说想修改的信息…"}/>
+    <AdvisorComposer voiceSessionId={session.assessment.session_id} health={health} text={text} onChange={onText} onSubmit={onSend} disabled={disabled} blockedReason={blocked} placeholder={freeChat ? t("freePlaceholder") : group?.kind === "opening" ? t("openingPlaceholder") : group ? t("intakePlaceholder") : q?.kind === "number" ? `输入数字${q.unit ? `（${q.unit}）` : ""}或直接描述…` : "回答问题，或说说想修改的信息…"}/>
   </section><PackProgress survey={survey} currentStage={intake ? batch?.group : q?.stage} grouped hasPack={hasPack} onOpen={disabled ? undefined : intake && !hasPack ? (pendingChoice || newPerson ? undefined : onFinish) : onOpenPack ?? onFinish}/></div>;
 }

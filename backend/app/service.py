@@ -33,6 +33,7 @@ from app.domain.runtime import (
     SessionRecord,
     SessionView,
     WellnessAnswerRequest,
+    WellnessDeclineRequest,
 )
 from app.repository import Repository, ServiceError, Work
 from app.services.controller import AssessmentController
@@ -41,7 +42,11 @@ from app.services.plans import build_plan
 from app.services.profiles import ProfileService, identifier, now
 from app.services.rules import preview
 from app.services.wellness import (
+    answer_label,
+    effective_answers,
     eligible_questions,
+    inconsistencies,
+    intake_catalog,
     intake_state,
     profile_updates,
     schema_for,
@@ -308,9 +313,117 @@ class AssessmentService:
                 and reply.wellness_question_id != question["id"]
             ):
                 raise ServiceError(409, "INPUT_PENDING", "请先处理这次回答的差异。")
+            # Same rules as the Advisor chat: two answers that cannot both be true are not
+            # saved together; the saved one stays until the user changes it.
+            saved = effective_answers(state)
+            for _, sides in inconsistencies(state, saved, {question["id"]: command.value}):
+                qid, value = next((q, v) for q, v, is_new in sides if not is_new)
+                other = next(q for q in eligible_questions(state) if q["id"] == qid)
+                raise ServiceError(
+                    422,
+                    "ANSWER_CONTRADICTS",
+                    f"这和之前记录的「{other.get('short') or other['text']}："
+                    f"{answer_label(other, value)}」对不上。如果之前选错了，请先修改那一项。",
+                )
             self.apply_wellness_answer(work, state, question, command.value, command.request_id)
+            if question["id"] == "sex":
+                self.pregnancy_follows_sex(work, state, command.request_id)
 
         return self._command(session_id, "wellness_answer", command, execute)
+
+    def decline_wellness(self, session_id: str, command: WellnessDeclineRequest) -> dict:
+        """The standard questionnaire's "不想回答", with the same rule as the Advisor chat.
+
+        Optional questions are skipped (an earlier answer is taken back); key questions the
+        first pack needs can be changed but never skipped.
+        """
+
+        def execute(work, state):
+            if state.pending or state.input_review:
+                raise ServiceError(409, "INPUT_PENDING", "请先处理正在确认或理解的资料。")
+            if command.base_wellness_revision != state.wellness_revision:
+                raise ServiceError(409, "STALE_WELLNESS_VERSION", "问卷已更新，请同步后再提交。")
+            if command.schema_version != schema_for(state)["version"]:
+                raise ServiceError(409, "WELLNESS_SCHEMA_CHANGED", "题库已变化，请同步进度。")
+            question = next(
+                (q for q in eligible_questions(state) if q["id"] == command.question_id), None
+            )
+            if question is None:
+                raise ServiceError(422, "QUESTION_NOT_APPLICABLE", "此题不属于当前所选目标。")
+            primary = {q["id"] for q in intake_catalog(state) if q["primary"]}
+            answered = question["id"] in effective_answers(state)
+            if question["id"] in primary or (answered and question.get("core")):
+                raise ServiceError(
+                    422, "CORE_REQUIRED", "这是生成营养包需要的核心信息，可以修改，但不能跳过。"
+                )
+            if answered:
+                self.remove_wellness_answer(work, state, question, command.request_id)
+                return
+            if question["id"] not in state.wellness_declined:
+                state.wellness_declined.append(question["id"])
+                state.wellness_revision += 1
+                self.event(
+                    work,
+                    state,
+                    "wellness_question_declined",
+                    question_id=question["id"],
+                    revision=state.wellness_revision,
+                    request_id=command.request_id,
+                )
+
+        return self._command(session_id, "wellness_decline", command, execute)
+
+    def pregnancy_follows_sex(self, work, state, request_id, raw_text=None):
+        """Keep pregnancy / lactation consistent with the saved sex.
+
+        A man with no pregnancy answer gets "不适用" (the option exists for this). When
+        someone recorded as a man is now recorded otherwise, a saved "不适用" is no longer
+        known to be true: it goes back to unknown and is asked again. Returns
+        ("filled" | "reset", question) or None.
+        """
+        question = next(
+            (q for q in eligible_questions(state) if q["id"] == "pregnancy_lactation_status"),
+            None,
+        )
+        if question is None:
+            return None
+        answers = effective_answers(state)
+        sex, status = answers.get("sex"), answers.get("pregnancy_lactation_status")
+        if sex == "0" and status is None:
+            self.apply_wellness_answer(
+                work,
+                state,
+                question,
+                "not_applicable",
+                request_id,
+                source="free_text" if raw_text else "questionnaire",
+                raw_text=raw_text,
+            )
+            return ("filled", question)
+        if sex in {"1", "2"} and status == "not_applicable":
+            before = state.wellness_answers.pop(question["id"], None)
+            state.wellness_revision += 1
+            if question.get("core"):
+                self.profiles.commit(
+                    state,
+                    work,
+                    {},
+                    source="free_text" if raw_text else "questionnaire",
+                    unresolved={question["core"]: "unknown"},
+                    raw_text=raw_text or "性别不再是男性，孕期 / 哺乳期需要重新确认。",
+                )
+            self.event(
+                work,
+                state,
+                "wellness_answer_removed",
+                question_id=question["id"],
+                before=before or status,
+                reason="sex_changed",
+                revision=state.wellness_revision,
+                request_id=request_id,
+            )
+            return ("reset", question)
+        return None
 
     def select_intake_topic(self, session_id: str, command: IntakeTopicRequest) -> dict:
         """Pick (or close) an optional topic once the primary questions are answered."""

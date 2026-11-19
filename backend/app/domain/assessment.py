@@ -197,6 +197,7 @@ class AssessmentEvent(Contract):
         "intake_style_selected",
         "wellness_changes_undone",
         "wellness_answer_removed",
+        "wellness_question_declined",
     ]
     profile_version: int = Field(ge=0)
     payload: dict[str, JsonValue]
