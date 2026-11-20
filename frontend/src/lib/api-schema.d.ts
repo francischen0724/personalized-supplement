@@ -613,7 +613,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "explanation" | "budget" | "clarification" | "profile";
+            kind: "explanation" | "budget" | "clarification" | "profile" | "cart";
             /** Message */
             message: string;
             /** Context Fingerprint */
@@ -621,6 +621,7 @@ export interface components {
             /** Run Id */
             run_id?: string | null;
             proposed_constraints?: components["schemas"]["PackConstraints"] | null;
+            proposed_cart?: components["schemas"]["CartProposal"] | null;
             /**
              * Can Stream
              * @default false
@@ -730,6 +731,27 @@ export interface components {
             rule_ids: string[];
             /** Evidence Ids */
             evidence_ids: string[];
+        };
+        /**
+         * CartProposal
+         * @description Cart changes asked for in chat. The cart is a browser-side purchase choice; the
+         *     user applies these with one tap, and nothing on the server changes.
+         */
+        CartProposal: {
+            /** Remove */
+            remove?: string[];
+            /** Restore */
+            restore?: string[];
+            /** Quantity */
+            quantity?: {
+                [key: string]: number;
+            };
+            /** Days */
+            days?: (30 | 60 | 90) | null;
+            /** Names */
+            names?: {
+                [key: string]: string;
+            };
         };
         /** Command */
         Command: {

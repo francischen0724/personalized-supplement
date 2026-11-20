@@ -14,7 +14,7 @@ from pydantic import Field
 from app.contracts import ContractError
 from app.domain.assessment import LLMCallRef
 from app.domain.expressions import Contract
-from app.domain.runtime import AdvisorReply, InputReview, WellnessConflict
+from app.domain.runtime import AdvisorReply, CartProposal, InputReview, WellnessConflict
 from app.language.contracts import ExtractedField, ExtractionContext, ProviderResult
 from app.language.prompt import ExtractionPrompt
 from app.language.providers import MockProvider
@@ -122,8 +122,25 @@ class UserQuestion(Contract):
     quote: str
 
 
+class CartChange(Contract):
+    """One change to the current pack's cart: drop, put back or set how many."""
+
+    action: Literal["remove", "restore", "quantity"]
+    product_id: str
+    quantity: int | None = Field(ge=1, le=3)
+    quote: str
+
+
+class CartInput(Contract):
+    changes: list[CartChange] = Field(max_length=8)
+    days: Literal[30, 60, 90] | None
+    quote: str
+
+
 class AdvisorOutput(Contract):
-    intent: Literal["UPDATE_PROFILE", "EDIT_ANSWER", "EXPLAIN_PLAN", "ADJUST_BUDGET", "UNKNOWN"]
+    intent: Literal[
+        "UPDATE_PROFILE", "EDIT_ANSWER", "EXPLAIN_PLAN", "ADJUST_BUDGET", "ADJUST_CART", "UNKNOWN"
+    ]
     fields: list[ExtractedField] = Field(max_length=17)
     budget: BudgetInput | None
     wellness_answer: WellnessInput | None = None
@@ -131,12 +148,14 @@ class AdvisorOutput(Contract):
     wellness_answers: list[WellnessInput] = Field(default_factory=list, max_length=30)
     # Grouped intake: questions and doubts in the same message, answered from config.
     user_questions: list[UserQuestion] = Field(default_factory=list, max_length=6)
+    # Cart changes for the current pack (purchase choices, applied by the user).
+    cart: CartInput | None = None
 
 
 class AdvisorPrompt(ExtractionPrompt):
     def __init__(self, bundle):
         super().__init__(bundle)
-        self.version = "advisor-intent-v1.22"
+        self.version = "advisor-intent-v1.23"
         self.schema = AdvisorOutput.model_json_schema()
         self.schema["required"].append("wellness_answer")
         self.schema["properties"]["wellness_answer"].pop("default", None)
@@ -144,6 +163,8 @@ class AdvisorPrompt(ExtractionPrompt):
         self.schema["properties"]["wellness_answers"].pop("default", None)
         self.schema["required"].append("user_questions")
         self.schema["properties"]["user_questions"].pop("default", None)
+        self.schema["required"].append("cart")
+        self.schema["properties"]["cart"].pop("default", None)
         budget_schema = self.schema["$defs"]["BudgetInput"]
         for key in ("max_daily_units", "clear_monthly_budget", "clear_daily_units"):
             budget_schema["required"].append(key)
@@ -158,6 +179,11 @@ UPDATE_PROFILE：用户回答问题或陈述/纠正生活情况。一次提取�
 EXPLAIN_PLAN：询问当前组合为什么选择、数量依据或使用方式；fields=[]，budget=null。
 本模型不写解释，不给医学建议；系统会从已保存的方案读取解释。
 ADJUST_BUDGET：明确提出修改预算，或说希望更便宜。fields=[]。
+ADJUST_CART：明确要求在营养包 / 购物车里去掉、放回某件商品，改某件的份数（1–3 份），
+或改订购周期（30 / 60 / 90 天）。cart.changes 里 product_id 只能取 pack 里的 sku_id，
+action=quantity 时填 quantity，其他时候 quantity=null；改周期填 cart.days。
+fields=[]，budget=null。只问“能不能在这里改预算 / 购物车”而没说改什么，不是修改，intent=UNKNOWN。
+同时提预算和商品时 intent=ADJUST_BUDGET，cart 照样返回。没有要改购物车时 cart=null。
 budget.amount 是用户给出的原始金额的十进制字符串（不乘100、不换算币种）；
 没给数额时为null。currency为CNY/USD/unknown，不能把美元猜成人民币。
 period为month/30_days/unknown。quote必须是用户本次逐字原文子串。
@@ -289,11 +315,14 @@ other=与题目无关的提问，包括问“你记下了吗”。
     def messages(self, context):
         messages = super().messages(context)
         extra = getattr(context, "advisor_context", None)
-        if extra or context.recent_dialogue or context.wellness_question:
+        pack = getattr(context, "pack", None)
+        if extra or context.recent_dialogue or context.wellness_question or pack:
             data = json.loads(messages[1]["content"])
             data["last_advisor_reply"] = extra
             data["recent_dialogue"] = context.recent_dialogue or []
             data["wellness_question"] = context.wellness_question
+            if pack:
+                data["pack"] = pack
             messages[1]["content"] = json.dumps(data, ensure_ascii=False)
         return messages
 
@@ -379,6 +408,25 @@ class MockAdvisorProvider(MockProvider):
             output = AdvisorOutput(intent="UNKNOWN", fields=[], budget=None)
         elif text == "为什么推荐这些？":
             output = AdvisorOutput(intent="EXPLAIN_PLAN", fields=[], budget=None)
+        elif text == "不要镁了，帮我从营养包里去掉" and context.pack:
+            magnesium = next((p for p in context.pack if "镁" in p["name"]), None)
+            output = AdvisorOutput(
+                intent="ADJUST_CART",
+                fields=[],
+                budget=None,
+                cart=CartInput(
+                    changes=[
+                        CartChange(
+                            action="remove",
+                            product_id=magnesium["sku_id"] if magnesium else "unknown",
+                            quantity=None,
+                            quote=text,
+                        )
+                    ],
+                    days=None,
+                    quote=text,
+                ),
+            )
         elif text == "把每月预算控制在200元。":
             output = AdvisorOutput(
                 intent="ADJUST_BUDGET",
@@ -501,6 +549,9 @@ class AdvisorService:
                         ],
                     }
                 reply = self.service.view(state).advisor_reply
+                current_run = next(
+                    (r for r in work.runs(state.id) if r.id == state.current_run_id), None
+                )
                 context = ExtractionContext(
                     command.text,
                     state.profile,
@@ -508,6 +559,12 @@ class AdvisorService:
                     reply.message if reply else None,
                     recent_dialogue(state),
                     wellness_question,
+                    [
+                        {"sku_id": line.sku_id, "name": line.name}
+                        for line in current_run.daily_plan.lines
+                    ]
+                    if current_run and current_run.daily_plan
+                    else None,
                 )
                 binding = self.service.advisor_binding(state)
                 call = LLMCallRef(
@@ -828,6 +885,14 @@ class AdvisorService:
         }:
             notes["intent"] = str(data.get("intent"))
             data["intent"] = "UPDATE_PROFILE"
+        cart = data.get("cart")
+        if cart and (data.get("wellness_answers") or str(cart.get("quote") or "") not in text):
+            notes["cart"] = (
+                "ignored_with_answers" if data.get("wellness_answers") else "invalid_quote"
+            )
+            data["cart"] = None
+            if data.get("intent") == "ADJUST_CART":
+                data["intent"] = "UNKNOWN"
         if not notes:
             return result, {}
         return replace(result, payload=json.dumps(data, ensure_ascii=False)), notes
@@ -846,6 +911,12 @@ class AdvisorService:
         )
         if output.intent != "UPDATE_PROFILE" and extraction.fields:
             raise ValueError("non-profile intent cannot change facts")
+        if output.intent == "ADJUST_CART":
+            cart = output.cart
+            if not cart or not (cart.changes or cart.days) or cart.quote not in text:
+                raise ValueError("cart intent needs quoted changes")
+            if output.fields or output.wellness_answer or output.wellness_answers:
+                raise ValueError("mixed cart operation")
         if (
             output.intent == "UPDATE_PROFILE"
             and not extraction.fields
@@ -1094,10 +1165,16 @@ class AdvisorService:
             current = next(q for q in eligible_questions(state) if q["id"] == wellness_question_id)
             message = f"现在我们在了解：{current['text']} 可以使用上方选项，或具体描述这项情况。"
         proposed_value = None
+        cart_proposal = None
         # An unrecognized edit must not reach the read-only prose model, which cannot save it.
+        # A question that only mentions changing ("能在这里修改预算吗？") is not an edit.
         unrecognized_edit = (
             output.intent == "UNKNOWN"
             and wellness_question_id
+            and not output.user_questions
+            and not re.search(
+                r"[?？吗]|能不能|可不可以|是否|怎么|为什么|\b(?:can|how|why)\b", text, re.I
+            )
             and re.search(
                 r"修改|更正|纠正|改一下|填错|选错|说错|\b(?:edit|correct|change)\b", text, re.I
             )
@@ -1239,6 +1316,10 @@ class AdvisorService:
             kind, message, constraints = self._budget_reply(
                 state, output.budget, early=bool(batch), text=text
             )
+            if output.cart and output.cart.changes and kind == "budget":
+                message += " 购物车里的商品增减请在预算确认后再说一次。"
+        elif output.intent == "ADJUST_CART":
+            kind, message, cart_proposal = self._cart_reply(work, state, output.cart)
         state.advisor_reply = AdvisorReply(
             id=call.call_id,
             kind=kind,
@@ -1246,6 +1327,7 @@ class AdvisorService:
             context_fingerprint=self.service.advisor_binding(state),
             run_id=state.current_run_id,
             proposed_constraints=constraints,
+            proposed_cart=cart_proposal,
             # Grouped intake replies are worded by the reply model from `intake_outcome`.
             can_stream=(
                 batch_handled and kind != "budget" and not (outcome or {}).get("new_person")
@@ -1261,6 +1343,39 @@ class AdvisorService:
             proposed_wellness_value=proposed_value,
             wellness_conflicts=conflicts,
         )
+
+    def _cart_reply(self, work, state, cart):
+        """Turn a cart request into a proposal on the current pack; nothing is saved."""
+        run = next((r for r in work.runs(state.id) if r.id == state.current_run_id), None)
+        if not run or not run.daily_plan or not run.daily_plan.lines:
+            return "clarification", "目前还没有营养包，生成之后就可以在这里调整购物车。", None
+        names = {line.sku_id: line.name for line in run.daily_plan.lines}
+        remove, restore, quantity = [], [], {}
+        for change in (cart.changes if cart else []):
+            if change.product_id not in names:
+                continue
+            if change.action == "remove":
+                remove.append(change.product_id)
+            elif change.action == "restore":
+                restore.append(change.product_id)
+            elif change.quantity:
+                quantity[change.product_id] = change.quantity
+        days = cart.days if cart else None
+        if not (remove or restore or quantity or days):
+            listed = "、".join(names.values())
+            return (
+                "clarification",
+                f"没找到要改的商品。营养包里现在有：{listed}。告诉我去掉、放回哪一件或改成几份就行。",
+                None,
+            )
+        proposal = CartProposal(
+            remove=list(dict.fromkeys(remove)),
+            restore=list(dict.fromkeys(restore)),
+            quantity=quantity,
+            days=days,
+            names={sku: names[sku] for sku in {*remove, *restore, *quantity}},
+        )
+        return "cart", "我把购物车的修改整理好了，确认后才会生效。", proposal
 
     @staticmethod
     def _screen_batch(state, batch, output, text):

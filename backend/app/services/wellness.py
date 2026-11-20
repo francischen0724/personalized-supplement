@@ -1095,3 +1095,41 @@ def wellness_view(state):
         "report": build_report(state, answers, questions),
         "reference_catalog": schema["reference_catalog"],
     }
+
+
+def report_summary(state):
+    """The report as the Advisor may explain it: scores, which answers fed each one,
+    and how it is computed. A demo score, never a diagnosis."""
+    schema = schema_for(state)
+    all_answers = effective_answers(state)
+    questions = eligible_questions(state, all_answers)
+    answers = {q["id"]: all_answers[q["id"]] for q in questions if q["id"] in all_answers}
+    report = build_report(state, answers, questions)
+    by_id = {q["id"]: q for q in questions}
+    fed = {}
+    for dim in (schema.get("report_scoring") or {}).get("dimensions", []):
+        fed[dim["id"]] = [
+            by_id[item["q"]].get("short") or by_id[item["q"]]["text"]
+            for item in dim["primary"] + dim["extra"]
+            if item["q"] in answers and item["q"] in by_id
+        ]
+    return {
+        "score": report["score"],
+        "score_precision": report["score_precision"],
+        "score_note": report["score_note"],
+        "method": "总分是各项等权平均；每一项把相关回答换算成 0–100 分后取平均，"
+        "缺少回答时用估算或默认值（precision=estimated）。只是生活习惯演示分，不是诊断。",
+        "dimensions": [
+            {
+                "label": d["label"],
+                "score": d["score"],
+                "precision": d["precision"],
+                "basis": d["basis"],
+                "from_answers": fed.get(d.get("id"), []),
+            }
+            for d in report["dimensions"]
+        ],
+        "bmi": report["bmi"],
+        "goals": report["goals"],
+        "primary_goal": report["primary_goal"],
+    }

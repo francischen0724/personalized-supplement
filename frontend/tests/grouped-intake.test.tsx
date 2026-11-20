@@ -99,6 +99,17 @@ describe("grouped intake in the Advisor chat", () => {
     expect(p.onTopic).toHaveBeenCalledWith("budget");
     expect(screen.getByRole("button", { name: /饮食细节/ })).toBeVisible();
   });
+  it("offers next steps after the pack and sends the chosen one as a message", () => {
+    const p = { ...props(), onAsk: vi.fn() };
+    const done = survey({ answers: { medical_conditions: ["none"], medications: ["none"] }, intake: intake({ primary_answered: 2, primary_complete: true, batch: null }) });
+    const { unmount } = render(<GuidedAssessment {...p} survey={done}/>);
+    expect(screen.queryByRole("group", { name: "接下来想做什么？" })).not.toBeInTheDocument();
+    unmount();
+    render(<GuidedAssessment {...p} survey={done} session={session("run-1")}/>);
+    fireEvent.click(screen.getByRole("button", { name: "解释我的评分" }));
+    expect(p.onAsk).toHaveBeenCalledWith("我的生活习惯演示分是怎么算的？哪一项最低，怎么提高？");
+    expect(screen.getByRole("button", { name: "为什么推荐这些" })).toBeInTheDocument();
+  });
   it("opens the answer hint of a question the user just asked about", () => {
     const p = props();
     const asked = intake({ batch: { kind: "group", phase: "primary", group: "health", label: "健康与在用", prompt: "最后确认几项：", anchor_id: "medical_conditions", questions: health.map(x => ({ ...x, primary: true, retry: false, asked_about: x.id === "medical_conditions" })), optional: [] } });

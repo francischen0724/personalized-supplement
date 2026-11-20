@@ -209,18 +209,22 @@ function DemoWorkspace() {
 
   // Grouped intake after the key questions: a plain Advisor message (plan, budget,
   // current supplements); the reply may stream or propose a budget to confirm.
-  async function sendFree() {
-    if (disabled || !text.trim()) return;
+  async function sendFree(said?: string) {
+    const message = said ?? text;
+    if (disabled || !message.trim()) return;
     answer.clearError(); setReadingMessage(true);
-    const message = text;
     setOutgoing({ text: message });
     try {
       const fresh = await demo.command("/advisor", { text: message, interaction_mode: "conversation" });
       if (!fresh) return;
       setOutgoing(undefined);
-      record(fresh, message, undefined, "message", true); setText("");
+      record(fresh, message, undefined, "message", true); if (said === undefined) setText("");
       if (fresh.advisor_reply?.can_stream) await answer.start(fresh);
     } finally { setReadingMessage(false); setOutgoing(undefined); }
+  }
+  // A cart change from chat was applied (or declined) in the browser: clear the card.
+  function cartDone(id: string, message: string) {
+    void send("/advisor/dismiss", { reply_id: id }, "POST", message);
   }
   // Demo label photos: what the user already takes goes into the profile (a confirmed
   // edit), then the pack is rebuilt; overlapping products drop out by the existing rule.
@@ -441,7 +445,9 @@ function DemoWorkspace() {
         ? submit ? <div className="guided-recovery" role="status"><p>这次回答还没有保存。你可以在下方重新说明，或重试。</p><div className="actions"><button className="text-button" disabled={disabled} onClick={() => void retryExtraction()}>重试</button><button className="text-button" disabled={disabled} onClick={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}>继续当前问题</button></div></div> : <Fallback session={session} health={health} disabled={disabled} onManual={async () => { const fresh = await demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id }); if (fresh) rememberEntry(session.assessment.session_id, "standard"); }} onRetry={() => void retryExtraction()} onDiscard={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}/>
         : session.input_review ? <p role="status">正在整理回答。<button className="text-button" disabled={busy} onClick={() => void demo.command("/extract-profile/discard", { call_id: session.input_review!.call_id })}>取消整理</button></p> : undefined,
     };
-    return submit ? <GuidedAssessment {...props} survey={survey} onAnswer={submit} onFinish={() => void openReport()} onOpenPack={() => void openPack()} onAnswerMany={(questions, value) => void answerMany(questions, value, survey)} onTopic={topic => void selectTopic(topic)} onStyle={style => void selectStyle(style)} onUndo={() => void undoChanges()} onConnector={openConnector} onNewAssessment={() => void begin("assessment", "ai")} outgoing={outgoing}/> : <QuestionAssistant {...props}/>;
+    return submit ? <GuidedAssessment {...props} survey={survey} onAnswer={submit} onFinish={() => void openReport()} onOpenPack={() => void openPack()} onAnswerMany={(questions, value) => void answerMany(questions, value, survey)} onTopic={topic => void selectTopic(topic)} onStyle={style => void selectStyle(style)} onUndo={() => void undoChanges()} onConnector={openConnector} onNewAssessment={() => void begin("assessment", "ai")} outgoing={outgoing}
+      onAsk={survey.intake?.primary_complete && (!survey.intake.batch || survey.intake.batch.kind === "free") ? said => void sendFree(said) : undefined}
+      replyCard={<AdvisorResponseCard messageInHistory session={session} run={run} disabled={disabled} onCartDone={cartDone} onConfirm={id => void confirmBudget(id)} onDismiss={id => void send("/advisor/dismiss", { reply_id: id }, "POST", session.current_run_id ? "保留原预算。" : "先不设预算限制。")}/>}/> : <QuestionAssistant {...props}/>;
   }
 
   return <div className={mode === "home" ? "app-shell home-shell" : "app-shell"}><a className="skip-link" href="#main-content">跳转到主要内容</a><header className="site-header"><button className="brand" aria-label="ABL，返回首页" onClick={() => go("home")} disabled={disabled}><span className="brand-icon"><Leaf size={23}/></span><strong>ABL</strong><span className="brand-en">WELLNESS ADVISOR</span></button><div className="header-right"><span className="demo-badge"><span/>{s("demoBadge")}</span><a href="#about-demo">{s("aboutDemo")}<ArrowUpRight size={14}/></a><LanguageSwitch/></div></header>
@@ -469,7 +475,7 @@ function DemoWorkspace() {
               : session.advisor_reply?.can_stream && (answer.error || session.advisor_turns?.filter(t => t.reply_id === session.advisor_reply!.id).at(-1)?.status === "interrupted") && <button className="text-button" disabled={disabled} onClick={() => void answer.start(session)}>重新生成回答</button>}
             <div className="active-advisor-card" ref={activeRef} tabIndex={-1}>
               {busy || seeding ? <div className="working-indicator" aria-live="polite"><Busy text={seeding ? "正在载入虚构演示资料…" : readingMessage ? "正在理解你的消息…" : mode === "describe" ? "正在整理你的描述…" : "正在同步你的选择…"}/></div> : null}
-              <AdvisorResponseCard messageInHistory={conversation?.sessionId === session.assessment.session_id && conversation.turns.some(turn => turn.reply?.id === session.advisor_reply?.id)} session={session} disabled={disabled} onConfirm={id => void confirmBudget(id)} onDismiss={id => void send("/advisor/dismiss", { reply_id: id }, "POST", session.current_run_id ? "保留原预算。" : "先不设预算限制。")}/>
+              <AdvisorResponseCard messageInHistory={conversation?.sessionId === session.assessment.session_id && conversation.turns.some(turn => turn.reply?.id === session.advisor_reply?.id)} session={session} run={run} onCartDone={cartDone} disabled={disabled} onConfirm={id => void confirmBudget(id)} onDismiss={id => void send("/advisor/dismiss", { reply_id: id }, "POST", session.current_run_id ? "保留原预算。" : "先不设预算限制。")}/>
               {outgoing ? null : mode === "describe" ? <section className="chat-assistant-message"><span className="message-avatar" aria-hidden="true"><Leaf size={21}/></span><div className="message-body"><h2>{questionContext?.text || "你希望先关注什么？"}</h2><p>{questionContext?.help_text || "可以在下方说说饮食、作息和目标，一次告诉我多项信息。明确的内容会直接记下，不清楚的地方我会继续问。"}</p><DataNotice health={health}/><button className="text-button" disabled={disabled} onClick={() => go("assessment")}>跟着问题逐步回答</button></div></section>
         : mode === "edit" || mode === "fallback-edit" ? <ProfileEditor key={`${mode}-${session.assessment.profile.version}`} session={session} config={config} disabled={disabled} fallback={mode === "fallback-edit"} onCancel={() => go("assessment")} onSave={async (updates, kind) => { const fresh = await send("/profile", { updates, kind, ...(mode === "fallback-edit" ? { resolve_input_id: session.input_review?.call_id } : {}) }, "PATCH", describeUpdates(updates, config), "修改个人资料"); await continueAfterConfirmation(fresh); }}/>
         : screen === "confirmation" ? entryMode === "ai" && Object.keys(session.pending_proposal!.conflicts || {}).length === Object.keys(session.pending_proposal!.update.fields).length ? <ConversationalConflict key={session.pending_proposal!.id} proposal={session.pending_proposal!} config={config} disabled={disabled} onConfirm={async (payload, message, prompt) => { const fresh = await send("/profile/confirm", payload, "POST", message, prompt); await continueAfterConfirmation(fresh); }}/>

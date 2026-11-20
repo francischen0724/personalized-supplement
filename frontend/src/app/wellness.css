@@ -2164,3 +2164,59 @@
     grid-column: 1 / -1;
   }
 }
+
+/* Chat: cart changes proposed by the Advisor, and next-step suggestions after the pack. */
+.cart-proposal {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--c-sprout-strong);
+  border-radius: 16px;
+  background: var(--c-sprout-soft);
+}
+.cart-proposal ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cart-proposal li,
+.cart-proposal-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--c-ink);
+}
+.cart-proposal s {
+  font-family: var(--font-figure);
+  color: var(--c-subtle);
+}
+.cart-proposal-total {
+  padding-top: 8px;
+  border-top: 1px solid var(--c-sprout-strong);
+}
+.cart-proposal-total strong {
+  font-family: var(--font-figure);
+  font-size: 18px;
+  font-weight: 500;
+}
+.cart-proposal .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.next-steps {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+.next-steps > span {
+  font-size: var(--fs-xs);
+  letter-spacing: .04em;
+  color: var(--c-muted);
+}

@@ -516,3 +516,75 @@ def test_route_and_question_context_and_budget_dismissal(tmp_path, app_factory):
         assert dismissed.status_code == 200
         assert dismissed.json()["current_run_id"] == initial["id"]
         assert dismissed.json()["advisor_reply"] is None
+
+
+def cart_output(changes, quote, days=None, intent="ADJUST_CART"):
+    return ProviderResult(
+        payload=json.dumps(
+            {
+                "intent": intent,
+                "fields": [],
+                "budget": None,
+                "cart": {"changes": changes, "days": days, "quote": quote},
+            },
+            ensure_ascii=False,
+        )
+    )
+
+
+def test_cart_request_becomes_a_proposal_and_changes_nothing_on_the_server(setup):
+    service, sid = setup
+    initial = ready(service, sid)
+    before = service.get(sid)
+    line = initial["daily_plan"]["lines"][0]
+    text = f"不要{line['name']}了"
+    change = {"action": "remove", "product_id": line["sku_id"], "quantity": None, "quote": text}
+    view, _, _, _ = send(service, sid, cart_output([change], text, days=60), text)
+    reply = view["advisor_reply"]
+    assert reply["kind"] == "cart"
+    assert reply["proposed_cart"]["remove"] == [line["sku_id"]]
+    assert reply["proposed_cart"]["days"] == 60
+    assert reply["proposed_cart"]["names"] == {line["sku_id"]: line["name"]}
+    assert view["current_run_id"] == initial["id"]
+    assert view["constraints"] == before["constraints"]
+    assert view["assessment"]["profile"]["version"] == before["assessment"]["profile"]["version"]
+
+
+def test_cart_request_for_a_product_not_in_the_pack_lists_what_is_there(setup):
+    service, sid = setup
+    initial = ready(service, sid)
+    text = "把鱼油去掉"
+    change = {"action": "remove", "product_id": "not_in_pack", "quantity": None, "quote": text}
+    view, _, _, _ = send(service, sid, cart_output([change], text), text)
+    assert view["advisor_reply"]["kind"] == "clarification"
+    assert initial["daily_plan"]["lines"][0]["name"] in view["advisor_reply"]["message"]
+    assert view["advisor_reply"]["proposed_cart"] is None
+
+
+def test_cart_request_before_a_pack_explains_and_a_bad_quote_is_rejected(setup):
+    service, sid = setup
+    text = "把镁去掉"
+    change = {"action": "remove", "product_id": "mock_magnesium", "quantity": None, "quote": text}
+    view, _, _, _ = send(service, sid, cart_output([change], text), text)
+    assert view["advisor_reply"]["kind"] == "clarification"
+    assert "还没有营养包" in view["advisor_reply"]["message"]
+    ready(service, sid)
+    view, _, _, _ = send(service, sid, cart_output([change], "别的话"), text)
+    assert (view["advisor_reply"] or {}).get("kind") != "cart"
+
+
+def test_cart_requests_see_the_current_pack(setup):
+    service, sid = setup
+    initial = ready(service, sid)
+    seen = {}
+
+    class Spy(Provider):
+        def extract(self, context):
+            seen["pack"] = context.pack
+            return super().extract(context)
+
+    advisor = AdvisorService(service, Spy(output()), AdvisorPrompt(service.bundle))
+    advisor.send(sid, ExtractProfileRequest(**command_data(service, sid), text="为什么推荐这些？"))
+    assert seen["pack"] == [
+        {"sku_id": line["sku_id"], "name": line["name"]} for line in initial["daily_plan"]["lines"]
+    ]

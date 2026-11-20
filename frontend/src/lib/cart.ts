@@ -56,6 +56,8 @@ export function useCart(runId?: string) {
     setQty: (skuId: string, n: number) => update({ ...state, qty: { ...state.qty, [skuId]: Math.min(MAX_QTY, Math.max(1, n)) } }),
     add: (item: AddedItem) => update({ ...state, added: state.added.some(a => a.sku_id === item.sku_id) ? state.added : [...state.added, item] }),
     removeAdded: (skuId: string) => update({ ...state, added: state.added.filter(a => a.sku_id !== skuId) }),
+    /** Apply several choices at once (a cart change confirmed in chat). */
+    replace: (next: CartState) => update(next),
   };
 }
 
@@ -115,3 +117,13 @@ export function labelChange(before: PackSnapshot | undefined, run: Recommendatio
   return { removed, added: plan.lines.filter(l => !was.has(l.sku_id)).map(l => l.name), savingCents: prior - after };
 }
 export type LabelChange = NonNullable<ReturnType<typeof labelChange>>;
+
+/** Cart changes the Advisor proposed in chat; applied only when the user confirms. */
+export type CartProposal = { remove?: string[]; restore?: string[]; quantity?: Record<string, number>; days?: CartDays | null; names?: Record<string, string> };
+export function applyCartProposal(state: CartState, proposal: CartProposal): CartState {
+  const remove = proposal.remove ?? [], restore = proposal.restore ?? [];
+  const skipped = [...new Set([...state.skipped.filter(id => !restore.includes(id)), ...remove])];
+  const qty = { ...state.qty };
+  for (const [id, n] of Object.entries(proposal.quantity ?? {})) qty[id] = Math.min(MAX_QTY, Math.max(1, n));
+  return { ...state, skipped, qty, days: proposal.days && CART_DAYS.includes(proposal.days) ? proposal.days : state.days };
+}

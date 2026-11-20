@@ -477,3 +477,15 @@ def test_correction_to_a_derived_safety_answer_also_requires_confirmation(setup,
     assert v["wellness"] == before["wellness"]
     assert v["assessment"]["profile"] == before["assessment"]["profile"]
     assert v["advisor_reply"]["proposed_wellness_value"] == new
+
+
+def test_a_question_that_mentions_changing_is_answered_not_trapped(setup):
+    service, sid = setup
+    form(service, sid, "diet_habit", "plant")
+    v, _, _, _ = ai(
+        service, sid, "fruit", None, intent="UNKNOWN",
+        text="我可以在这里跟你聊天，从而修改调整我的预算、我的购物车吗？",
+    )
+    assert "还没有保存" not in v["advisor_reply"]["message"]
+    assert v["advisor_reply"]["can_stream"]
+    assert v["wellness"]["answers"]["diet_habit"] == "plant"

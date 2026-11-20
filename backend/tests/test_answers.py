@@ -300,3 +300,16 @@ def test_openai_provider_forwards_deltas_before_completion_and_usage():
     assert client.kwargs["stream"] is True and client.kwargs["store"] is False
     assert client.kwargs["max_output_tokens"] == 900
     assert "tools" not in client.kwargs and "previous_response_id" not in client.kwargs
+
+
+def test_answer_context_carries_the_habit_score_and_what_fed_it(setup):
+    service, sid = setup
+    ready(service, sid)
+    answers, _, prepared = prepare(service, sid, text="我的生活习惯分为什么这么低？")
+    report = prepared["context"]["current_context"]["report"]
+    expected = service.get(sid)["wellness"]["report"]
+    assert report["score"] == expected["score"]
+    labels = [d["label"] for d in expected["dimensions"]]
+    assert [d["label"] for d in report["dimensions"]] == labels
+    assert all("from_answers" in d and "basis" in d for d in report["dimensions"])
+    assert "不是诊断" in report["method"]

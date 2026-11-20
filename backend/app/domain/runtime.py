@@ -55,13 +55,25 @@ class WellnessConflict(Contract):
     previous: JsonValue
 
 
+class CartProposal(Contract):
+    """Cart changes asked for in chat. The cart is a browser-side purchase choice; the
+    user applies these with one tap, and nothing on the server changes."""
+
+    remove: list[str] = Field(default_factory=list, max_length=12)
+    restore: list[str] = Field(default_factory=list, max_length=12)
+    quantity: dict[str, int] = Field(default_factory=dict)
+    days: Literal[30, 60, 90] | None = None
+    names: dict[str, str] = Field(default_factory=dict)
+
+
 class AdvisorReply(Contract):
     id: str
-    kind: Literal["explanation", "budget", "clarification", "profile"]
+    kind: Literal["explanation", "budget", "clarification", "profile", "cart"]
     message: str
     context_fingerprint: str
     run_id: str | None = None
     proposed_constraints: PackConstraints | None = None
+    proposed_cart: CartProposal | None = None
     can_stream: bool = False
     wellness_question_id: str | None = None
     proposed_wellness_value: JsonValue = None

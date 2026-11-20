@@ -41,6 +41,8 @@ class ExtractionContext:
     advisor_context: str | None = None
     recent_dialogue: list[dict] | None = None
     wellness_question: dict | None = None
+    # The current recommended pack (sku_id, name), so cart requests can name a product.
+    pack: list[dict] | None = None
 
 
 @dataclass(frozen=True)

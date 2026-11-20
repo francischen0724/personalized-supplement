@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowRight, Camera, Check, ChevronDown, Leaf, Send, Watch } from "lucide-react";
 import type { SessionView } from "@/lib/types";
 import { answerHint, intakeBatchText, intakeHint, isFreeTextBatch, optionToken, toggleChoice, toggleToken, wellnessAnswerLabel, type IntakeBatch, type IntakeQuestion, type Refine, type Wellness, type WellnessConflict, type WellnessQuestion, type WellnessValue } from "@/lib/wellness";
@@ -29,6 +29,10 @@ type Props = ComponentProps<typeof QuestionAssistant> & {
   onNewAssessment?: () => void;
   /** Next-stage entry points (demo): supplement label photos and wearable data. */
   onConnector?: (target: "labels" | "wearable") => void;
+  /** A budget or cart card for the current Advisor reply (confirm / keep). */
+  replyCard?: ReactNode;
+  /** After the pack: send one of the suggested next steps as a message. */
+  onAsk?: (text: string) => void;
   outgoing?: { text: string; prompt?: string };
 };
 
@@ -161,7 +165,7 @@ function Choices({ question, initial, disabled, onAnswer }: { question: Wellness
   </>;
 }
 
-export function GuidedAssessment({ question: q, survey, session, health, conversation, live, outgoing, text, disabled, thinking, error, recovery, onText, onSend, onStop, onRetry, onAccept, onKeep, onAnswer, onFinish, onOpenPack, onAnswerMany, onResolve, onTopic, onStyle, onUndo, onNewAssessment, onConnector }: Props) {
+export function GuidedAssessment({ question: q, survey, session, health, conversation, live, outgoing, text, disabled, thinking, error, recovery, onText, onSend, onStop, onRetry, onAccept, onKeep, onAnswer, onFinish, onOpenPack, onAnswerMany, onResolve, onTopic, onStyle, onUndo, onNewAssessment, onConnector, replyCard, onAsk }: Props) {
   const { t, s } = useLocale();
   const intake = survey.intake ?? undefined;
   const batch = intake?.batch ?? undefined;
@@ -263,6 +267,11 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
           </div>
           : conflicts?.length && onResolve ? <ConflictCard key={session.advisor_reply!.id} conflicts={conflicts} questions={survey.questions} disabled={disabled} onResolve={onResolve}/>
           : proposedValue != null && proposalQuestion && <div className="guided-conflict" role="status"><p>「{proposalQuestion.text}」之前记录的是「{proposalQuestion.id in survey.answers ? wellnessAnswerLabel(proposalQuestion, survey.answers[proposalQuestion.id]) : "尚未记录"}」，这次理解为「{wellnessAnswerLabel(proposalQuestion, proposedValue as WellnessValue)}」。现在以哪一个为准？</p><div className="chat-options"><button disabled={disabled} onClick={() => onAccept(proposedValue as WellnessValue)}>使用新回答</button><button disabled={disabled} onClick={onKeep}>保留原回答</button></div></div>}
+          {!pendingChoice && replyCard}
+          {hasPack && freeChat && !pendingChoice && onAsk && session.advisor_reply?.kind !== "cart" && session.advisor_reply?.kind !== "budget" && <div className="next-steps" role="group" aria-label={t("nextTitle")}>
+            <span>{s("nextTitle")}</span>
+            <div className="chat-options">{(["Score", "Why", "Budget", "Daily"] as const).map(key => <button key={key} type="button" disabled={disabled || Boolean(blocked)} onClick={() => onAsk(t(`next${key}Prompt`))}>{s(`next${key}`)}</button>)}</div>
+          </div>}
           {showRefine && refine && onTopic && !pendingChoice && <RefinePanel refine={refine} hasPack={hasPack} disabled={disabled || Boolean(recovery)} onTopic={onTopic}/>}
           {recovery}
         </div>
