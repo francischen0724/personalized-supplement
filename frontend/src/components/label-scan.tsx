@@ -86,14 +86,17 @@ export function LabelScan({ sessionId, disabled, note, catalog = [], packProduct
       onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void scan(file); }}/>
   </label>;
 
-  return <section className="connector-card label-scan" aria-labelledby="label-scan-title">
-    <h3 id="label-scan-title"><Camera size={17} aria-hidden="true"/>已在吃的补剂</h3>
+  return <section id="label-scan" className={`connector-card feature-card label-scan ${state.phase}`} aria-labelledby="label-scan-title">
+    <span className="feature-icon" aria-hidden="true"><Camera size={22}/></span>
+    <div className="feature-body">
+    <h3 id="label-scan-title" className="feature-title">已经在吃补剂了吗？</h3>
     {state.phase === "idle" && <div className="label-capture">
-      <p className="connector-hint">拍下补剂瓶背面的“营养成分表”，拍清楚成分和每份含量那一块就行。照片只用来读取，不保存。</p>
+      <p className="feature-text">拍一下瓶身背面的营养成分表，营养包里重复的会自动去掉，不用重复买。</p>
       <div className="label-actions">{picker(true)}{picker(false)}</div>
-      <div className="connector-samples" role="group" aria-label="示例标签"><span className="connector-hint">或试试示例标签：</span>
+      <div className="connector-samples" role="group" aria-label="示例标签"><span className="connector-hint">没带瓶子？试试示例：</span>
         {LABEL_SAMPLES.map(sample => <button type="button" key={sample.id} disabled={disabled} onClick={() => void sampleScan(sample.id)}>{sample.name}</button>)}
       </div>
+      <p className="connector-hint">拍清楚成分和每份含量那一块就行。照片只用来读取，不保存。</p>
     </div>}
     {state.phase === "reading" && <div className="label-reading" role="status" aria-live="polite">
       <div className="label-photo">{state.preview && <img src={state.preview} alt="正在读取的标签照片"/>}<span className="label-scan-line" aria-hidden="true"/></div>
@@ -109,6 +112,7 @@ export function LabelScan({ sessionId, disabled, note, catalog = [], packProduct
       onRetake={() => setState({ phase: "idle" })}
       onConfirm={() => onConfirm([state.result.best_product_id ?? "other"])}/>}
     {note && <p className="connector-done" role="status">{note}</p>}
+    </div>
   </section>;
 }
 

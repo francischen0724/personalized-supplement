@@ -1,23 +1,24 @@
 "use client";
-import { ArrowRight, Minus, Plus, ShieldCheck, X } from "lucide-react";
+import { ArrowRight, Camera, ChevronDown, Minus, Plus, ShieldCheck, SlidersHorizontal, Watch, X } from "lucide-react";
 import type { Constraints, RecommendationRun, SessionView } from "@/lib/types";
-import { CART_DAYS, MAX_QTY, cartSummary, type useCart } from "@/lib/cart";
+import { CART_DAYS, MAX_QTY, cartSummary, type LabelChange, type useCart } from "@/lib/cart";
 import { money, reviewCopy } from "@/lib/display";
 import { unitIn, useLocale } from "@/lib/i18n";
 import { assessmentScreen } from "@/lib/view";
 import { PackGlyph, ProductArt } from "./art";
 import { DailyPlanDetails, PlanDownloads } from "./daily-plan";
 import { BudgetEditor, PlanExclusions } from "./results";
-import { LabelScan } from "./label-scan";
 
 type Cart = ReturnType<typeof useCart>;
 
 /**
  * The report's right column: the recommended daily pack as a cart. Products,
  * daily amounts and prices come from the run; only "skip this time" and the
- * supply length are purchase choices made here.
+ * supply length are purchase choices made here. On the report it stays short enough
+ * to sit pinned beside the page; tuning (labels, budget, adding, details) lives in the
+ * main column (PackTuning).
  */
-type CatalogProduct = { id: string; name: string; form: string; active: boolean; suitable_diets: string[];
+export type CatalogProduct = { id: string; name: string; form: string; active: boolean; suitable_diets: string[];
   price: { amount_cents: number; basis_units: number }; quantity_policy: { options: { units_per_day: number }[] };
   ingredients?: { ingredient_id: string }[] };
 
@@ -38,12 +39,16 @@ export function addBlock(product: CatalogProduct, catalog: CatalogProduct[], tak
   return undefined;
 }
 
-export function PackCart({ session, run, cart, complete, disabled, open = false, embedded = false, catalog, labelNote, onConfirmLabels, onClose, onGenerate, onQuestionnaire, onOptimize, onCheckout }: {
-  /** Demo label photos: confirm what the user already takes, then re-plan without overlap. */
-  labelNote?: string; onConfirmLabels?: (productIds: string[]) => void;
+export function PackCart({ session, run, cart, complete, disabled, open = false, embedded = false, catalog, change, onLabelCta, onWearableCta, onClose, onGenerate, onQuestionnaire, onOptimize, onCheckout }: {
   session: SessionView; run?: RecommendationRun; cart: Cart; complete: boolean; disabled: boolean; open?: boolean;
-  /** Demo catalog for "add products"; omitted where adding is not offered. */
+  /** Demo catalog, used to check whether a skipped item can go back. */
   catalog?: CatalogProduct[];
+  /** What the last confirmed label removed from the pack, and the difference it made. */
+  change?: LabelChange;
+  /** Jump to the label photo card in the main column. */
+  onLabelCta?: () => void;
+  /** Jump to the wearable card in the main column. */
+  onWearableCta?: () => void;
   /** Inside the chat sidebar: no sheet behaviour, no budget editor (the chat has its own). */
   embedded?: boolean;
   onClose?: () => void; onGenerate?: () => void; onQuestionnaire?: () => void; onOptimize?: (constraints: Constraints) => void; onCheckout?: () => void;
@@ -97,7 +102,7 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
         <div className="pack-cart-item">
           <div className="pack-cart-item-top"><strong>{line.name}</strong><span className="pack-cart-price">{money(costCents)}</span></div>
           <p className="pack-cart-dose">{s("perDay", { u: line.units_per_day, unit: l => unitIn(l, line.form, line.units_per_day) })}</p>
-          {line.explanations[0] && <p className="pack-cart-reason">{line.explanations[0]}</p>}
+          {line.explanations[0] && <p className="pack-cart-reason pack-cart-why">{line.explanations[0]}</p>}
           {added && <p className="pack-cart-reason">{s("addedByYou")}</p>}
           <div className="pack-cart-controls">
             {!skipped && <span className="pack-cart-qty" role="group" aria-label={t("quantity")}>
@@ -113,24 +118,10 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
         </div>
       </li>; })}</ul>
       <p className="pack-cart-note">{s("skipNote")}</p>
-      {catalog && (() => {
-        const diet = session.assessment.profile.fields?.diet_type?.value as string | undefined;
-        const inCart = new Set(summary.lines.map(l => l.line.sku_id));
-        const more = catalog.filter(p => p.active && !inCart.has(p.id) && (!diet || p.suitable_diets.includes(diet)));
-        const takenValue = session.assessment.profile.fields?.existing_supplements?.value;
-        const taken = Array.isArray(takenValue) ? takenValue as string[] : [];
-        const inPack = summary.kept.map(l => l.line.sku_id);
-        return more.length > 0 && <details className="pack-cart-add"><summary>{s("addProducts")}</summary>
-          <p className="pack-cart-note">{s("addProductsHint")}</p>
-          <ul>{more.map(p => {
-            const units = p.quantity_policy.options[0]?.units_per_day ?? 1;
-            const monthly = Math.round(p.price.amount_cents * units * 30 / p.price.basis_units);
-            const block = addBlock(p, catalog, taken, inPack);
-            return <li key={p.id} className={block ? "blocked" : undefined}><span>{p.name}<small>{block ? s(block.reason === "taken" ? "addBlockedTaken" : block.reason === "overlapTaken" ? "addBlockedOverlapTaken" : "addBlockedOverlapPack", { name: block.with }) : `${money(monthly)} / 30`}</small></span>
-              <button type="button" className="button secondary small" disabled={disabled || Boolean(block)} onClick={() => cart.add({ sku_id: p.id, name: p.name, form: p.form, units_per_day: units, monthly_cents: monthly })}><Plus size={14}/>{s("addToCart")}</button></li>;
-          })}</ul>
-        </details>;
-      })()}
+      {change && <div className="pack-cart-removed" role="status">
+        <ul>{change.removed.map(l => <li key={l.sku_id}><span>{l.name}<small>{s("labelRemoved")}</small></span><del>{money(l.monthly_cents)}</del></li>)}</ul>
+        {change.added.length > 0 && <p className="pack-cart-note">{s("labelSwapped", { names: change.added.join("、") })}</p>}
+      </div>}
       <fieldset className="pack-cart-cycle">
         <legend>{s("cycle")}</legend>
         <div>{CART_DAYS.map(days => <button key={days} aria-pressed={cart.state.days === days} disabled={disabled} onClick={() => cart.setDays(days)}>{s("days", { d: days })}</button>)}</div>
@@ -140,16 +131,47 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
         <div><dt>{s("shipping")}</dt><dd className="muted">{s("shippingDemo")}</dd></div>
         <div className="pack-cart-total"><dt>{s("total")}</dt><dd>{money(summary.totalCents)}</dd></div>
       </dl>
+      {change && change.savingCents > 0 && <p className="pack-cart-saving">{s("labelSaving", { price: money(change.savingCents) })}</p>}
       {summary.kept.length
         ? <button className="button primary full pack-cart-checkout" disabled={disabled || !onCheckout} onClick={onCheckout}>{s("checkout")}<ArrowRight size={16}/></button>
         : <p className="pack-cart-empty">{s("cartEmpty")}</p>}
     </>}
 
-    {run && <div className="pack-cart-more">
+    {!embedded && run && onOptimize && <details className="pack-cart-budget">
+      <summary><SlidersHorizontal size={16} aria-hidden="true"/><span>{s("budget")}</span><ChevronDown size={16} aria-hidden="true"/></summary>
+      <BudgetEditor key={run.id} constraints={session.constraints} disabled={disabled} onOptimize={onOptimize} currentCents={hasCart ? summary.totalCents * 30 / summary.days : undefined}/>
+    </details>}
+    {!embedded && (onLabelCta || onWearableCta) && <div className="pack-cart-shortcuts">
+      {onLabelCta && <button type="button" title={t("labelCtaHint")} onClick={onLabelCta}><Camera size={17} aria-hidden="true"/><span>{s("labelCta")}</span></button>}
+      {onWearableCta && <button type="button" title={t("wearableCtaHint")} onClick={onWearableCta}><Watch size={17} aria-hidden="true"/><span>{s("wearableCta")}</span></button>}
+    </div>}
+    {embedded && run && <div className="pack-cart-more">
       {plan && summary.lines.length > 0 && <details><summary>{s("planDetails")}</summary><DailyPlanDetails run={run}/><PlanDownloads run={run} disabled={disabled}/></details>}
       <PlanExclusions run={run}/>
-      {!embedded && onConfirmLabels && <LabelScan sessionId={session.assessment.session_id} disabled={disabled} note={labelNote} catalog={catalog ?? []} packProductIds={summary.kept.map(l => l.line.sku_id)} onConfirm={onConfirmLabels}/>}
-      {!embedded && onOptimize && <details open><summary>{s("budget")}</summary><BudgetEditor key={run.id} constraints={session.constraints} disabled={disabled} onOptimize={onOptimize} currentCents={summary.totalCents * 30 / summary.days}/></details>}
     </div>}
   </Root>;
+}
+
+/** Catalog products the user can add by hand, checked with the plan's overlap rule. */
+export function AddProducts({ session, run, cart, catalog, disabled }: { session: SessionView; run?: RecommendationRun; cart: Cart; catalog: CatalogProduct[]; disabled: boolean }) {
+  const { s } = useLocale();
+  const summary = cartSummary(run, cart.state);
+  if (!run?.daily_plan || !summary.lines.length) return null;
+  const diet = session.assessment.profile.fields?.diet_type?.value as string | undefined;
+  const inCart = new Set(summary.lines.map(l => l.line.sku_id));
+  const more = catalog.filter(p => p.active && !inCart.has(p.id) && (!diet || p.suitable_diets.includes(diet)));
+  if (!more.length) return null;
+  const takenValue = session.assessment.profile.fields?.existing_supplements?.value;
+  const taken = Array.isArray(takenValue) ? takenValue as string[] : [];
+  const inPack = summary.kept.map(l => l.line.sku_id);
+  return <details className="pack-cart-add"><summary>{s("addProducts")}</summary>
+    <p className="pack-cart-note">{s("addProductsHint")}</p>
+    <ul>{more.map(p => {
+      const units = p.quantity_policy.options[0]?.units_per_day ?? 1;
+      const monthly = Math.round(p.price.amount_cents * units * 30 / p.price.basis_units);
+      const block = addBlock(p, catalog, taken, inPack);
+      return <li key={p.id} className={block ? "blocked" : undefined}><span>{p.name}<small>{block ? s(block.reason === "taken" ? "addBlockedTaken" : block.reason === "overlapTaken" ? "addBlockedOverlapTaken" : "addBlockedOverlapPack", { name: block.with }) : `${money(monthly)} / 30`}</small></span>
+        <button type="button" className="button secondary small" disabled={disabled || Boolean(block)} onClick={() => cart.add({ sku_id: p.id, name: p.name, form: p.form, units_per_day: units, monthly_cents: monthly })}><Plus size={14}/>{s("addToCart")}</button></li>;
+    })}</ul>
+  </details>;
 }

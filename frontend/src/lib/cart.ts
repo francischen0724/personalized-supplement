@@ -86,3 +86,32 @@ export function cartSummary(run: RecommendationRun | undefined, state: CartState
   const kept = lines.filter(l => !l.skipped);
   return { lines, kept, totalCents: kept.reduce((sum, l) => sum + l.costCents, 0), days: state.days };
 }
+
+/** The recommended pack before a label confirmation, to show what it changed. */
+export type PackSnapshot = { runId: string; lines: { sku_id: string; name: string; monthly_cents: number }[] };
+export function snapshotPack(run?: RecommendationRun): PackSnapshot | undefined {
+  const plan = run?.daily_plan;
+  if (!run || !plan) return undefined;
+  const days = plan.days || 30;
+  return { runId: run.id, lines: plan.lines.map(l => ({ sku_id: l.sku_id, name: l.name, monthly_cents: Math.round(l.period_cost_cents * 30 / days) })) };
+}
+
+/**
+ * What a confirmed label changed in the recommended pack: items dropped because the user
+ * already takes them (or an overlapping supplement), items the new plan added instead,
+ * and the 30-day difference. Undefined until a new run replaces the snapshot's run.
+ */
+export function labelChange(before: PackSnapshot | undefined, run: RecommendationRun | undefined, taken: string[]) {
+  const plan = run?.daily_plan;
+  if (!before || !run || !plan || run.id === before.runId) return undefined;
+  const now = new Set(plan.lines.map(l => l.sku_id));
+  const was = new Set(before.lines.map(l => l.sku_id));
+  const removed = before.lines.filter(l => !now.has(l.sku_id)
+    && (taken.includes(l.sku_id) || (run.exclusions?.[l.sku_id] ?? []).includes("OVERLAPS_EXISTING_SUPPLEMENT")));
+  if (!removed.length) return undefined;
+  const days = plan.days || 30;
+  const after = plan.lines.reduce((sum, l) => sum + Math.round(l.period_cost_cents * 30 / days), 0);
+  const prior = before.lines.reduce((sum, l) => sum + l.monthly_cents, 0);
+  return { removed, added: plan.lines.filter(l => !was.has(l.sku_id)).map(l => l.name), savingCents: prior - after };
+}
+export type LabelChange = NonNullable<ReturnType<typeof labelChange>>;

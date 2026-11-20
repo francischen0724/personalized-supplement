@@ -33,9 +33,11 @@ export function WearablePortrait({ sessionId, answers, disabled }: { sessionId: 
   }
   const steps = 4000 + (Number(answers.exercise_sessions_per_week) || 0) * 1500;
   const sleep = Number(answers.sleep_hours) || 7;
-  return <section className="report-block connector-card wearable" id="wearable-portrait" aria-labelledby="wearable-title">
-    <h2 id="wearable-title"><Watch size={20} aria-hidden="true"/>你的生活画像</h2>
-    <p className="connector-hint">连接手表或指环，帮你归到更贴近的人群画像，方便之后制定推荐规则。只用于归类，不用来判断缺什么营养。</p>
+  return <section className="connector-card feature-card wearable" id="wearable-portrait" aria-labelledby="wearable-title">
+    <span className="feature-icon" aria-hidden="true"><Watch size={22}/></span>
+    <div className="feature-body">
+    <h2 id="wearable-title" className="feature-title">你的生活画像</h2>
+    <p className="feature-text">连接手表或指环，帮你归到更贴近的人群画像，方便之后制定推荐规则。只用于归类，不用来判断缺什么营养。</p>
     {!portrait && !asking && <div className="chat-options">{DEVICES.map(device => <button type="button" key={device} disabled={disabled} onClick={() => setAsking(device)}>{device}</button>)}</div>}
     {asking && !portrait && <div className="connector-consent">
       <p>授权后读取近 7 天的步数、睡眠和静息心率（演示数据）。只用于给你归类，不会用来推荐或判断营养状况，可以随时断开。</p>
@@ -51,5 +53,6 @@ export function WearablePortrait({ sessionId, answers, disabled }: { sessionId: 
       {portrait.confirmed === null && <div className="chat-options"><button type="button" onClick={() => save({ ...portrait, confirmed: true })}>像我</button><button type="button" onClick={() => save({ ...portrait, confirmed: false })}>不太像</button></div>}
       <p className="connector-note">数据来自 {portrait.device}（演示数据）。<button type="button" className="text-button" onClick={() => save(null)}>断开</button></p>
     </>}
+    </div>
   </section>;
 }

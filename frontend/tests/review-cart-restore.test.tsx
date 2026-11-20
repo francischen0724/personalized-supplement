@@ -1,7 +1,7 @@
 import React from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { PackCart } from "@/components/pack-cart";
+import { AddProducts, PackCart } from "@/components/pack-cart";
 import { cartSummary, useCart } from "@/lib/cart";
 import type { RecommendationRun, SessionView } from "@/lib/types";
 
@@ -38,6 +38,7 @@ function Cart({ embedded = false }: { embedded?: boolean }) {
     <output data-testid="kept">{cartSummary(run, cart.state).kept.map(x => x.line.sku_id).join(",")}</output>
     <PackCart session={session} run={run} cart={cart} complete disabled={false}
       embedded={embedded} catalog={embedded ? undefined : catalog} onCheckout={vi.fn()}/>
+    {!embedded && <AddProducts session={session} run={run} cart={cart} catalog={catalog} disabled={false}/>}
   </>;
 }
 

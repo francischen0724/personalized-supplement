@@ -5,10 +5,11 @@ import { ArrowRight, ChevronUp, Download, MessageCircle, X } from "lucide-react"
 import type { Config, Constraints, RecommendationRun, SessionView } from "@/lib/types";
 import { wellnessOf, type ReportItem, type Wellness } from "@/lib/wellness";
 import { money } from "@/lib/display";
-import { cartSummary, useCart } from "@/lib/cart";
+import { cartSummary, labelChange, useCart, type PackSnapshot } from "@/lib/cart";
 import { useLocale } from "@/lib/i18n";
 import { LifestyleInsights } from "./results";
 import { PackCart } from "./pack-cart";
+import { PackTuning } from "./pack-tuning";
 import { SupplementArt } from "./art";
 import { ProfileSummary } from "./shared";
 
@@ -82,7 +83,7 @@ export function HabitRadar({ dimensions, label }: { dimensions: { id: string; la
   </svg>;
 }
 
-export function NutritionReport({ session, config, run, disabled, onChat, onQuestionnaire, onEdit, onGenerate, onOptimize, onCheckout, onRefine, onConfirmLabels, labelNote, cartRequest = 0 }: { session: SessionView; config: Config; run?: RecommendationRun; disabled: boolean; onChat: () => void; onQuestionnaire: () => void; onEdit: () => void; onGenerate: () => void; onOptimize: (constraints: Constraints) => void; onCheckout?: () => void; onRefine?: (topic: string) => void; onConfirmLabels?: (productIds: string[]) => void; labelNote?: string; cartRequest?: number }) {
+export function NutritionReport({ session, config, run, disabled, onChat, onQuestionnaire, onEdit, onGenerate, onOptimize, onCheckout, onRefine, onConfirmLabels, labelNote, labelBefore, cartRequest = 0 }: { session: SessionView; config: Config; run?: RecommendationRun; disabled: boolean; onChat: () => void; onQuestionnaire: () => void; onEdit: () => void; onGenerate: () => void; onOptimize: (constraints: Constraints) => void; onCheckout?: () => void; onRefine?: (topic: string) => void; onConfirmLabels?: (productIds: string[]) => void; labelNote?: string; labelBefore?: PackSnapshot; cartRequest?: number }) {
   const { s, t } = useLocale();
   const survey = wellnessOf(session);
   const [detail, setDetail] = useState<string>();
@@ -105,6 +106,13 @@ export function NutritionReport({ session, config, run, disabled, onChat, onQues
   const { report, reference_catalog: library } = survey;
   const product = library.find(p => p.id === detail);
   const summary = cartSummary(run, cart.state);
+  const takenValue = session.assessment.profile.fields?.existing_supplements?.value;
+  const change = labelChange(labelBefore, run, Array.isArray(takenValue) ? takenValue as string[] : []);
+  const catalog = (config.catalog?.products ?? []) as never;
+  function jumpTo(id: string) {
+    setCartOpen(false);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   function download() {
     const url = URL.createObjectURL(new Blob([JSON.stringify({ session_id: session.assessment.session_id, report, answers: survey!.answers, questionnaire: survey!.questions, reference_catalog: library, recommendation: run ?? null }, null, 2)], { type: "application/json" }));
     const a = document.createElement("a"); a.href = url; a.download = `abl-report-v${report.profile_version}-r${report.survey_revision}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -132,6 +140,8 @@ export function NutritionReport({ session, config, run, disabled, onChat, onQues
         {report.score == null && <button className="text-button" disabled={disabled} onClick={onQuestionnaire}>{s("fillMore")}<ArrowRight size={15}/></button>}
       </section>
 
+      <PackTuning session={session} run={run} cart={cart} catalog={catalog} disabled={disabled} labelNote={labelNote} onConfirmLabels={onConfirmLabels}/>
+
       {survey.intake && <WearablePortrait sessionId={session.assessment.session_id} answers={survey.answers} disabled={disabled}/>}
 
       <section className="report-block" aria-labelledby="report-goals">
@@ -151,7 +161,7 @@ export function NutritionReport({ session, config, run, disabled, onChat, onQues
       {run && <LifestyleInsights run={run}/>}
       <details className="report-profile"><summary>{s("profileDetails")}</summary><ProfileSummary session={session} config={config}/><button className="text-button" disabled={disabled} onClick={onEdit}>{s("editProfile")}</button></details>
     </div>
-    <PackCart labelNote={labelNote} onConfirmLabels={onConfirmLabels} catalog={config.catalog?.products as never} session={session} run={run} cart={cart} complete={survey.complete} disabled={disabled} open={cartOpen} onClose={() => setCartOpen(false)} onGenerate={onGenerate} onQuestionnaire={onQuestionnaire} onOptimize={onOptimize} onCheckout={onCheckout}/>
+    <PackCart catalog={catalog} change={change} onLabelCta={onConfirmLabels ? () => jumpTo("label-scan") : undefined} onWearableCta={survey.intake ? () => jumpTo("wearable-portrait") : undefined} onOptimize={onOptimize} session={session} run={run} cart={cart} complete={survey.complete} disabled={disabled} open={cartOpen} onClose={() => setCartOpen(false)} onGenerate={onGenerate} onQuestionnaire={onQuestionnaire} onCheckout={onCheckout}/>
     </div>
     {run?.daily_plan && summary.lines.length > 0 && <button className="cart-bar" onClick={() => setCartOpen(true)}><span>{s("cartBar", { n: summary.kept.length, price: money(summary.totalCents), d: summary.days })}</span><span>{s("viewPack")}<ChevronUp size={16}/></span></button>}
     {cartOpen && <div className="cart-backdrop" aria-hidden="true" onClick={() => setCartOpen(false)}/>}

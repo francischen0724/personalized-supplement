@@ -1008,7 +1008,8 @@
   text-align: center;
   color: var(--c-moss);
 }
-.pack-cart-more {
+.pack-cart-more,
+.pack-tuning-more {
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1016,19 +1017,23 @@
   border-top: 1px solid var(--c-line);
 }
 .pack-cart-more > details > summary,
+.pack-tuning-more > details > summary,
+.pack-tuning-more .alternatives > summary,
 .pack-cart-more .alternatives > summary {
   min-height: 32px;
   font-size: 14px;
   color: var(--c-moss);
   cursor: pointer;
 }
-.pack-cart-more .surface {
+.pack-cart-more .surface,
+.pack-tuning-more .surface {
   padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
 }
-.pack-cart-more .budget-card {
+.pack-cart-more .budget-card,
+.pack-tuning-more .budget-card {
   margin-top: 12px;
   padding: 18px;
 }
@@ -1901,4 +1906,261 @@
 }
 .label-thumb {
   object-position: top left;
+}
+
+/* Report layout A: the cart stays a short, pinned summary; tuning lives in the main column.
+   Wide screens only: on phones the cart is a bottom sheet that can scroll. */
+@media (min-width: 901px) {
+  .pack-cart:not(.embedded) {
+    gap: 12px;
+    padding: 22px 24px;
+  }
+  .pack-cart:not(.embedded) .pack-cart-items > li {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+  }
+  .pack-cart:not(.embedded) .product-tile {
+    width: 40px;
+    height: 46px;
+  }
+  .pack-cart:not(.embedded) .pack-cart-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .pack-cart:not(.embedded) .pack-cart-item > * {
+    grid-column: 1 / -1;
+  }
+  .pack-cart:not(.embedded) .pack-cart-item > .pack-cart-dose {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .pack-cart:not(.embedded) .pack-cart-item > .pack-cart-controls {
+    grid-column: 2;
+    grid-row: 2;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0;
+  }
+  .pack-cart:not(.embedded) .pack-cart-why {
+    display: none;
+  }
+  .pack-cart:not(.embedded) .pack-cart-item-top strong {
+    font-size: 15px;
+  }
+  .pack-cart:not(.embedded) .pack-cart-price {
+    font-size: 17px;
+  }
+  .pack-cart:not(.embedded) .pack-cart-toggle {
+    min-height: 28px;
+    margin: 0;
+    padding: 2px 10px;
+  }
+  .pack-cart:not(.embedded) .pack-cart-note {
+    font-size: var(--fs-xs);
+    line-height: 1.6;
+  }
+  .pack-cart:not(.embedded) .pack-cart-cycle button {
+    min-height: 38px;
+  }
+  .pack-cart:not(.embedded) .pack-cart-totals > div:not(.pack-cart-total) {
+    display: none;
+  }
+}
+.pack-cart-removed {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--c-sprout-soft);
+}
+.pack-cart-removed ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pack-cart-removed li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--c-ink);
+}
+.pack-cart-removed li small {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--c-moss);
+}
+.pack-cart-removed del {
+  font-family: var(--font-figure);
+  color: var(--c-subtle);
+}
+.pack-cart-removed .pack-cart-note {
+  margin-top: 6px;
+}
+.pack-cart-saving {
+  margin: -6px 0 0;
+  font-size: var(--fs-sm);
+  text-align: right;
+  color: var(--c-moss);
+}
+.pack-cart-budget {
+  border-top: 1px solid var(--c-line);
+  border-bottom: 1px solid var(--c-line);
+}
+.pack-cart-budget > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--c-ink);
+  list-style: none;
+  cursor: pointer;
+}
+.pack-cart-budget > summary::-webkit-details-marker {
+  display: none;
+}
+.pack-cart-budget > summary span {
+  flex: 1;
+}
+.pack-cart-budget > summary svg:last-child {
+  transition: transform .18s ease;
+}
+.pack-cart-budget[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.pack-cart-budget .budget-card {
+  margin: 0 0 14px;
+  padding: 16px;
+}
+.pack-cart-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+.pack-cart-shortcuts button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px dashed var(--c-sage);
+  border-radius: 14px;
+  background: var(--c-paper);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+.pack-cart-shortcuts button:hover {
+  border-color: var(--c-moss);
+  background: var(--c-sprout-soft);
+}
+.pack-tuning > .report-note {
+  margin: -8px 0 18px;
+}
+/* One card style for the next-stage entry points: label photos and wearables. */
+.feature-card {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin: 0;
+  padding: 22px 24px;
+  border: 1px solid var(--c-sprout-strong);
+  border-radius: 20px;
+  background: var(--c-sprout-soft);
+}
+.feature-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--c-white);
+  color: var(--c-ink);
+}
+.feature-body {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.feature-card .feature-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 48px;
+  color: var(--c-ink);
+}
+.feature-text {
+  margin: -8px 0 0;
+  font-size: var(--fs-base);
+  line-height: 1.7;
+  color: var(--c-text);
+}
+.feature-card .connector-samples {
+  align-items: baseline;
+}
+.feature-card .connector-samples button {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--c-moss);
+}
+.feature-card .label-result,
+.feature-card .label-reading,
+.feature-card .label-error,
+.feature-card .connector-consent {
+  padding: 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--c-white);
+}
+.feature-card .connector-metrics {
+  margin: 0;
+}
+.feature-card .connector-metrics div {
+  background: var(--c-white);
+}
+.feature-card .chat-options button {
+  background: var(--c-white);
+}
+.pack-tuning-more {
+  margin-top: 18px;
+}
+.pack-tuning-more > .pack-cart-add > summary {
+  min-height: 32px;
+  font-size: 14px;
+  color: var(--c-moss);
+  cursor: pointer;
+}
+@media (max-width: 900px) {
+  .feature-card {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 12px;
+    padding: 18px 16px;
+  }
+  .feature-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .feature-card .feature-title {
+    font-size: 18px;
+    line-height: 40px;
+  }
+  .feature-body {
+    display: contents;
+  }
+  .feature-card > .feature-body > :not(.feature-title) {
+    grid-column: 1 / -1;
+  }
 }

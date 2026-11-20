@@ -19,7 +19,7 @@ import { NutritionReport } from "./nutrition-report";
 import { WorkspaceBar } from "./workspace-bar";
 import { HomeView } from "./home";
 import { Checkout } from "./checkout";
-import { cartSummary, useCart } from "@/lib/cart";
+import { cartSummary, snapshotPack, useCart, type PackSnapshot } from "@/lib/cart";
 import { LanguageSwitch, LocaleProvider, useLocale } from "@/lib/i18n";
 import { ConfirmationCard } from "./confirmation";
 import { ConversationalConflict } from "./intake-message";
@@ -225,21 +225,23 @@ function DemoWorkspace() {
   // Demo label photos: what the user already takes goes into the profile (a confirmed
   // edit), then the pack is rebuilt; overlapping products drop out by the existing rule.
   const [labelNote, setLabelNote] = useState<string>();
+  const [labelBefore, setLabelBefore] = useState<PackSnapshot>();
   async function confirmLabels(productIds: string[]) {
     if (!session || disabled) return;
+    const before = snapshotPack(run);
     const current = (session.assessment.profile.fields?.existing_supplements?.value as string[] | undefined) ?? [];
     const next = [...new Set([...current, ...productIds])];
     const updated = await demo.command("/profile", { updates: { existing_supplements: next }, kind: "correction" }, "PATCH");
     if (!updated) return;
     const generated = assessmentScreen(updated) === "ready" ? await demo.command("/recommendations", {}, "POST", updated) : undefined;
+    if (generated?.current_run_id) setLabelBefore(before);
     setLabelNote(generated?.current_run_id
       ? "已记下你在吃的补剂，营养包已重新配置：和它重复的商品不再选，空位可能换成其他候选。"
       : "已记下你在吃的补剂，可以在报告里重新生成营养包。");
   }
   function openConnector(target: "labels" | "wearable") {
     go("report");
-    if (target === "labels") setCartRequest(n => n + 1);
-    window.setTimeout(() => document.getElementById(target === "labels" ? "label-scan-title" : "wearable-portrait")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+    window.setTimeout(() => document.getElementById(target === "labels" ? "label-scan" : "wearable-portrait")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
   }
   async function selectStyle(style: string) {
     if (disabled) return;
@@ -453,7 +455,7 @@ function DemoWorkspace() {
           info={<>{wellnessOf(session) ? (wellnessOf(session)!.questions.some(q => q.id in wellnessOf(session)!.answers) ? <dl className="known-answers">{wellnessOf(session)!.questions.filter(q => q.id in wellnessOf(session)!.answers).map(q => <div key={q.id}><dt>{q.text}</dt><dd>{wellnessAnswerLabel(q, wellnessOf(session)!.answers[q.id])}</dd></div>)}</dl> : <p className="muted">{s("noAnswers")}</p>) : <ProfileSummary session={session} config={config}/>}<button className="button secondary small profile-edit" disabled={disabled} onClick={() => go("edit")}>{s("editInfo")}</button></>}/>
         {session.configuration_changed && <div className="notice amber">演示配置已变化。请返回首页开始新的评估，历史记录仍会保留。</div>}
         {mode === "checkout" ? <Checkout run={run} onBack={() => go("report")} onDone={() => go("home")}/>
-        : mode === "report" ? <NutritionReport labelNote={labelNote} onConfirmLabels={ids => void confirmLabels(ids)} onRefine={topic => { go("assessment"); if (!wellnessOf(session)?.intake?.refine) return; if (entryMode === "standard") void selectFormTopic(topic); else { rememberEntry(session.assessment.session_id, "ai"); void selectTopic(topic); } }} onCheckout={() => go("checkout")} cartRequest={cartRequest} session={session} config={config} run={run} disabled={disabled} onChat={() => { rememberEntry(session.assessment.session_id, "ai"); go(wellnessOf(session)?.complete ? "chat" : "assessment"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
+        : mode === "report" ? <NutritionReport labelNote={labelNote} labelBefore={labelBefore} onConfirmLabels={ids => void confirmLabels(ids)} onRefine={topic => { go("assessment"); if (!wellnessOf(session)?.intake?.refine) return; if (entryMode === "standard") void selectFormTopic(topic); else { rememberEntry(session.assessment.session_id, "ai"); void selectTopic(topic); } }} onCheckout={() => go("checkout")} cartRequest={cartRequest} session={session} config={config} run={run} disabled={disabled} onChat={() => { rememberEntry(session.assessment.session_id, "ai"); go(wellnessOf(session)?.complete ? "chat" : "assessment"); }} onQuestionnaire={() => { rememberEntry(session.assessment.session_id, "standard"); go("assessment"); }} onEdit={() => go("edit")} onGenerate={() => void openReport()} onOptimize={constraints => void demo.command("/optimize", { constraints })}/>
         : mode === "assessment" && !session.pending_proposal && session.advisor_reply?.kind !== "budget" ? <StandardQuestionnaire key={session.assessment.session_id} session={session} disabled={disabled || Boolean(session.input_review) || session.advisor_reply?.proposed_wellness_value != null} advanceKey={wellnessAdvance} onAnswer={answerWellness} onFinish={() => void openReport()} onOpenPack={() => void openPack()} onTopic={topic => void selectFormTopic(topic)} onDecline={q => void declineWellness(q)} answerError={answerProblem}
           conversation={entryMode === "ai" ? renderQuestionAssistant : undefined}
           assistant={session.input_review || session.advisor_reply?.proposed_wellness_value != null ? (q, survey) => renderQuestionAssistant(q, survey) : undefined}/>
