@@ -1,8 +1,8 @@
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { PackCart } from "@/components/pack-cart";
-import { PackTuning } from "@/components/pack-tuning";
+import { PackDetails, PackTuning } from "@/components/pack-tuning";
 import { labelChange, snapshotPack, useCart } from "@/lib/cart";
 import type { RecommendationRun, SessionView } from "@/lib/types";
 
@@ -69,15 +69,18 @@ describe("the pinned pack summary", () => {
 
 function Tuning() {
   const cart = useCart(after.id);
-  return <PackTuning session={session} run={after} cart={cart} catalog={[]} disabled={false} onConfirmLabels={vi.fn()}/>;
+  return <><PackTuning session={session} run={after} cart={cart} catalog={[]} disabled={false} onConfirmLabels={vi.fn()}/>
+    <PackDetails session={session} run={after} cart={cart} catalog={[]} disabled={false}/></>;
 }
 
 describe("the tune-your-pack section", () => {
-  it("leads with the label photo card, then plan details, and leaves the budget to the cart", () => {
+  it("holds only the label photo card; plan details sit apart and the budget stays in the cart", () => {
     render(<Tuning/>);
-    expect(screen.getByRole("heading", { name: "定制你的营养包" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "已经在吃补剂了吗？" })).toBeInTheDocument();
-    expect(screen.getByText("成分、数量依据与导出")).toBeInTheDocument();
+    const tuning = screen.getByRole("region", { name: "定制你的营养包" });
+    expect(within(tuning).getByRole("heading", { name: "已经在吃补剂了吗？" })).toBeInTheDocument();
+    expect(within(tuning).queryByText("成分、数量依据与导出")).not.toBeInTheDocument();
+    const details = screen.getByRole("region", { name: "成分、数量依据与导出" });
+    expect(within(details).getByText("成分、数量依据与导出")).toBeInTheDocument();
     expect(screen.queryByText("按预算重新配置")).not.toBeInTheDocument();
   });
 });

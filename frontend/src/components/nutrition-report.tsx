@@ -9,7 +9,7 @@ import { cartSummary, labelChange, useCart, type PackSnapshot } from "@/lib/cart
 import { useLocale } from "@/lib/i18n";
 import { LifestyleInsights } from "./results";
 import { PackCart } from "./pack-cart";
-import { PackTuning } from "./pack-tuning";
+import { PackDetails, PackTuning } from "./pack-tuning";
 import { SupplementArt } from "./art";
 import { ProfileSummary } from "./shared";
 
@@ -127,10 +127,10 @@ export function NutritionReport({ session, config, run, disabled, onChat, onQues
       <section id="report-overview" className="report-label" aria-labelledby="report-rhythm">
         <h2 id="report-rhythm">{s("rhythmTitle")}</h2>
         <p className="report-label-note">{s("rhythmNote", { n: report.dimensions.length })}</p>
-        <div className="label-score"><span>{s("scoreLabel")}{report.score_precision && <small className="label-score-precision">{s(report.score_precision === "refined" ? "scoreRefined" : "scoreBasic")}</small>}</span><span><strong>{report.score ?? "—"}</strong><small> / 100</small></span></div>
+        <div className="label-score"><span>{s("scoreLabel")}</span><span><strong>{report.score ?? "—"}</strong><small> / 100</small></span></div>
         {report.dimensions.length >= 5 && <div className="label-chart"><HabitRadar dimensions={report.dimensions} label={t("radarLabel")}/></div>}
         {report.dimensions.map(d => <div className="label-row" key={d.id}>
-          <span className="label-row-name">{d.label}{d.precision && <em className={`label-precision ${d.precision}`}>{s(d.precision === "refined" ? "precisionRefined" : d.precision === "basic" ? "precisionBasic" : "precisionEstimated")}</em>}
+          <span className="label-row-name">{d.label}
             {onRefine && d.refine_topic && (d.refine_left ?? 0) > 0 && d.precision !== "refined" && <button type="button" className="text-button label-refine" disabled={disabled} onClick={() => onRefine(d.refine_topic!)}>{s("refineMore", { n: d.refine_left ?? 0 })}<ArrowRight size={13}/></button>}
           </span>
           <span className="label-bar">{d.score != null && <span style={{ width: `${d.score}%` }}/>}</span><strong>{d.score == null ? s("notFilled") : d.score}</strong></div>)}
@@ -143,6 +143,8 @@ export function NutritionReport({ session, config, run, disabled, onChat, onQues
       <PackTuning session={session} run={run} cart={cart} catalog={catalog} disabled={disabled} labelNote={labelNote} onConfirmLabels={onConfirmLabels}/>
 
       {survey.intake && <WearablePortrait sessionId={session.assessment.session_id} answers={survey.answers} disabled={disabled}/>}
+
+      <PackDetails session={session} run={run} cart={cart} catalog={catalog} disabled={disabled}/>
 
       <section className="report-block" aria-labelledby="report-goals">
         <h2 id="report-goals">{s("goalsTitle")}</h2>
