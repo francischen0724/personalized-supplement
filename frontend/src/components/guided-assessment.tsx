@@ -180,6 +180,13 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
   // With the key questions in and no topic questions asked, the composer talks to the
   // Advisor: plan questions, budget and current supplements.
   const freeChat = Boolean(intake && packReady && (!batch || batch.kind === "free"));
+  // The round's questions are asked here when no intake reply asked them: after answering
+  // in the questionnaire (no reply yet), or after the Advisor answered a side question
+  // (that reply carries no intake outcome), so the conversation picks up where it was.
+  const sideAnswer = Boolean(session.advisor_reply && !session.advisor_reply.intake_outcome);
+  const askAgain = group?.kind !== "group" ? undefined
+    : !session.advisor_reply ? intakeBatchText(group)
+    : sideAnswer ? `${t("backToQuestions")}${group.questions.map(item => item.text).join("")}` : undefined;
   const noneAll = group?.kind === "group" && group.questions.every(item => item.kind === "multi" && "none" in item.options);
   const scroll = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -232,7 +239,7 @@ export function GuidedAssessment({ question: q, survey, session, health, convers
           {group ? <>
             {/* Answered in the questionnaire (no Advisor reply asked this round yet), e.g.
                 after switching to the chat: ask the round's questions directly. */}
-            {group.kind === "group" && !session.advisor_reply && <div className="speakable"><TypedText key={intakeBatchText(group)} text={intakeBatchText(group)} className="intake-ask"/><ReadAloud id={`ask:${intakeBatchText(group)}`} text={intakeBatchText(group)} sessionId={session.assessment.session_id}/></div>}
+            {group.kind === "group" && askAgain && <div className="speakable"><TypedText key={askAgain} text={askAgain} className="intake-ask"/><ReadAloud id={`ask:${askAgain}`} text={askAgain} sessionId={session.assessment.session_id}/></div>}
             {group.kind !== "opening" && <RoundChecklist batch={group} recorded={((session.advisor_reply?.intake_outcome as { recorded?: { item: string; value: string }[] } | null | undefined)?.recorded) ?? []}/>}
             <IntakeGroup batch={group} disabled={disabled || Boolean(blocked) || Boolean(recovery)} onNone={noneAll && onAnswerMany ? () => onAnswerMany(group.questions, ["none"]) : undefined} text={text} onPick={token => onText(toggleToken(text, token, group.questions.some(item => item.kind === "single" && token.startsWith(`${item.short || item.text}：`))))}/>
           </> : q && !freeChat ? <>

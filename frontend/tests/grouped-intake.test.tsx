@@ -171,6 +171,16 @@ describe("grouped intake in the Advisor chat", () => {
     rerender(<GuidedAssessment {...props()} session={replied}/>);
     expect(screen.queryByText(/^最后确认几项和安全有关的情况：目前有哪些已知健康状况/)).not.toBeInTheDocument();
   });
+  it("goes back to the round's questions after answering a side question", () => {
+    const answered = { ...session(), advisor_reply: { id: "a1", kind: "answer", message: "床垫太软可能影响睡眠……", context_fingerprint: "x", wellness_conflicts: [], wellness_changes: [] } } as unknown as SessionView;
+    render(<GuidedAssessment {...props()} session={answered}/>);
+    expect(screen.getByLabelText(/^回到刚才的问题：目前有哪些已知健康状况？/)).toBeInTheDocument();
+  });
+  it("does not repeat the questions an intake reply already asked", () => {
+    const asked = { ...session(), advisor_reply: { id: "a2", kind: "profile", message: "好的", context_fingerprint: "x", wellness_conflicts: [], wellness_changes: [], intake_outcome: { recorded: [] } } } as unknown as SessionView;
+    render(<GuidedAssessment {...props()} session={asked}/>);
+    expect(screen.queryByLabelText(/回到刚才的问题/)).not.toBeInTheDocument();
+  });
   it("shows the options of a question asked again after the pack", () => {
     const p = props();
     const again = { ...health[1], primary: false, retry: true };

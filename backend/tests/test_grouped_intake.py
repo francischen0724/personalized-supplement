@@ -139,14 +139,17 @@ def test_one_message_answers_six_and_only_gaps_follow(setup):
     assert provider.context.wellness_question["mode"] == "batch"
     answers = view["wellness"]["answers"]
     assert {k: answers[k] for k in SIX} == SIX
-    assert view["wellness"]["intake"]["primary_answered"] == 6
+    # Two goals without a ranking: the first one named leads, nobody is asked "which first?".
+    assert answers["priority"] == "sleep"
+    assert view["advisor_reply"]["intake_outcome"]["priority_assumed"] == "睡眠"
+    assert view["wellness"]["intake"]["primary_answered"] == 7
     assert "已记下" in view["advisor_reply"]["message"]
     # Only the gaps are asked, starting with what is left of the first group.
     assert asked(service, sid) == ["sex", "height", "weight"]
     # Not mentioned is still missing, not unclear: no retry mark, no retry count.
     assert not any(q["retry"] for q in intake(service, sid)["batch"]["questions"])
     assert intake(service, sid)["batch"]["kind"] == "group"
-    assert view["wellness"]["intake"]["remaining"] == 15
+    assert view["wellness"]["intake"]["remaining"] == 14
 
 
 def test_unclear_answer_is_asked_again_with_the_next_group_then_alone(setup):

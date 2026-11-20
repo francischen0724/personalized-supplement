@@ -1328,6 +1328,36 @@
           }
         }
       ]
+    },
+    {
+      "id": "c41_several_goals_first_named_leads",
+      "turns": [
+        {
+          "say": "我男性52岁，想要注重改善精力和睡眠",
+          "expect": {
+            "saved": {
+              "age": 52,
+              "sex": "0"
+            },
+            "contains": {
+              "goals": [
+                "energy",
+                "sleep"
+              ]
+            },
+            "outcome": {
+              "priority_assumed": "精力 / 疲劳"
+            }
+          },
+          "mock_extra": {
+            "goals": [
+              "energy",
+              "sleep"
+            ]
+          },
+          "note": "Two directions without a ranking: the first named leads; the reply says it can be changed."
+        }
+      ]
     }
   ]
 }

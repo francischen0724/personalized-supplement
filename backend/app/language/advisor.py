@@ -1499,16 +1499,23 @@ class AdvisorService:
                 recorded.append((follow[1], "not_applicable", None))
             elif follow:
                 recheck.append(follow[1])
-        # One chosen direction is also the primary one; no need to ask.
+        # One chosen direction is also the primary one. With several and no ranking ("想改善
+        # 精力和睡眠"), the first one named leads instead of asking "which first?"; the
+        # reply says so and it can be changed any time.
         answers = effective_answers(state)
-        if "priority" not in answers and len(answers.get("goals", [])) == 1:
+        goals = answers.get("goals", [])
+        priority_assumed = None
+        if "priority" not in answers and goals:
             priority = next((q for q in eligible_questions(state) if q["id"] == "priority"), None)
             if priority:
-                value = answers["goals"][0]
+                value = goals[0]
                 self.service.apply_wellness_answer(
                     work, state, priority, value, request_id, source="free_text", raw_text=text
                 )
                 recorded.append((priority, value, None))
+                unclear = [q for q in unclear if q["id"] != "priority"]
+                if len(goals) > 1:
+                    priority_assumed = self._answer_label(priority, value)
         # Mentioned but unclear: ask again with the next group, then on its own. A question
         # the user simply did not mention is still missing, not unclear; if it is skipped
         # while other answers come in, it later gets a turn of its own with options.
@@ -1667,6 +1674,8 @@ class AdvisorService:
             )
         if waiting:
             parts.append("「" + "」「".join(waiting) + "」还不太明确，下面再问一次。")
+        if priority_assumed:
+            parts.append(f"先以「{priority_assumed}」为主，其他方向一样会关注；想换随时说。")
         if kept_for_later:
             kept = "」「".join(short(q) for q in kept_for_later)
             parts.append(f"「{kept}」先记着，相关的问题答完就一起保存。")
@@ -1791,6 +1800,7 @@ class AdvisorService:
             ],
             "budget_not_changed": bool(output.budget),
             "recheck_after_sex_change": [short(q) for q in recheck],
+            "priority_assumed": priority_assumed,
             "kept_for_later": [short(q) for q in kept_for_later],
             "not_covered": not_covered,
             "confirm_together": [
