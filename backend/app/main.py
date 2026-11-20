@@ -39,6 +39,15 @@ from app.domain.runtime import (
 )
 from app.language.advisor import AdvisorPrompt, AdvisorService, MockAdvisorProvider
 from app.language.answers import AnswerProvider, AnswerService
+from app.language.label_scan import (
+    IMAGE_TYPES,
+    MAX_IMAGE_BYTES,
+    LabelScanView,
+    MockLabelReader,
+    OpenAILabelReader,
+    clean,
+    match_catalog,
+)
 from app.language.prompt import ExtractionPrompt
 from app.language.providers import LanguageSettings, OpenAIProvider, build_provider
 from app.language.service import LanguageService
@@ -74,6 +83,7 @@ def create_app(
     answer_provider=None,
     transcriber=None,
     speaker=None,
+    label_reader=None,
 ) -> FastAPI:
     """uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000"""
     default_db = Path(__file__).resolve().parents[1] / "artifacts" / "demo.sqlite"
@@ -123,6 +133,12 @@ def create_app(
                 else OpenAITranscriber(configuration.api_key)
             )
             # Read-aloud: OpenAI voice with the real provider; the browser reads in mock mode.
+            # Label photos: the configured model reads them; mock mode returns sample facts.
+            application.state.label_reader = label_reader or (
+                MockLabelReader()
+                if configuration.provider == "mock"
+                else OpenAILabelReader(configuration.api_key, configuration.model)
+            )
             application.state.speaker = speaker or (
                 None if configuration.provider == "mock" else OpenAISpeaker(configuration.api_key)
             )
@@ -134,7 +150,7 @@ def create_app(
                 advisor_adapter.close()
             if answer_adapter is not None:
                 await answer_adapter.close()
-            for name in ("transcriber", "speaker"):
+            for name in ("transcriber", "speaker", "label_reader"):
                 closing = getattr(getattr(application.state, name, None), "close", None)
                 if closing:
                     closing()
@@ -169,6 +185,7 @@ def create_app(
             if (speaker := request.app.state.speaker)
             else "browser",
             "speech_model": speaker.model if speaker else None,
+            "label_provider": request.app.state.label_reader.name,
         }
 
     @application.get("/api/config")
@@ -250,6 +267,34 @@ def create_app(
         if result.reason_code:
             raise ServiceError(502, result.reason_code, "没听清，可以再说一次，或者直接打字。")
         return TranscriptView(text=result.text, provider=transcriber.name, model=result.model)
+
+    @application.post("/api/sessions/{session_id}/label-scan", response_model=LabelScanView)
+    async def label_scan(session_id: str, request: Request):
+        """Read a supplement label photo for display. Nothing is saved or calculated."""
+        service = request.app.state.service
+        service.get(session_id)
+        content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if content_type not in IMAGE_TYPES:
+            raise ServiceError(415, "UNSUPPORTED_IMAGE", "请上传 JPG、PNG 或 WebP 图片。")
+        image = await request.body()
+        if not image:
+            raise ServiceError(422, "EMPTY_IMAGE", "没有收到照片，请再拍一次。")
+        if len(image) > MAX_IMAGE_BYTES:
+            raise ServiceError(413, "IMAGE_TOO_LARGE", "照片太大了，请换一张或靠近一点重拍。")
+        reader = request.app.state.label_reader
+        sample = request.headers.get("x-label-sample")
+        result = await run_in_threadpool(reader.read, image, content_type, sample)
+        if result.reason_code:
+            raise ServiceError(502, result.reason_code, "这张照片暂时没读出来，可以换个角度重拍。")
+        extraction = clean(result.extraction)
+        matches, best = match_catalog(extraction, service.bundle.catalog.products)
+        return LabelScanView(
+            extraction=extraction,
+            matches=matches,
+            best_product_id=best,
+            provider=reader.name,
+            model=result.model,
+        )
 
     @application.post("/api/sessions/{session_id}/speech")
     async def speech(session_id: str, body: SpeechRequest, request: Request):

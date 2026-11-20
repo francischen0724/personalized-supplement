@@ -1697,3 +1697,208 @@
 .pack-cart-add li.blocked small {
   color: var(--c-clay);
 }
+/* Label photo → supplement facts (display only). */
+.label-capture,
+.label-result {
+  display: grid;
+  gap: 10px;
+}
+.label-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.label-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.label-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.label-reading {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.label-photo {
+  position: relative;
+  height: 150px;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-line);
+  background: var(--c-mist);
+}
+.label-photo img,
+.label-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.label-scan-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--c-moss);
+  animation: label-scan 1.4s ease-in-out infinite alternate;
+}
+@keyframes label-scan {
+  from { top: 8%; }
+  to { top: 92%; }
+}
+.label-skeleton {
+  display: grid;
+  gap: 9px;
+}
+.label-skeleton span {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--c-mist);
+  animation: label-pulse 1.2s ease-in-out infinite;
+}
+.label-skeleton span:nth-child(1) { width: 70%; height: 14px; }
+.label-skeleton span:nth-child(2) { width: 85%; }
+.label-skeleton span:nth-child(3) { width: 60%; }
+.label-skeleton span:nth-child(4) { width: 45%; }
+@keyframes label-pulse {
+  50% { opacity: .45; }
+}
+.label-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-mist);
+  color: var(--c-clay);
+  font-size: var(--fs-sm);
+}
+.label-error p {
+  margin: 0;
+}
+.label-result-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.label-thumb {
+  width: 64px;
+  height: 80px;
+  flex: none;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-line);
+}
+.label-product {
+  margin: 0;
+  font-family: var(--font-figure);
+  font-size: var(--fs-lg);
+  color: var(--c-ink);
+}
+.label-result-head .connector-hint {
+  margin-top: 2px;
+}
+.label-facts {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.label-facts th {
+  text-align: left;
+  font-weight: 500;
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+  padding: 4px 0;
+  border-bottom: 2px solid var(--c-ink);
+}
+.label-facts td {
+  padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--c-line);
+  vertical-align: top;
+}
+.label-facts tbody tr {
+  animation: label-row .35s ease-out both;
+}
+@keyframes label-row {
+  from { opacity: 0; transform: translateY(4px); }
+}
+.label-facts input {
+  width: 100%;
+  max-width: 120px;
+  padding: 2px 6px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-sm);
+  font: inherit;
+}
+.label-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  vertical-align: 1px;
+}
+.label-dot.clear {
+  background: var(--c-moss);
+}
+.label-dot.check {
+  background: #c99a2e;
+}
+.label-note {
+  display: block;
+  width: fit-content;
+  margin: 4px 0 0 16px;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-xs);
+}
+.label-note.overlap {
+  background: var(--c-tint);
+  color: var(--c-moss);
+}
+.label-note.check {
+  background: #f6ecd2;
+  color: #7a5a12;
+}
+.label-missing {
+  color: var(--c-muted);
+}
+.label-legend {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--c-muted);
+}
+.label-legend .label-dot {
+  margin-left: 10px;
+  margin-right: 4px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .label-scan-line, .label-skeleton span, .label-facts tbody tr { animation: none; }
+}
+@media (max-width: 560px) {
+  .label-reading { grid-template-columns: 1fr; }
+}
+.label-facts th:not(:first-child),
+.label-facts td:not(:first-child) {
+  white-space: nowrap;
+  text-align: right;
+  padding-left: 10px;
+  padding-right: 0;
+}
+.label-facts td:first-child {
+  width: 100%;
+}
+.label-thumb {
+  object-position: top left;
+}

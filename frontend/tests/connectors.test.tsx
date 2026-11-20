@@ -1,27 +1,7 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LabelScan, WearablePortrait } from "@/components/connectors";
-
-describe("label photo demo", () => {
-  it("shows ingredients from sample labels and confirms the matching demo products", () => {
-    const onConfirm = vi.fn();
-    render(<LabelScan disabled={false} onConfirm={onConfirm}/>);
-    expect(screen.queryByText(/识别到的成分/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "鱼油软胶囊（示例标签）" }));
-    fireEvent.click(screen.getByRole("button", { name: "甘氨酸镁（示例标签）" }));
-    expect(screen.getByText("识别到的成分：Omega-3、镁")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /确认，这些是我在吃的/ }));
-    expect(onConfirm).toHaveBeenCalledWith(["mock_omega3_fish", "mock_magnesium"]);
-  });
-
-  it("says an uploaded photo is not read in the demo", () => {
-    const { container } = render(<LabelScan disabled={false} onConfirm={vi.fn()}/>);
-    const input = container.querySelector("input[type=file]") as HTMLInputElement;
-    fireEvent.change(input, { target: { files: [new File(["x"], "label.jpg", { type: "image/jpeg" })] } });
-    expect(screen.getByText(/演示版不会上传或识别图片/)).toBeTruthy();
-  });
-});
+import { WearablePortrait } from "@/components/connectors";
 
 describe("wearable portrait demo", () => {
   beforeEach(() => localStorage.clear());

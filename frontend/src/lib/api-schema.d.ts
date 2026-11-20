@@ -189,6 +189,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/label-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Label Scan
+         * @description Read a supplement label photo for display. Nothing is saved or calculated.
+         */
+        post: operations["label_scan_api_sessions__session_id__label_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/speech": {
         parameters: {
             query?: never;
@@ -962,6 +982,64 @@ export interface components {
             recorded_at?: string | null;
             /** Reason Code */
             reason_code?: string | null;
+        };
+        /** LabelExtraction */
+        LabelExtraction: {
+            /** Readable */
+            readable: boolean;
+            /** Product Name */
+            product_name: string | null;
+            /** Brand */
+            brand: string | null;
+            /** Form */
+            form: ("tablet" | "capsule" | "softgel" | "powder" | "liquid" | "gummy" | "sachet" | "other") | null;
+            serving: components["schemas"]["LabelServing"];
+            /** Servings Per Container */
+            servings_per_container: string | null;
+            /** Suggested Use */
+            suggested_use: string | null;
+            /** Ingredients */
+            ingredients: components["schemas"]["LabelIngredient"][];
+            /** Notes */
+            notes: string | null;
+        };
+        /** LabelIngredient */
+        LabelIngredient: {
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: string | null;
+            /** Unit */
+            unit: ("mg" | "µg" | "g" | "IU" | "mL" | "CFU" | "other") | null;
+            /** Daily Value Percent */
+            daily_value_percent: string | null;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "clear" | "check";
+        };
+        /**
+         * LabelScanView
+         * @description What a label photo says, plus the demo products that share each ingredient.
+         */
+        LabelScanView: {
+            extraction: components["schemas"]["LabelExtraction"];
+            /** Matches */
+            matches: string[][];
+            /** Best Product Id */
+            best_product_id?: string | null;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model?: string | null;
+        };
+        /** LabelServing */
+        LabelServing: {
+            /** Amount */
+            amount: string | null;
+            /** Unit */
+            unit: string | null;
         };
         /** OptimizeRequest */
         OptimizeRequest: {
@@ -1961,6 +2039,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TranscriptView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    label_scan_api_sessions__session_id__label_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelScanView"];
                 };
             };
             /** @description Validation Error */

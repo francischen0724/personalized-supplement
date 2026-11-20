@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Camera, Check, Watch } from "lucide-react";
+import { Watch } from "lucide-react";
 
 /**
  * Demo-only entry points for the next stage: supplement label photos and wearable data.
@@ -8,37 +8,6 @@ import { Camera, Check, Watch } from "lucide-react";
  * the wearable card shows sample numbers and a lifestyle group that is stored in the
  * browser only and never used to pick products.
  */
-
-/** Sample labels stand in for photo recognition; each maps to a demo catalog product. */
-export const SAMPLE_LABELS = [
-  { id: "fish_oil", name: "鱼油软胶囊（示例标签）", ingredients: ["Omega-3"], product: "mock_omega3_fish" },
-  { id: "multi", name: "复合维生素（示例标签）", ingredients: ["维生素 C", "B12"], product: "mock_multi_standard" },
-  { id: "magnesium", name: "甘氨酸镁（示例标签）", ingredients: ["镁"], product: "mock_magnesium" },
-];
-
-export function LabelScan({ disabled, note, onConfirm }: { disabled: boolean; note?: string; onConfirm: (productIds: string[]) => void }) {
-  const [picked, setPicked] = useState<string[]>([]);
-  const [uploaded, setUploaded] = useState(false);
-  const chosen = SAMPLE_LABELS.filter(label => picked.includes(label.id));
-  return <section className="connector-card label-scan" aria-labelledby="label-scan-title">
-    <h3 id="label-scan-title"><Camera size={17} aria-hidden="true"/>已在吃的补剂</h3>
-    <p className="connector-hint">拍下补剂标签，和营养包里重复的成分会帮你去掉，预算也能省一些。</p>
-    <label className="button secondary small connector-upload">
-      <Camera size={15} aria-hidden="true"/>拍照 / 上传标签
-      <input type="file" accept="image/*" capture="environment" disabled={disabled} onChange={e => { setUploaded(Boolean(e.target.files?.length)); e.target.value = ""; }}/>
-    </label>
-    {uploaded && <p className="connector-note">演示版不会上传或识别图片，请选一张示例标签代替识别结果。</p>}
-    <div className="connector-samples" role="group" aria-label="示例标签">
-      {SAMPLE_LABELS.map(label => <button type="button" key={label.id} aria-pressed={picked.includes(label.id)} disabled={disabled}
-        onClick={() => setPicked(p => p.includes(label.id) ? p.filter(x => x !== label.id) : [...p, label.id])}>{label.name}</button>)}
-    </div>
-    {chosen.length > 0 && <div className="connector-result">
-      <p>识别到的成分：{chosen.flatMap(label => label.ingredients).join("、")}</p>
-      <button type="button" className="button primary small" disabled={disabled} onClick={() => onConfirm(chosen.map(label => label.product))}><Check size={15} aria-hidden="true"/>确认，这些是我在吃的</button>
-    </div>}
-    {note && <p className="connector-done" role="status">{note}</p>}
-  </section>;
-}
 
 type Portrait = { device: string; confirmed: boolean | null };
 const DEVICES = ["Apple Watch", "WHOOP", "Oura"];

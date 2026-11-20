@@ -8,7 +8,7 @@ import { assessmentScreen } from "@/lib/view";
 import { PackGlyph, ProductArt } from "./art";
 import { DailyPlanDetails, PlanDownloads } from "./daily-plan";
 import { BudgetEditor, PlanExclusions } from "./results";
-import { LabelScan } from "./connectors";
+import { LabelScan } from "./label-scan";
 
 type Cart = ReturnType<typeof useCart>;
 
@@ -148,7 +148,7 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
     {run && <div className="pack-cart-more">
       {plan && summary.lines.length > 0 && <details><summary>{s("planDetails")}</summary><DailyPlanDetails run={run}/><PlanDownloads run={run} disabled={disabled}/></details>}
       <PlanExclusions run={run}/>
-      {!embedded && onConfirmLabels && <LabelScan disabled={disabled} note={labelNote} onConfirm={onConfirmLabels}/>}
+      {!embedded && onConfirmLabels && <LabelScan sessionId={session.assessment.session_id} disabled={disabled} note={labelNote} catalog={catalog ?? []} packProductIds={summary.kept.map(l => l.line.sku_id)} onConfirm={onConfirmLabels}/>}
       {!embedded && onOptimize && <details open><summary>{s("budget")}</summary><BudgetEditor key={run.id} constraints={session.constraints} disabled={disabled} onOptimize={onOptimize} currentCents={summary.totalCents * 30 / summary.days}/></details>}
     </div>}
   </Root>;
