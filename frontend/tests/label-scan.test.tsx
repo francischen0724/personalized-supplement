@@ -50,7 +50,7 @@ describe("label photo → supplement facts", () => {
     expect(within(rows[2]).getByLabelText("请核对")).toBeInTheDocument();
     expect(screen.getByText("数值来自标签识别，只做展示，不做推荐或计算。")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /确认，记为我在吃的/ }));
-    expect(onConfirm).toHaveBeenCalledWith(["mock_magnesium"]);
+    expect(onConfirm).toHaveBeenCalledWith({ name: result.extraction.product_name, ingredients: result.extraction.ingredients.map(i => i.name) });
   });
 
   it("lets the user correct a number that was hard to read", async () => {

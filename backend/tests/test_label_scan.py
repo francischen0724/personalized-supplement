@@ -129,7 +129,8 @@ def test_label_names_map_to_catalog_ingredients():
     assert ingredient_ids("Vitamin B1") == ["vitamin_b1"]
     assert ingredient_ids("EPA") == ["omega3"]
     matches, best = match_catalog(clean(SAMPLES["multi"]), load_bundle().catalog.products)
-    assert "mock_multi_standard" in matches[0] and best == "mock_multi_standard"
+    assert "mock_multi_standard" in matches[0] and best is None
+    assert match_catalog(clean(SAMPLES["fish_oil"]), load_bundle().catalog.products)[1] is None
 
 
 def test_the_schema_is_strict_for_structured_output():
@@ -169,3 +170,65 @@ def test_unusable_model_output_is_reported():
     assert OpenAILabelReader(None, "m").read(PNG, "image/png").reason_code == (
         "PROVIDER_NOT_CONFIGURED"
     )
+
+
+def test_decimal_comma_is_not_a_thousands_separator():
+    facts = clean(
+        extraction(
+            [
+                ("B6", "1,4", "mg", "8,5", "clear"),
+                ("Zinc", "0,8", "mg", None, "clear"),
+                (" ambiguous", "1,400", "mg", None, "clear"),
+            ]
+        )
+    )
+    assert [r.amount for r in facts.ingredients] == ["1.4", "0.8", None]
+    assert facts.ingredients[0].daily_value_percent == "8.5"
+    assert facts.ingredients[2].confidence == "check"
+    for printed in ("1,234.50", "1.234,50"):
+        grouped = clean(extraction([("test", printed, "mg", None, "clear")]))
+        assert grouped.ingredients[0].amount == "1234.50"
+
+
+def test_confirmed_label_excludes_every_overlap_and_keeps_the_real_name(make_client):
+    with make_client() as client:
+        sid = new_session(client)
+        url = f"/api/sessions/{sid}"
+        case = next(c for c in load_bundle().scenarios.scenarios if c.id == "P07")
+        profile = {k: f.value for k, f in case.checkpoints[0].profile.fields.items() if f.confirmed}
+        profile["existing_supplements"] = []
+        updated = (
+            client.patch(
+                url + "/profile",
+                json={"request_id": "fill", "base_profile_version": 0, "updates": profile},
+            )
+            .raise_for_status()
+            .json()
+        )
+        version = updated["assessment"]["profile"]["version"]
+        for sample in ("magnesium", "fish_oil"):
+            facts = clean(SAMPLES[sample])
+            command = {
+                "request_id": sample,
+                "base_profile_version": version,
+                "name": facts.product_name,
+                "ingredients": [row.name for row in facts.ingredients],
+            }
+            saved = client.post(url + "/label-confirm", json=command).raise_for_status().json()
+            version = saved["assessment"]["profile"]["version"]
+            field = saved["assessment"]["profile"]["fields"]["existing_supplements"]
+            assert field["value"] == []
+            assert field["labels"][-1]["name"] == facts.product_name
+            run = (
+                client.post(
+                    url + "/recommendations",
+                    json={"request_id": sample + "-generate", "base_profile_version": version},
+                )
+                .raise_for_status()
+                .json()["run"]
+            )
+            excluded = ["mock_magnesium", "mock_b_complex", "mock_zinc_elderberry"]
+            if sample == "fish_oil":
+                excluded += ["mock_omega3_fish", "mock_omega3_algae"]
+            for sku in excluded:
+                assert "OVERLAPS_EXISTING_SUPPLEMENT" in run["exclusions"][sku]

@@ -74,6 +74,7 @@ class AdvisorReply(Contract):
     run_id: str | None = None
     proposed_constraints: PackConstraints | None = None
     proposed_cart: CartProposal | None = None
+    cart_item_names: list[str] | None = Field(default=None, exclude_if=lambda v: v is None)
     can_stream: bool = False
     wellness_question_id: str | None = None
     proposed_wellness_value: JsonValue = None
@@ -150,6 +151,11 @@ class SessionRecord(BaseModel):
 class Command(Contract):
     request_id: str = Field(min_length=1, max_length=100)
     base_profile_version: int = Field(ge=0)
+
+
+class LabelConfirmation(Command):
+    name: str = Field(min_length=1, max_length=80)
+    ingredients: list[str] = Field(min_length=1, max_length=40)
 
 
 class ProfilePatch(Command):
@@ -254,6 +260,9 @@ class AdvisorMessageRequest(ExtractProfileRequest):
     base_wellness_revision: int | None = Field(default=None, ge=0)
     # Answer the current group of intake questions (and anything else the text covers).
     wellness_batch: bool = False
+    cart_run_id: str | None = Field(default=None, max_length=100, exclude_if=lambda v: v is None)
+    cart_added: list[str] = Field(default_factory=list, max_length=32, exclude_if=lambda v: not v)
+    cart_skipped: list[str] = Field(default_factory=list, max_length=32, exclude_if=lambda v: not v)
 
 
 class ProposalRequest(Command):

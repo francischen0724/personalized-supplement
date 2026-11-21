@@ -15,7 +15,7 @@ type Cart = ReturnType<typeof useCart>;
  */
 export function PackTuning({ session, run, cart, catalog, disabled, labelNote, onConfirmLabels }: {
   session: SessionView; run?: RecommendationRun; cart: Cart; catalog: CatalogProduct[]; disabled: boolean;
-  labelNote?: string; onConfirmLabels?: (productIds: string[]) => void;
+  labelNote?: string; onConfirmLabels?: (label: import("./label-scan").LabelIdentity) => void;
 }) {
   const { s } = useLocale();
   const summary = cartSummary(run, cart.state);
@@ -23,6 +23,8 @@ export function PackTuning({ session, run, cart, catalog, disabled, labelNote, o
   return <section id="pack-tuning" className="report-block pack-tuning" aria-labelledby="pack-tuning-title">
     <h2 id="pack-tuning-title">{s("tuneTitle")}</h2>
     <p className="report-note">{s("tuneLead")}</p>
+    {session.assessment.profile.fields?.existing_supplements?.labels?.map(label =>
+      <p key={JSON.stringify(label)} className="report-note">{label.name} · {label.ingredients.join("、")}</p>)}
     <LabelScan sessionId={session.assessment.session_id} disabled={disabled} note={labelNote} catalog={catalog}
       packProductIds={summary.kept.map(l => l.line.sku_id)} onConfirm={onConfirmLabels}/>
   </section>;

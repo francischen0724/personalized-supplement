@@ -49,3 +49,25 @@ describe("cart changes asked for in chat", () => {
     expect(onCartDone).toHaveBeenCalledWith("reply-1", "先不改购物车。");
   });
 });
+
+it("rechecks a restore at confirmation against a manually added replacement", () => {
+  const product = (id: string) => ({ id, name: id, ingredients: [{ ingredient_id: "omega3" }] });
+  const withCatalog = { ...run, manifest: { config_snapshots: [
+    { filename: "products.json", content: { products: [product("multi"), product("algae")] } },
+  ] } } as unknown as RecommendationRun;
+  const state = { skipped: ["multi"], qty: {}, days: 30, added: [] };
+  localStorage.setItem("abl-cart-" + run.id, JSON.stringify(state));
+  const done = vi.fn();
+  render(<AdvisorResponseCard session={session({ restore: ["multi"] })} run={withCatalog} disabled={false}
+    onConfirm={vi.fn()} onDismiss={vi.fn()} onCartDone={done}/>);
+  const replacement = { sku_id: "algae", name: "algae", form: "tablet", units_per_day: 1, monthly_cents: 100 };
+  localStorage.setItem("abl-cart-" + run.id, JSON.stringify({ ...state, added: [replacement] }));
+  fireEvent.click(screen.getByRole("button", { name: "确认修改" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("algae");
+  expect(done).not.toHaveBeenCalled();
+  const saved = readCart(run.id);
+  expect(saved.skipped).toEqual(["multi"]);
+  const swapped = applyCartProposal(saved, { remove: ["algae"], restore: ["multi"] });
+  expect(swapped.added).toEqual([]);
+  expect(swapped.skipped).toEqual([]);
+});

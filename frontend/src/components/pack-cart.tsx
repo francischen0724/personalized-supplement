@@ -22,11 +22,16 @@ export type CatalogProduct = { id: string; name: string; form: string; active: b
   price: { amount_cents: number; basis_units: number }; quantity_policy: { options: { units_per_day: number }[] };
   ingredients?: { ingredient_id: string }[] };
 
+export function cartCatalog(run?: RecommendationRun): CatalogProduct[] {
+  const products = run?.manifest?.config_snapshots.find(x => x.filename === "products.json")?.content.products;
+  return Array.isArray(products) ? products as unknown as CatalogProduct[] : [];
+}
+
 /**
  * Why a product should not be added by hand: the same rule the plan uses. Something the
  * user already takes, or an ingredient already in their supplements or in the pack.
  */
-export function addBlock(product: CatalogProduct, catalog: CatalogProduct[], taken: string[], inPack: string[]): { reason: "taken" | "overlapTaken" | "overlapPack"; with: string } | undefined {
+export function addBlock(product: CatalogProduct, catalog: CatalogProduct[], taken: string[], inPack: string[], labels: { name: string; ingredient_ids?: string[] }[] = []): { reason: "taken" | "overlapTaken" | "overlapPack"; with: string } | undefined {
   const byId = new Map(catalog.map(p => [p.id, p]));
   const ingredients = (p?: CatalogProduct) => new Set((p?.ingredients ?? []).map(i => i.ingredient_id));
   const mine = ingredients(product);
@@ -34,6 +39,8 @@ export function addBlock(product: CatalogProduct, catalog: CatalogProduct[], tak
   const clash = (ids: string[]) => ids.map(id => byId.get(id)).find(other => other && other.id !== product.id && [...ingredients(other)].some(i => mine.has(i)));
   const takenClash = clash(taken);
   if (takenClash) return { reason: "overlapTaken", with: takenClash.name };
+  const label = labels.find(item => item.ingredient_ids?.some(id => mine.has(id)));
+  if (label) return { reason: "overlapTaken", with: label.name };
   const packClash = clash(inPack);
   if (packClash) return { reason: "overlapPack", with: packClash.name };
   return undefined;
@@ -61,14 +68,13 @@ export function PackCart({ session, run, cart, complete, disabled, open = false,
   const Root = embedded ? "section" : "aside";
   const titleId = embedded ? "pack-cart-title-chat" : "pack-cart-title";
   // The embedded cart has no live catalog: validate against the run's frozen catalog.
-  const frozenProducts = run?.manifest?.config_snapshots.find(x => x.filename === "products.json")?.content.products;
-  const checkCatalog = catalog ?? (Array.isArray(frozenProducts) ? frozenProducts as unknown as CatalogProduct[] : []);
+  const checkCatalog = catalog ?? cartCatalog(run);
   const takenValue = session.assessment.profile.fields?.existing_supplements?.value;
   const taken = Array.isArray(takenValue) ? takenValue as string[] : [];
   const inPack = summary.kept.map(x => x.line.sku_id);
   const restoreBlock = (id: string) => {
     const product = checkCatalog.find(p => p.id === id);
-    return product ? addBlock(product, checkCatalog, taken, inPack) : undefined;
+    return product ? addBlock(product, checkCatalog, taken, inPack, session.assessment.profile.fields?.existing_supplements?.labels) : undefined;
   };
   const blockText = (block: NonNullable<ReturnType<typeof addBlock>>) => s(block.reason === "taken" ? "addBlockedTaken" : block.reason === "overlapTaken" ? "addBlockedOverlapTaken" : "addBlockedOverlapPack", { name: block.with });
   return <Root className={embedded ? "pack-cart embedded" : `pack-cart ${hasCart ? "has-cart" : ""} ${open ? "open" : ""}`} id={embedded ? undefined : "personal-plan"} aria-labelledby={titleId}>
@@ -169,7 +175,7 @@ export function AddProducts({ session, run, cart, catalog, disabled }: { session
     <ul>{more.map(p => {
       const units = p.quantity_policy.options[0]?.units_per_day ?? 1;
       const monthly = Math.round(p.price.amount_cents * units * 30 / p.price.basis_units);
-      const block = addBlock(p, catalog, taken, inPack);
+      const block = addBlock(p, catalog, taken, inPack, session.assessment.profile.fields?.existing_supplements?.labels);
       return <li key={p.id} className={block ? "blocked" : undefined}><span>{p.name}<small>{block ? s(block.reason === "taken" ? "addBlockedTaken" : block.reason === "overlapTaken" ? "addBlockedOverlapTaken" : "addBlockedOverlapPack", { name: block.with }) : `${money(monthly)} / 30`}</small></span>
         <button type="button" className="button secondary small" disabled={disabled || Boolean(block)} onClick={() => cart.add({ sku_id: p.id, name: p.name, form: p.form, units_per_day: units, monthly_cents: monthly })}><Plus size={14}/>{s("addToCart")}</button></li>;
     })}</ul>

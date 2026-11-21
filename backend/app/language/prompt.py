@@ -46,7 +46,8 @@ class ExtractionPrompt:
 
     def messages(self, context: ExtractionContext):
         confirmed = {
-            key: field.value
+            key: (field.value + [label.name for label in field.labels])
+            if field.labels else field.value
             for key, field in context.profile.fields.items()
             if field.status == "known" and field.confirmed
         }

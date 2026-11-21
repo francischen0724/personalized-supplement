@@ -8,8 +8,9 @@ import { fieldValue, money } from "@/lib/display";
 import { chatPlaceholder } from "@/lib/chat-answer";
 import { ProgressiveText } from "./progressive-text";
 import { BudgetEditor, LifestyleInsights, PlanExclusions } from "./results";
-import { PackCart } from "./pack-cart";
-import { applyCartProposal, cartSummary, useCart, type CartProposal } from "@/lib/cart";
+import { useLocale } from "@/lib/i18n";
+import { PackCart, addBlock, cartCatalog } from "./pack-cart";
+import { applyCartProposal, cartSummary, readCart, useCart, type CartProposal } from "@/lib/cart";
 import { frozenProductNames, PlanDownloads } from "./daily-plan";
 import { DataNotice, Eyebrow } from "./shared";
 import { INTAKE_INTRO, RevealedQuestion } from "./intake-message";
@@ -243,16 +244,39 @@ export function AdvisorResponseCard({ session, run, disabled, onConfirm, onDismi
         <div className="actions"><button className="button primary" disabled={disabled} onClick={() => onConfirm(reply.id)}>{hasPack ? "确认并更新方案" : "确认，生成时按这个配置"}</button><button className="button ghost" disabled={disabled} onClick={() => onDismiss(reply.id)}>{hasPack ? "保留原来的限制" : "先不设限制"}</button></div>
       </>;
     })()}
-    {reply.kind === "cart" && reply.proposed_cart && run && onCartDone && <CartProposalCard key={reply.id} proposal={reply.proposed_cart as CartProposal} run={run} disabled={disabled}
+    {reply.kind === "cart" && reply.proposed_cart && run && run.id === session.current_run_id && (!reply.run_id || reply.run_id === run.id) && onCartDone && <CartProposalCard session={session} key={reply.id} proposal={reply.proposed_cart as CartProposal} run={run} disabled={disabled}
       onDone={message => onCartDone(reply.id, message)}/>}
   </section>;
 }
 
 /** A cart change asked for in chat: what changes and the new total; applied on confirm. */
-function CartProposalCard({ proposal, run, disabled, onDone }: { proposal: CartProposal; run: RecommendationRun; disabled: boolean; onDone: (message: string) => void }) {
+function CartProposalCard({ session, proposal, run, disabled, onDone }: { session: SessionView; proposal: CartProposal; run: RecommendationRun; disabled: boolean; onDone: (message: string) => void }) {
   const cart = useCart(run.id);
   const next = applyCartProposal(cart.state, proposal);
+  const { t } = useLocale();
+  const [confirmationError, setConfirmationError] = useState("");
   const before = cartSummary(run, cart.state), after = cartSummary(run, next);
+  function conflict(updated: typeof next) {
+    const catalog = cartCatalog(run);
+    const existing = session.assessment.profile.fields?.existing_supplements;
+    const taken = Array.isArray(existing?.value) ? existing.value as string[] : [];
+    const kept = cartSummary(run, updated).kept.map(item => item.line.sku_id);
+    for (const id of proposal.restore ?? []) {
+      const product = catalog.find(item => item.id === id);
+      if (!product) return t("cartProductUnavailable");
+      const block = addBlock(product, catalog, taken, kept, existing?.labels);
+      if (block) return t(block.reason === "taken" ? "addBlockedTaken" : block.reason === "overlapTaken" ? "addBlockedOverlapTaken" : "addBlockedOverlapPack", { name: block.with });
+    }
+    return "";
+  }
+  const blocked = conflict(next);
+  function confirm() {
+    const latest = applyCartProposal(readCart(run.id), proposal);
+    const reason = conflict(latest);
+    if (reason) { setConfirmationError(reason); return; }
+    cart.replace(latest);
+    onDone("确认购物车修改：" + summary + "。");
+  }
   const name = (id: string) => proposal.names?.[id] ?? run.daily_plan?.lines.find(l => l.sku_id === id)?.name ?? id;
   const price = (id: string) => before.lines.find(l => l.line.sku_id === id)?.costCents;
   const rows = [
@@ -264,10 +288,11 @@ function CartProposalCard({ proposal, run, disabled, onDone }: { proposal: CartP
   const summary = rows.map(r => r.text).join("，");
   return <div className="cart-proposal">
     <ul>{rows.map(r => <li key={r.id}><span>{r.text}</span>{r.cents != null && <s>{money(r.cents)}</s>}</li>)}</ul>
-    <p className="cart-proposal-total"><span>合计</span><span>{money(before.totalCents)}{before.days !== after.days ? ` / ${before.days} 天` : ""} → <strong>{money(after.totalCents)}</strong>{` / ${after.days} 天`}</span></p>
+    {!blocked && !confirmationError && <p className="cart-proposal-total"><span>合计</span><span>{money(before.totalCents)}{before.days !== after.days ? ` / ${before.days} 天` : ""} → <strong>{money(after.totalCents)}</strong>{` / ${after.days} 天`}</span></p>}
     <p className="fine-print">只改这次的购物车，推荐方案本身不变，随时可以改回来。</p>
+    {(blocked || confirmationError) && <p role="alert">{blocked || confirmationError}</p>}
     <div className="actions">
-      <button className="button primary" disabled={disabled} onClick={() => { cart.replace(next); onDone(`确认购物车修改：${summary}。`); }}>确认修改</button>
+      <button className="button primary" disabled={disabled || Boolean(blocked)} onClick={confirm}>确认修改</button>
       <button className="button ghost" disabled={disabled} onClick={() => onDone("先不改购物车。")}>先不改</button>
     </div>
   </div>;

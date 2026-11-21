@@ -588,3 +588,19 @@ def test_cart_requests_see_the_current_pack(setup):
     assert seen["pack"] == [
         {"sku_id": line["sku_id"], "name": line["name"]} for line in initial["daily_plan"]["lines"]
     ]
+
+
+def test_manual_cart_addition_is_visible_to_chat_and_can_be_removed(setup):
+    service, sid = setup
+    run = ready(service, sid)
+    item = next(p for p in service.bundle.catalog.products if p.id == "mock_omega3_algae")
+    text = "把我刚才手动加的藻油移除"
+    request = AdvisorMessageRequest(
+        **command_data(service, sid), text=text, cart_run_id=run["id"],
+        cart_added=[item.id], cart_skipped=["mock_omega3_fish"],
+    )
+    change = {"action": "remove", "product_id": item.id, "quantity": None, "quote": text}
+    view, *_ = send(service, sid, cart_output([change], text), text, request)
+    assert view["advisor_reply"]["proposed_cart"]["remove"] == [item.id]
+    assert item.name in view["advisor_reply"]["cart_item_names"]
+    assert view["current_run_id"] == run["id"]

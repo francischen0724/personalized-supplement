@@ -14,6 +14,7 @@ export type LabelFacts = {
   serving: { amount: string | null; unit: string | null }; servings_per_container: string | null;
   suggested_use: string | null; ingredients: Ingredient[]; notes: string | null;
 };
+export type LabelIdentity = { name: string; ingredients: string[] };
 export type LabelScanResult = { extraction: LabelFacts; matches: string[][]; best_product_id: string | null; provider: string; model?: string | null };
 type Product = { id: string; name: string };
 
@@ -53,7 +54,7 @@ export async function readLabel(sessionId: string, image: Blob, sample?: string)
 type State = { phase: "idle" } | { phase: "reading"; preview: string } | { phase: "done"; preview: string; result: LabelScanResult } | { phase: "error"; preview?: string; message: string };
 
 export function LabelScan({ sessionId, disabled, note, catalog = [], packProductIds = [], onConfirm }: {
-  sessionId: string; disabled: boolean; note?: string; catalog?: Product[]; packProductIds?: string[]; onConfirm: (productIds: string[]) => void;
+  sessionId: string; disabled: boolean; note?: string; catalog?: Product[]; packProductIds?: string[]; onConfirm: (label: LabelIdentity) => void;
 }) {
   const [state, setState] = useState<State>({ phase: "idle" });
   const [editing, setEditing] = useState(false);
@@ -110,7 +111,7 @@ export function LabelScan({ sessionId, disabled, note, catalog = [], packProduct
       editing={editing} edits={edits} disabled={disabled}
       onEdit={() => setEditing(value => !value)} onChange={(index, value) => setEdits(previous => ({ ...previous, [index]: value }))}
       onRetake={() => setState({ phase: "idle" })}
-      onConfirm={() => onConfirm([state.result.best_product_id ?? "other"])}/>}
+      onConfirm={() => onConfirm({ name: state.result.extraction.product_name || "未标明品名的补剂", ingredients: state.result.extraction.ingredients.map(i => i.name) })}/>}
     {note && <p className="connector-done" role="status">{note}</p>}
     </div>
   </section>;
@@ -151,7 +152,7 @@ function LabelFactsCard({ result, preview, catalog, packProductIds, editing, edi
     </table>
     {facts.notes && <p className="connector-hint">拍摄提示：{facts.notes}</p>}
     <div className="label-actions">
-      <button type="button" className="button primary small" disabled={disabled} onClick={onConfirm}><Check size={15} aria-hidden="true"/>确认，记为我在吃的</button>
+      <button type="button" className="button primary small" disabled={disabled || !facts.ingredients.length} onClick={onConfirm}><Check size={15} aria-hidden="true"/>确认，记为我在吃的</button>
       <button type="button" className="text-button" aria-pressed={editing} onClick={onEdit}><Edit3 size={14} aria-hidden="true"/>{editing ? "改好了" : "修改数值"}</button>
       <button type="button" className="text-button" onClick={onRetake}><RotateCcw size={14} aria-hidden="true"/>重新拍</button>
       <span className="label-legend"><span className="label-dot clear"/>看得清{needsCheck && <><span className="label-dot check"/>请核对</>}</span>

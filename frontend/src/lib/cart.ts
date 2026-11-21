@@ -125,5 +125,7 @@ export function applyCartProposal(state: CartState, proposal: CartProposal): Car
   const skipped = [...new Set([...state.skipped.filter(id => !restore.includes(id)), ...remove])];
   const qty = { ...state.qty };
   for (const [id, n] of Object.entries(proposal.quantity ?? {})) qty[id] = Math.min(MAX_QTY, Math.max(1, n));
-  return { ...state, skipped, qty, days: proposal.days && CART_DAYS.includes(proposal.days) ? proposal.days : state.days };
+  for (const item of state.added) if (remove.includes(item.sku_id)) delete qty[item.sku_id];
+  const added = state.added.filter(item => !remove.includes(item.sku_id));
+  return { ...state, added, skipped: skipped.filter(id => !state.added.some(item => item.sku_id === id)), qty, days: proposal.days && CART_DAYS.includes(proposal.days) ? proposal.days : state.days };
 }

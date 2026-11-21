@@ -84,6 +84,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/label-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Label */
+        post: operations["confirm_label_api_sessions__session_id__label_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}/profile": {
         parameters: {
             query?: never;
@@ -604,6 +621,12 @@ export interface components {
              * @default false
              */
             wellness_batch: boolean;
+            /** Cart Run Id */
+            cart_run_id?: string | null;
+            /** Cart Added */
+            cart_added?: string[];
+            /** Cart Skipped */
+            cart_skipped?: string[];
         };
         /** AdvisorReply */
         AdvisorReply: {
@@ -622,6 +645,8 @@ export interface components {
             run_id?: string | null;
             proposed_constraints?: components["schemas"]["PackConstraints"] | null;
             proposed_cart?: components["schemas"]["CartProposal"] | null;
+            /** Cart Item Names */
+            cart_item_names?: string[] | null;
             /**
              * Can Stream
              * @default false
@@ -795,6 +820,15 @@ export interface components {
              * @enum {string}
              */
             kind: "initial" | "correction" | "life_change";
+        };
+        /** ConfirmedLabel */
+        ConfirmedLabel: {
+            /** Name */
+            name: string;
+            /** Ingredients */
+            ingredients: string[];
+            /** Ingredient Ids */
+            ingredient_ids?: string[];
         };
         /** CreateSessionRequest */
         CreateSessionRequest: {
@@ -1005,6 +1039,17 @@ export interface components {
             /** Reason Code */
             reason_code?: string | null;
         };
+        /** LabelConfirmation */
+        LabelConfirmation: {
+            /** Request Id */
+            request_id: string;
+            /** Base Profile Version */
+            base_profile_version: number;
+            /** Name */
+            name: string;
+            /** Ingredients */
+            ingredients: string[];
+        };
         /** LabelExtraction */
         LabelExtraction: {
             /** Readable */
@@ -1194,6 +1239,8 @@ export interface components {
         };
         /** ProfileValue */
         ProfileValue: {
+            /** Labels */
+            labels?: components["schemas"]["ConfirmedLabel"][];
             value?: components["schemas"]["JsonValue"];
             /**
              * Status
@@ -1845,6 +1892,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["WellnessAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_label_api_sessions__session_id__label_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelConfirmation"];
             };
         };
         responses: {

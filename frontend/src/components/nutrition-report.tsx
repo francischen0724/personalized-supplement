@@ -83,7 +83,7 @@ export function HabitRadar({ dimensions, label }: { dimensions: { id: string; la
   </svg>;
 }
 
-export function NutritionReport({ session, config, run, disabled, onChat, onQuestionnaire, onEdit, onGenerate, onOptimize, onCheckout, onRefine, onConfirmLabels, labelNote, labelBefore, cartRequest = 0 }: { session: SessionView; config: Config; run?: RecommendationRun; disabled: boolean; onChat: () => void; onQuestionnaire: () => void; onEdit: () => void; onGenerate: () => void; onOptimize: (constraints: Constraints) => void; onCheckout?: () => void; onRefine?: (topic: string) => void; onConfirmLabels?: (productIds: string[]) => void; labelNote?: string; labelBefore?: PackSnapshot; cartRequest?: number }) {
+export function NutritionReport({ session, config, run, disabled, onChat, onQuestionnaire, onEdit, onGenerate, onOptimize, onCheckout, onRefine, onConfirmLabels, labelNote, labelBefore, cartRequest = 0 }: { session: SessionView; config: Config; run?: RecommendationRun; disabled: boolean; onChat: () => void; onQuestionnaire: () => void; onEdit: () => void; onGenerate: () => void; onOptimize: (constraints: Constraints) => void; onCheckout?: () => void; onRefine?: (topic: string) => void; onConfirmLabels?: (label: import("./label-scan").LabelIdentity) => void; labelNote?: string; labelBefore?: PackSnapshot; cartRequest?: number }) {
   const { s, t } = useLocale();
   const survey = wellnessOf(session);
   const [detail, setDetail] = useState<string>();

@@ -559,12 +559,7 @@ class AdvisorService:
                     reply.message if reply else None,
                     recent_dialogue(state),
                     wellness_question,
-                    [
-                        {"sku_id": line.sku_id, "name": line.name}
-                        for line in current_run.daily_plan.lines
-                    ]
-                    if current_run and current_run.daily_plan
-                    else None,
+                    self._cart_lines(current_run, command) or None,
                 )
                 binding = self.service.advisor_binding(state)
                 call = LLMCallRef(
@@ -1089,6 +1084,7 @@ class AdvisorService:
                         request_id=command.request_id,
                         batch=batch,
                         dropped=dropped,
+                        cart_command=command,
                     )
                     reason = (
                         "PROPOSED"
@@ -1149,6 +1145,7 @@ class AdvisorService:
         request_id=None,
         batch=None,
         dropped=None,
+        cart_command=None,
     ):
         kind, message, constraints = (
             "clarification",
@@ -1319,8 +1316,18 @@ class AdvisorService:
             if output.cart and output.cart.changes and kind == "budget":
                 message += " 购物车里的商品增减请在预算确认后再说一次。"
         elif output.intent == "ADJUST_CART":
-            kind, message, cart_proposal = self._cart_reply(work, state, output.cart)
+            kind, message, cart_proposal = self._cart_reply(work, state, output.cart, cart_command)
+        cart_names = None
+        if (
+            state.current_run_id
+            and getattr(cart_command, "cart_run_id", None) == state.current_run_id
+        ):
+            run = next((r for r in work.runs(state.id) if r.id == state.current_run_id), None)
+            cart_names = [
+                line["name"] for line in self._cart_lines(run, cart_command) if line["in_cart"]
+            ]
         state.advisor_reply = AdvisorReply(
+            cart_item_names=cart_names,
             id=call.call_id,
             kind=kind,
             message=message,
@@ -1344,14 +1351,32 @@ class AdvisorService:
             wellness_conflicts=conflicts,
         )
 
-    def _cart_reply(self, work, state, cart):
+    def _cart_lines(self, run, command):
+        if not run or not run.daily_plan:
+            return []
+        lines = [{"sku_id": line.sku_id, "name": line.name} for line in run.daily_plan.lines]
+        if getattr(command, "cart_run_id", None) != run.id:
+            return lines
+        planned = {line["sku_id"] for line in lines}
+        for line in lines:
+            line["in_cart"] = line["sku_id"] not in command.cart_skipped
+        for product in self.service.bundle.catalog.products:
+            if product.active and product.id in command.cart_added and product.id not in planned:
+                lines.append(
+                    {"sku_id": product.id, "name": product.name, "in_cart": True, "added": True}
+                )
+        return lines
+
+    def _cart_reply(self, work, state, cart, command):
         """Turn a cart request into a proposal on the current pack; nothing is saved."""
         run = next((r for r in work.runs(state.id) if r.id == state.current_run_id), None)
         if not run or not run.daily_plan or not run.daily_plan.lines:
             return "clarification", "目前还没有营养包，生成之后就可以在这里调整购物车。", None
-        names = {line.sku_id: line.name for line in run.daily_plan.lines}
+        if getattr(command, "cart_run_id", None) not in {None, run.id}:
+            return "clarification", "营养包已更新，请打开当前购物车再试一次。", None
+        names = {line["sku_id"]: line["name"] for line in self._cart_lines(run, command)}
         remove, restore, quantity = [], [], {}
-        for change in (cart.changes if cart else []):
+        for change in cart.changes if cart else []:
             if change.product_id not in names:
                 continue
             if change.action == "remove":

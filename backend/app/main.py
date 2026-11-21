@@ -25,6 +25,7 @@ from app.domain.runtime import (
     GenerationResponse,
     IntakeStyleRequest,
     IntakeTopicRequest,
+    LabelConfirmation,
     OptimizeRequest,
     PlanExport,
     ProfilePatch,
@@ -212,6 +213,12 @@ def create_app(
     def answer_wellness(session_id: str, body: WellnessAnswerRequest, request: Request):
         return response_contract(
             SessionView, request.app.state.service.answer_wellness(session_id, body)
+        )
+
+    @application.post("/api/sessions/{session_id}/label-confirm", response_model=SessionView)
+    def confirm_label(session_id: str, body: LabelConfirmation, request: Request):
+        return response_contract(
+            SessionView, request.app.state.service.confirm_label(session_id, body)
         )
 
     @application.patch("/api/sessions/{session_id}/profile", response_model=SessionView)

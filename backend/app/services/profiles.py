@@ -35,6 +35,7 @@ class ProfileService:
         kind="correction",
         source="user_edit",
         unresolved: dict[str, str] | None = None,
+        confirmed_labels=None,
         original_evidence_ids: list[str] | None = None,
         raw_text: str | None = None,
     ) -> None:
@@ -67,6 +68,7 @@ class ProfileService:
             if unresolved.get(key) == "conflicted":
                 links = list(dict.fromkeys(fields.get(key, ProfileValue()).evidence_ids + links))
             fields[key] = ProfileValue(
+                labels=(confirmed_labels or []) if key == "existing_supplements" else [],
                 value=values.get(key),
                 status=unresolved.get(key, "known"),
                 source=source,

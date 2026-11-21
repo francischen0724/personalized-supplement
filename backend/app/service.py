@@ -554,6 +554,48 @@ class AssessmentService:
         )
         state.advisor_reply = None
 
+    def confirm_label(self, session_id, command):
+        from app.domain.profile import ConfirmedLabel
+        from app.language.label_scan import ingredient_ids
+
+        def execute(work, state):
+            if state.input_review or state.pending:
+                raise ServiceError(409, "INPUT_PENDING", "请先处理当前待确认的输入。")
+            field = state.profile.get("existing_supplements")
+            if field.status in {"ambiguous", "conflicted"}:
+                raise ServiceError(409, "SUPPLEMENTS_UNKNOWN", "请先确认已有补剂情况。")
+            names = list(dict.fromkeys(n.strip() for n in command.ingredients))
+            if any(not n or len(n) > 60 for n in names) or not command.name.strip():
+                raise ServiceError(422, "INVALID_LABEL", "请核对品名和成分。")
+            label = ConfirmedLabel(
+                name=command.name.strip(),
+                ingredients=names,
+                ingredient_ids=sorted({i for n in names for i in ingredient_ids(n)}),
+            )
+            labels = list(field.labels)
+            if label in labels:
+                return
+            labels.append(label)
+            if len(labels) > 64:
+                raise ServiceError(422, "LABEL_LIMIT", "已达标签数量上限。")
+            unknown = [] if label.ingredient_ids else ["other"]
+            self.profiles.commit(
+                state,
+                work,
+                {"existing_supplements": list(dict.fromkeys([*(field.value or []), *unknown]))},
+                confirmed_labels=labels,
+                raw_text=label.model_dump_json(),
+            )
+            self.event(
+                work,
+                state,
+                "profile_confirmed",
+                fields=["existing_supplements"],
+                change_kind="correction",
+            )
+
+        return self._command(session_id, "confirm_label", command, execute)
+
     def patch(self, session_id: str, command: ProfilePatch) -> dict:
         def execute(work, state):
             if command.resolve_input_id is not None:

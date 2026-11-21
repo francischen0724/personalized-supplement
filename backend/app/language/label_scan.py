@@ -61,6 +61,7 @@ INSTRUCTIONS = """你在读一张保健品标签照片，只抄录标签上印�
   amount 是每份含量的数字字符串（如 "200"、"1.4"），不要换算、不要相乘；unit 只能是
   mg / µg / g / IU / mL / CFU / other（mcg、ug、微克都写 µg，毫克写 mg，国际单位写 IU）；
   daily_value_percent 是标签上印的 NRV% 或 %DV 的数字（如 "67"），没有就 null。
+- 照抄数字里的小数逗号，例如 1,4 原样返回 "1,4"，不能删除分隔符。
 - 某个数字或单位看不清、被遮挡或不确定时：amount 填 null，confidence = "check"，不要猜。
   看得清的 confidence = "clear"。
 - 不是保健品标签或完全看不清时：readable = false，ingredients = []。
@@ -136,7 +137,15 @@ NUMBER = re.compile(r"^\d{1,13}(?:\.\d{1,3})?$")
 def _number(text):
     if text is None:
         return None
-    value = str(text).strip().replace(",", "").replace("，", "").rstrip("%").strip()
+    value = str(text).strip().replace("，", ",").rstrip("%").strip()
+    if re.fullmatch(r"[0-9]{1,3}(?:,[0-9]{3})+\.[0-9]{1,3}", value):
+        value = value.replace(",", "")
+    elif re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]{1,3}", value):
+        value = value.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"[0-9]+,[0-9]{1,2}", value):
+        value = value.replace(",", ".")
+    elif re.fullmatch(r"[0-9]{1,3}(?:,[0-9]{3}){2,}", value):
+        value = value.replace(",", "")
     return value if NUMBER.match(value) else None
 
 
@@ -151,6 +160,8 @@ def clean(extraction: LabelExtraction) -> LabelExtraction:
         amount = _number(item.amount)
         unit = item.unit
         confidence = item.confidence
+        if item.daily_value_percent is not None and _number(item.daily_value_percent) is None:
+            confidence = "check"
         if item.amount is not None and amount is None:
             confidence = "check"
         if amount is not None and unit is None:
@@ -214,6 +225,12 @@ def match_catalog(extraction: LabelExtraction, products):
     sizes = {p.id: len(p.ingredients) for p in products}
     ranked = sorted(counts, key=lambda pid: (-counts[pid], sizes[pid], pid))
     best = ranked[0] if ranked else None
+    if (
+        best
+        and len(ranked) > 1
+        and (counts[best], sizes[best]) == (counts[ranked[1]], sizes[ranked[1]])
+    ):
+        best = None
     return per_ingredient, best
 
 

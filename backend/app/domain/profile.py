@@ -10,7 +10,14 @@ InformationStatus = Literal["unknown", "known", "ambiguous", "conflicted"]
 Source = Literal["questionnaire", "free_text", "user_edit", "derived"]
 
 
+class ConfirmedLabel(Contract):
+    name: str = Field(min_length=1, max_length=80)
+    ingredients: list[str] = Field(min_length=1, max_length=40)
+    ingredient_ids: list[str] = Field(default_factory=list)
+
+
 class ProfileValue(Contract):
+    labels: list[ConfirmedLabel] = Field(default_factory=list, exclude_if=lambda v: not v)
     value: JsonValue = None
     status: InformationStatus = "unknown"
     source: Source | None = None

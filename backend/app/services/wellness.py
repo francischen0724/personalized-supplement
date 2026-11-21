@@ -33,6 +33,8 @@ def effective_answers(state):
         if value is None:
             answers.pop(q["id"], None)
             continue
+        if q["core"] == "existing_supplements":
+            value = list(value) + [label.name for label in state.profile.get(q["core"]).labels]
         conversion = q.get("conversion")
         if conversion == "boolean":
             value = "true" if value else "false"

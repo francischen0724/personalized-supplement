@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, ClipboardList, Leaf, MessageCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import type { LabelIdentity } from "./label-scan";
 import { useDemo } from "@/lib/use-demo";
 import { useAnswer } from "@/lib/use-answer";
 import { chatAnswer } from "@/lib/chat-answer";
@@ -77,6 +78,7 @@ function DemoWorkspace() {
   const prior = [...demo.runs].reverse().find(r => !r.is_current);
   const showPlan = Boolean(run);
   const cart = useCart(run?.id);
+  const cartContext = run ? { cart_run_id: run.id, cart_added: cart.state.added.map(p => p.sku_id), cart_skipped: cart.state.skipped } : {};
   const packCount = cartSummary(run, cart.state).kept.length;
   const [cartRequest, setCartRequest] = useState(0);
   const opening = mode === "assessment" && screen === "question" && conversation?.origin === "new" && !conversation.turns.length && !outgoing;
@@ -197,7 +199,7 @@ function DemoWorkspace() {
       const failedCallId = session?.input_review?.status === "fallback" ? session.input_review.call_id : undefined;
       const released = failedCallId ? await demo.command("/extract-profile/discard", { call_id: failedCallId }) : session;
       if (!released) return;
-      const fresh = await demo.command("/advisor", { text: message, interaction_mode: "conversation", wellness_question_id: group ? group.anchor_id : q.id, base_wellness_revision: wellnessOf(released)!.revision, ...(group ? { wellness_batch: true } : {}) }, "POST", released);
+      const fresh = await demo.command("/advisor", { ...cartContext, text: message, interaction_mode: "conversation", wellness_question_id: group ? group.anchor_id : q.id, base_wellness_revision: wellnessOf(released)!.revision, ...(group ? { wellness_batch: true } : {}) }, "POST", released);
       if (!fresh) return;
       setOutgoing(undefined);
       const resumePrompt = !group && fresh.advisor_reply?.kind === "profile" && Boolean(fresh.advisor_reply.wellness_question_id && fresh.advisor_reply.wellness_question_id !== q.id);
@@ -215,7 +217,7 @@ function DemoWorkspace() {
     answer.clearError(); setReadingMessage(true);
     setOutgoing({ text: message });
     try {
-      const fresh = await demo.command("/advisor", { text: message, interaction_mode: "conversation" });
+      const fresh = await demo.command("/advisor", { ...cartContext, text: message, interaction_mode: "conversation" });
       if (!fresh) return;
       setOutgoing(undefined);
       record(fresh, message, undefined, "message", true); if (said === undefined) setText("");
@@ -230,13 +232,12 @@ function DemoWorkspace() {
   // edit), then the pack is rebuilt; overlapping products drop out by the existing rule.
   const [labelNote, setLabelNote] = useState<string>();
   const [labelBefore, setLabelBefore] = useState<PackSnapshot>();
-  async function confirmLabels(productIds: string[]) {
+  async function confirmLabels(label: LabelIdentity) {
     if (!session || disabled) return;
     const before = snapshotPack(run);
-    const current = (session.assessment.profile.fields?.existing_supplements?.value as string[] | undefined) ?? [];
-    const next = [...new Set([...current, ...productIds])];
-    const updated = await demo.command("/profile", { updates: { existing_supplements: next }, kind: "correction" }, "PATCH");
+    const updated = await demo.command("/label-confirm", label);
     if (!updated) return;
+    if (before && updated.current_run_id === before.runId) return;
     const generated = assessmentScreen(updated) === "ready" ? await demo.command("/recommendations", {}, "POST", updated) : undefined;
     if (generated?.current_run_id) setLabelBefore(before);
     setLabelNote(generated?.current_run_id
@@ -334,7 +335,7 @@ function DemoWorkspace() {
     setOutgoing({ text, prompt: question?.text });
     try {
       const message = text;
-      const fresh = await demo.command("/advisor", { text: message, interaction_mode: entryMode === "ai" ? "conversation" : "review", ...(question ? { question_instance_id: question.instance_id } : {}) });
+      const fresh = await demo.command("/advisor", { ...cartContext, text: message, interaction_mode: entryMode === "ai" ? "conversation" : "review", ...(question ? { question_instance_id: question.instance_id } : {}) });
       if (fresh) {
         setOutgoing(undefined);
         record(fresh, message, question?.text, "message", true);
@@ -386,7 +387,7 @@ function DemoWorkspace() {
         const question = event?.payload.question_instance_id;
         const wellnessId = event?.payload.wellness_question_id;
         const survey = wellnessOf(released);
-        const retried = await demo.command(event?.payload.entry === "advisor" ? "/advisor" : "/extract-profile", { text: raw, ...(event?.payload.entry === "advisor" ? { interaction_mode: event.payload.interaction_mode || "review" } : {}), ...(event?.payload.wellness_batch && isFreeTextBatch(survey?.intake?.batch) ? { wellness_question_id: survey!.intake!.batch!.anchor_id, base_wellness_revision: survey!.revision, wellness_batch: true } : typeof wellnessId === "string" ? { wellness_question_id: wellnessId, base_wellness_revision: survey?.revision } : typeof question === "string" && released.active_question?.instance_id === question ? { question_instance_id: question } : {}) }, "POST", released);
+        const retried = await demo.command(event?.payload.entry === "advisor" ? "/advisor" : "/extract-profile", { text: raw, ...(event?.payload.entry === "advisor" ? { ...cartContext, interaction_mode: event.payload.interaction_mode || "review" } : {}), ...(event?.payload.wellness_batch && isFreeTextBatch(survey?.intake?.batch) ? { wellness_question_id: survey!.intake!.batch!.anchor_id, base_wellness_revision: survey!.revision, wellness_batch: true } : typeof wellnessId === "string" ? { wellness_question_id: wellnessId, base_wellness_revision: survey?.revision } : typeof question === "string" && released.active_question?.instance_id === question ? { question_instance_id: question } : {}) }, "POST", released);
         if (retried && typeof wellnessId === "string") {
           record(retried, raw, survey?.questions.find(q => q.id === wellnessId)?.text, "message", true, wellnessOf(retried)?.revision !== survey?.revision ? retried.advisor_reply?.wellness_question_id || wellnessId : undefined, review.call_id); setText("");
           if (wellnessOf(retried)?.revision !== survey?.revision || retried.advisor_reply?.kind === "profile") setWellnessAdvance(v => v + 1);

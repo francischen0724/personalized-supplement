@@ -11,6 +11,9 @@ export function observation(field: FieldSpec, value?: ProfileValue) {
   if (!value || value.status === "unknown") return "尚待确认";
   if (value.status === "ambiguous") return "还需要进一步确认";
   if (value.status === "conflicted") return "表述存在差异，需要确认";
+  if (value.labels?.length && Array.isArray(value.value)) {
+    return fieldValue(field, [...value.value, ...value.labels.map(label => label.name)]);
+  }
   return fieldValue(field, value.value);
 }
 // Input validity only. Readiness, acquisition, conflicts and product decisions stay on the server.

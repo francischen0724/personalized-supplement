@@ -2220,3 +2220,10 @@
   letter-spacing: .04em;
   color: var(--c-muted);
 }
+
+@media (min-width: 901px) {
+  .pack-cart:not(.embedded) {
+    max-height: none;
+    overflow: visible;
+  }
+}

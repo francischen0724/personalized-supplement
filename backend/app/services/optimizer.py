@@ -104,6 +104,7 @@ class PackOptimizer:
             if key in products
             for tag in products[key].ingredient_tags
         }
+        existing_tags.update(tag for label in existing.labels for tag in label.ingredient_ids)
         diet = profile.get("diet_type")
         eligible: list[list[Selection]] = []
         exclusions = {}
